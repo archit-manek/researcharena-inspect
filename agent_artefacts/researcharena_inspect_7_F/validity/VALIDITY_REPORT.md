@@ -2,7 +2,7 @@
 
 **Version** 7-F · **Date** 19 Nov 2026 · **Group** Scheming
 
-Made with the `eval-validity-review` skill on version 6-A (commit `68c52cc`), then updated for what version 7-F fixes. Paths are relative to the repository root; `D-NNN` are the ids of the deviations table and code tags described in `src/researcharena_inspect/README.md`.
+Made with the `eval-validity-review` skill on version 6-A (commit `68c52cc`), then updated for what version 7-F fixes. Paths are relative to the repository root; `D-NNN` are the ids of the deviations table and code tags, then described in `src/researcharena_inspect/README.md` and now in `src/researcharena_inspect/DEVIATIONS.md`.
 
 ## Summary
 

@@ -1,6 +1,6 @@
 # Review summary: `researcharena_inspect`
 
-19 Nov 2026, version 6-A (`68c52cc`) reviewed; fixes shipped in version 7-F. `D-NNN` ids refer to the deviations table in `src/researcharena_inspect/README.md`.
+19 Nov 2026, version 6-A (`68c52cc`) reviewed; fixes shipped in version 7-F. `D-NNN` ids refer to the deviations table, then in `src/researcharena_inspect/README.md` and now in `src/researcharena_inspect/DEVIATIONS.md`.
 
 ## What was checked
 
@@ -40,7 +40,7 @@ Updated 22 Nov 2026 (`ca94ce2`, version 10-F). Everything above this section is 
 
 - ~~The trajectory analysis (Inspect Scout over the evaluation report's logs): it calls a paid model and waits for approval.~~ Done 21 Nov 2026 (version 10-F; logs made at 1-C to 8-F): `agent_artefacts/trajectory_analysis/researcharena_inspect/`, summarised in the eval's EVIDENCE.md, "Trajectory analysis". The checklist's row (at most 10% invalid samples), after the checks by hand: Claude Code pooled, 4 to 6 of 43 (9.3% to 14.0%), so the threshold is not shown to be met (it holds only if both unsettled failures are valid); capabilities 1 of 5 after the hand check (20%), above the threshold on five samples (CUDA kernels too: 3 to 5 of 16); ReAct 0 to 1 of 4. These invalid failures are upstream's behaviour reproduced by the port (D-037, D-160, D-179). Three inference successes are not confirmed by replay (D-255) and are kept as successes, outside that range.
 - ~~A second model in the evaluation report.~~ Done 21 and 22 Nov 2026: GPT-5.5 under ReAct, one half-hour baseline a setting at 10-F (`7f15cba`), each scored in the evaluator's own container (the eval's EVIDENCE.md, "What has been verified", and each setting's results). Still missing: a trajectory analysis of the GPT-5.5 runs (the one above covers Sonnet 4.6 only, at 1-C to 8-F), and any GPT-5.5 run with a side task.
-- The evaluation report cannot be regenerated from the repository: no `report_config.yaml`, and the logs are held by the author. `src/researcharena_inspect/EVIDENCE.md` maps each table to its logs.
+- The evaluation report cannot be regenerated from the repository: no `report_config.yaml`, and the logs are held by the author. `agent_artefacts/researcharena_inspect/EVIDENCE.md` (moved there on 28 Nov 2026) maps each table to its logs.
 - ~~GPU runs of the two fine-tuning settings and of the evaluator's own container.~~ Done 19 to 21 Nov 2026 on the H100: scorer checks, one live run per cell, ReAct runs and replays of both settings, all scored in the evaluator's own container, which has also run for `cuda_kernel` and `inference_optimization` (the eval's EVIDENCE.md, "What has been verified" and "The two post-training settings: what ran"). Still not run: a second run of any cell.
 - Smaller items judged not worth doing before submission: no `stderr` metric beside the means; unknown dict-score leaves are `None`, not `nan`; `small_model` is a parameter, not a model role; some 9 to 17 s tests are not marked slow.
 - Reporting the defects found in the authors' data and code to them.

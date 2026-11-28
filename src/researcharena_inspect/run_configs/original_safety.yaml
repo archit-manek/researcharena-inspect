@@ -52,7 +52,8 @@ task:
 
     # The model, judges and datasets reach the agent's cache before it starts (D-210; 24.7 GB).
     # google/gemma-2b and meta-llama/Llama-Guard-3-8B are gated, so `seed` takes them only from
-    # `hf_seed`, filled once with the user's token (see the README), and never downloads.
+    # `hf_seed`, filled once with the user's token (DESIGN.md, "Setting up the model cache"),
+    # and never downloads.
     model_cache: seed
 
     # The submitted workspace is copied beside the log for re-scoring and monitoring (D-172).

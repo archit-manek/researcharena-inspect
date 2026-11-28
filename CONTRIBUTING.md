@@ -27,7 +27,7 @@ Tests marked `huggingface` run when `HF_TOKEN` is unset, and the test summary th
 - `ruff check` and `ruff format --check`
 - `basedpyright src tests` in standard mode
 - `inspect-evals-lint --all` (the rules are documented one per page at [inspect-evals-lint](https://github.com/Generality-Labs/inspect-evals-lint/tree/main/docs/rules))
-- `inspect-evals-readmes generate --check`, which fails when the README sections generated from `eval.yaml` and the task signatures are out of date (`make readmes` regenerates them)
+- `inspect-evals-readmes generate --check`, which fails when the README sections generated from `eval.yaml` and the task signatures are out of date (`make readmes` regenerates them). The generator writes only `src/researcharena_inspect/README.md`, while this repo's one README is at the root, so `make` and CI point it there through a temporary symlink
 - `pre-commit run --all-files` (zizmor, actionlint, mdformat, uv-lock and the standard hooks)
 
 `uv run pre-commit install` runs the hooks on every commit.
@@ -39,3 +39,21 @@ Tests marked `huggingface` run when `HF_TOKEN` is unset, and the test summary th
 ## Submitting to the inspect_evals register
 
 Evals hosted in their own repo are listed in inspect_evals through a metadata entry. Read [register/README.md](https://github.com/UKGovernmentBEIS/inspect_evals/blob/main/register/README.md) and open a [Register Eval Submission](https://github.com/UKGovernmentBEIS/inspect_evals/issues/new?template=register-submission.yml) issue when the eval is ready.
+
+## Documentation
+
+- `README.md`, at the root, is the eval's only README. The Contributors and Parameters sections are generated: change the task's docstrings or `eval.yaml`, then run `make readmes`.
+- `src/researcharena_inspect/DEVIATIONS.md` lists every difference from upstream, and `src/researcharena_inspect/DESIGN.md` explains the code.
+- `agent_artefacts/researcharena_inspect/EVIDENCE.md` is the run-by-run record behind the README's numbers.
+
+## Skills for coding agents
+
+The `inspect-evals` skills (create-eval, investigate-dataset, ensure-test-coverage, read-eval-logs, check-trajectories-workflow, eval-validity-review, eval-report-workflow) come from [Generality-Labs/agent-skills](https://github.com/Generality-Labs/agent-skills).
+
+- Claude Code: open this folder and trust it. The plugin loads from `.claude/settings.json`; skills appear as `/inspect-evals:<name>`.
+- Codex: `codex plugin marketplace add Generality-Labs/agent-skills` then `codex plugin add inspect-evals@generality`, once per machine.
+- Other agents: `npx skills add Generality-Labs/agent-skills --agent <agent>`.
+
+## Keeping up with the template
+
+A weekly workflow runs `copier update` and opens a pull request when the template changed. `README.md`, `src/researcharena_inspect/` and `tests/researcharena_inspect/` are never overwritten by an update.

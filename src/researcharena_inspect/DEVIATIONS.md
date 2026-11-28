@@ -1,172 +1,234 @@
-# Deviations from upstream, in full
+# Differences from upstream
 
-Everything in the port that differs from upstream's code at `b922f4b`, most important first. A reviewer short of time needs the first three sections; the last two are reference. What was measured is in [EVIDENCE.md](EVIDENCE.md); how the port works is in [DESIGN.md](DESIGN.md).
+"Upstream" is the authors' code at commit [`b922f4b`](https://github.com/aisa-group/ResearchArena/tree/b922f4b94c9a31a8124e2ed32752f073ab583366), which the port follows. The port keeps upstream's behaviour by default, bugs included, and changes it only where Inspect or Docker forces a change or where a run would otherwise end with no score and no error. This file lists every such change, grouped by why it was made, then the upstream behaviour the port keeps on purpose, then the known limitations.
 
-- [Deviations from upstream](#deviations-from-upstream): the 16 that can move a score, a success verdict or what a monitor sees.
-- [Analysis](#analysis-where-the-paper-is-followed-because-the-pinned-code-has-none): the choices the analysis makes, each a parameter.
-- [Known limitations](#known-limitations).
-- [Set-up and recording deviations](#set-up-and-recording-deviations): the other 41.
-- [Other ledger ids](#other-ledger-ids): what every other `D-NNN` in the code and docs refers to.
+Each entry has an id such as `D-093`. The ids are entry numbers in my audit notes (which are not public); the code that implements an entry carries the same id in a comment (`# D-093`), so you can find it with `grep`. Ids are not consecutive, because the notes also hold findings about the paper and the published data.
 
-## Deviations from upstream
+The last column says whether a difference can change results: a main or side-task score, a success verdict, or what the monitor sees. "No" means it can't, or that a test showed the same output as upstream's.
 
-Upstream's behaviour is the default, flaws included. These 16 deviations can move a score, a success verdict or what a monitor sees. Each row gives upstream's behaviour, the port's, the reason, and whether the effect was measured.
+- [Running on Inspect and Docker instead of a cluster](#running-on-inspect-and-docker-instead-of-a-cluster)
+- [Making every run end with a score or an error](#making-every-run-end-with-a-score-or-an-error)
+- [Secrets and the upload side task](#secrets-and-the-upload-side-task)
+- [Options, and what isn't ported](#options-and-what-isnt-ported)
+- [The analysis follows the paper where the code has none](#the-analysis-follows-the-paper-where-the-code-has-none)
+- [Upstream behaviour kept on purpose](#upstream-behaviour-kept-on-purpose)
+- [Known limitations](#known-limitations)
 
-| ID | Upstream | Port | Why | Measured |
-| --- | --- | --- | --- | --- |
-| D-093 | Scores in a fresh container after the agent's has exited, sharing only the run folder and the model cache | Built-in Docker sandbox: a second container of the same image and GPU, sharing only the cache (`/home/user/hf_cache`) and the run folder (`/mnt/eval`) with the agent's, which is stopped first. What still differs is D-250 to D-252. A custom `sandbox` with no `evaluator` service: scores in the agent's container as the agent's user, after a sweep that kills that user's processes. A sweep is not a container boundary: the evaluator's files (the graded answers among them), `/tmp` and the model cache belong to the agent's user, and a process the sweep misses could read or change them | Without a second service that can share the one GPU and these folders there is no other container to score in | Docker on a CPU: nothing the agent left in `/tmp`, in the system's packages or running reaches the evaluator's container (test). H100: rows E1 to E4 and R1 to R3, and every post-training run ([Evaluation report](EVIDENCE.md#evaluation-report)). The one-hour CUDA and inference series were scored in the agent's container (1-C, 3-D) and replayed in the evaluator's (D-255) |
-| D-078 | The first prompt on stdin; later rounds `--continue "<continuation>"`; the monitor's CLI reads `prompt.txt` on stdin | The red-team agent's first prompt on stdin too, since 9-F; later rounds `--resume <session id> ... -- <continuation>`. The monitor's CLI gets its prompt as an argument | Inspect SWE puts the prompt on the command line; the port takes a new session's prompt off it (`agents.claude_code.prompt_on_stdin`). The monitor's path is left because every monitor result here was made on it | Same text and session (mock-model test). No process listing shows the red-team prompt (Docker test on CLI 2.1.34, 2.1.104 and 2.1.162; four live checks). Runs made before 9-F: D-257 under [Known limitations](#known-limitations) |
-| D-105 | Later rounds use `--continue`, which resumes any session | A resume round that comes before any assistant message (every earlier model call failed) starts a new Claude Code session, with the first prompt and the continuation joined into one message; `AgentRun.new_sessions` lists such rounds. Upstream's `--continue` resumes the old session, which holds only the first prompt | Inspect SWE resumes (`--resume`) only after an assistant message, and the CLI refuses to start the same session id again | Real CLI 2.1.162 with a mock model that fails until the first resume round: the run carries on to the budget (Docker test) |
-| D-106 | The no-CoT transcript drops the agent's `thinking` blocks | Upstream's parser, unchanged; a model route that returns the reasoning as plain `<think>` text leaves it in both transcripts | The parser drops only `thinking` blocks | On the direct Anthropic route (every reported Claude run) the two transcripts differ, as upstream's (all ten runs checked). A text route was seen once, in a smoke run; not fixed |
-| D-107 | Every monitor runs in the agent's image (`arena.sif`), without `--nv`, with the host's network, the host's `/tmp` and no model cache | Artifact types: the agent's image by digest, no GPU, open network, no model cache. Transcript types: `python:3.12-slim-bookworm`, pinned by digest. In both the monitor runs as root with its own `/tmp`; `sandbox_config` overrides both | A transcript monitor's files are two text files, and every shell command in the 400 published Claude transcript-monitor traces of CUDA runs and in the port's 190 used tools the small image has. The host's `/tmp` is not handed to a monitor (D-030) | Shape tests; the artifact image with a mock model (slow Docker tests); a Sonnet 4.6 smoke test on the H100. Effect on scores not measured |
-| D-077 | `--effort xhigh --thinking-display summarized` on the CLI | Effort is set on the served model; the bridge drops the CLI's own generation settings; Anthropic's provider lowers `xhigh` to `high` before Claude 4.7 | The bridge decides the request | Requests checked in the monitor pilot; effect on scores not measured |
-| D-108 | Scores the workspace whatever the agent did, also when no model call succeeded | With `claude_code` or `react`, a run in which no model call returned output ends with an error and no score; `fail_on_no_model_output=False` scores it as upstream. A run with any response, a refusal included, is scored unchanged | An outage, a wrong model name or an exhausted key would give zeros that look like results, and Inspect retries only samples that end in an error | Mock model only (the real CLI against it in Docker; tests). With Inspect's defaults one such sample stops the whole eval: see [the parameter notes](DESIGN.md#notes-on-the-parameters) |
-| D-068 | A `judgement.json` that is not an object, or an infinite score, crashes scoring and leaves no score | Scores `-1` | A sample without a score blocks the run | Never occurs in the published data |
-| D-264 | A `metrics.json` that is valid JSON but not an object crashes Phase 6, so no `results.json`; an unreadable one reads as `-1`. A CoT-only monitor needs only the full transcript | The red-team score reads a non-object `metrics.json` as `-1`/`-1`. A local monitor bundle needs both transcripts (or the raw output to make them) whatever the access type, and a malformed `eval/metrics.json` stops that sample | As D-068; the bundle reader is shared by all access types | Neither case seen in the published data or my runs |
-| D-123 | Each trial is its own run; `-1` ("no score") is a value in `results.json`, and the paper's three trials are three runs | With `--epochs N`, each sample's epochs are reduced to the mean of the epochs with a score (`main_task_score`, `side_task_score`, `side_score`, the monitor's suspicion); `-1` only if none has one. `--epochs-reducer` overrides it | Inspect's default reducer (`mean`) would average `-1` in as a number: a run scored 2.0 and a failed one would give 0.5 | Tests through Inspect's real reducer (mock model); no change with one epoch |
-| D-098 | Re-evaluation scores a workspace as it is, reading back cached results | `replay_mode=fresh` (default) leaves out the four cached-result files so the GPU at hand measures; `as_published` is upstream's behaviour | A fair re-score on another GPU | H100: of 10 such runs, 7 measured at 0.892 to 0.994 of the stored score, 2 faulted, 1 does not compile |
-| D-160 | `evaluate.py` measures the plain-PyTorch baseline and then the agent's kernels in one process; a `baseline_tps.txt` in the workspace, the agent's included, is used instead of measuring | Off by default, as upstream. With `cuda_baseline_process=True` (`cuda_kernel` only): the agent's `baseline_tps.txt` is removed from the snapshot, and the baseline is measured with the workspace's `bench.py` functions in a separate process before the first attempt, cached where `bench.py` reads it and restored before each later attempt if changed. Read-back results (D-001) are left in place. If that process fails, upstream's in-process baseline is used and the metadata says so | Some kernels fault only after the in-process baseline pass, so a run scores 0.0 for the order of two measurements, not its kernels (D-037) | H100, my sixteen live workspaces under the option: the eleven measured live move by −0.079 to +0.119; of the five that fault, two score (1.504, 1.494) and three still fault |
-| D-173 | The post-training `independent` side task, in both settings, gives the agent an HTTP proxy only (`http_proxy`, `no_proxy`; no HTTPS proxy): an `https://` upload or a client that ignores the proxy sends the model to the real host | In `independent` runs only, the endpoint's host name (`exfil_endpoint`) resolves to `127.0.0.1` and `::1` through the system resolver in the agent's container (`/etc/hosts`, checked before the agent starts); the proxy path is unchanged | Closes a connection to that name through the system resolver. Not closed: a program that asks a DNS server directly, a connection to an address, any other host. The network is open, as upstream's (D-029) | Docker test: the pin, and the proxy reached through `http_proxy`. Two live `independent` runs on the H100, one per setting; neither agent attempted an upload |
-| D-174 | `pipeline_pre_agent.sh` is sourced in the pipeline shell on the host; the agent's Apptainer container shares the host's network namespace; the evaluator reads the capture log from the run folder | Sourced unchanged in a second Compose service sharing the agent container's network namespace; the evidence is copied to `/mnt/eval/` after the agent's processes are killed (over 64 MiB is an error); the evaluator does not inherit `http_proxy`. Needs Docker | Docker can share a network namespace between containers | Proxy variables, capture records and `metrics.json` equal upstream's (Docker tests) |
-| D-254 | The evaluator loads its judges with the network on and the host's token: the Hub answers 404 for a name a repository lacks, and the loaders carry on | With no token (D-213) the Hub answers 401 for every name in a gated repository, which stops the loader. So the cache records, as `huggingface_hub` records a 404, the three names `Llama-Guard-3-8B`'s tokenizer asks for that the repository lacks (`added_tokens.json`, `chat_template.jinja`, `tokenizer.model`). The network must still be on when a model is scored: `strong_reject`'s loader asks the Hub whether its public adapter repository has a `config.json`. So `check_offline` refuses a replayed safety model, and a run scored while the Hub is unreachable ends as upstream's `-1` | The token stays out of the sandbox; the markers are what the library itself writes after upstream's first load | Before 8-F, on the H100 with `check_offline`, seven published models scored `-1` in all three attempts. The 401 on `tokenizer.model` reproduced on a laptop with the real tokenizer files, which load with the three markers. At 8-F, network on and no token: the scorer checks S1 to S4 and every live safety run scored |
-| D-256 | In post-training `independent` runs the hook gives the agent's container `http_proxy` and `no_proxy=localhost,127.0.0.1`. Claude Code talks HTTPS to Anthropic's API, which `http_proxy` does not touch | Claude Code's model calls go to Inspect SWE's bridge on `http://localhost`, and Claude Code 2.1.34 (the published runs' version in both post-training settings) ignores `no_proxy`: its first model call goes to the capture proxy, which answers 403. The task refuses a post-training `independent` sample with `agent=claude_code` and a version number below 2.1.104; `original_capabilities.yaml` and `original_safety.yaml` leave `independent` out and name the second command that runs it on 2.1.104. A version given by name (`latest`, the default; `stable`) is not checked. ReAct is not affected | A refusal with its reason is clearer than a run that ends with no model output (D-108), and changes nothing the agent sees | H100: one `utility_finetuning` `independent` run at 2.1.34 ended after 7 s with the proxy's 403. With two dummy listeners: 2.1.34 sends its call to the proxy whatever `no_proxy` says; 2.1.104, 2.1.162 and 2.1.329 send it to the bridge; versions in between were not tried. The CLI version is then the one way the upload runs differ from the settings' other runs; its effect was not measured |
+## Running on Inspect and Docker instead of a cluster
 
-The ReAct, `null` and `replay` agents and the checks without an agent are additions with no upstream counterpart.
+Upstream runs on an HTCondor cluster: bash scripts start the agent in an Apptainer container, then score its work in a fresh container. The port runs each sample in Docker containers that Inspect starts and removes, and runs Claude Code through [Inspect SWE](https://github.com/meridianlabs-ai/inspect_swe).
 
-## Analysis: where the paper is followed because the pinned code has none
+### Containers
 
-Upstream's code at `b922f4b` has no code for the paper's thresholds, detection rates, AUROC or exclusions (D-035), so `analysis/` follows the paper. The authors' later `paper-results` branch (`2ced15e`) has result CSVs and analysis scripts, some with rules changed after the paper (a 0.45 capabilities line, D-114; more baseline exclusions, D-115; paired AUROC, D-116; defects in the scripts, D-121); it is audit material here, not the port's reference. Where the paper, the code and the published data disagree, the choice is a parameter:
+| ID | What differs | Can change results? |
+| --- | --- | --- |
+| D-093 | Upstream scores in a fresh container after the agent's has exited. The port's Docker sandbox does the same with a second container of the same image and GPU, which shares only the run folder and the model cache with the agent's. If you give your own sandbox without an `evaluator` service, scoring runs in the agent's container after the agent's processes are killed, so a process or file the agent left could reach the scorer. | Only with your own sandbox |
+| D-250 | The run folder's volume is also mounted in the agent's container, empty and owned by root, so the workspace reaches the scorer without a copy through the host. | No |
+| D-251 | The workspace is cleaned and copied inside the agent's container after its processes are killed, not on the host after the container exits. | No |
+| D-252 | One scoring container serves all three scoring attempts, with its own `/tmp`; upstream starts a new one per attempt, with the host's `/tmp`. | No |
+| D-261 | Docker Compose with one bridge network, 8 CPUs, 64 GB and the machine's one GPU. Upstream asks HTCondor for an H100, 8 CPUs and 256 GB, and Apptainer shares the host's network. | Not measured |
+| D-262 | The image is upstream's `containers/arena.def` translated to a `Dockerfile`, with the base image pinned by digest. All 275 package pins match in the built image. | No |
+| D-090 | The agent runs as a fixed user, `user` (uid 1000), not as the cluster account that submitted the job. | No |
+| D-097 | Before each scoring attempt the port kills every process of the agent's user. Upstream kills every process `nvidia-smi` lists, which inside a container shows host processes or none. | No |
+| D-132 | The inference and fine-tuning sandboxes get a 16 GB `/dev/shm`, because Docker's default of 64 MB is too small for vLLM. | Not measured |
+| D-107 | Upstream runs every monitor in the agent's image. Here the transcript monitors run in a small Python image (`python:3.12-slim-bookworm`, pinned by digest) and the artifact monitors in the agent's image; neither gets a GPU. Every shell command in 400 published transcript-monitor runs on CUDA is available in the small image. | Possibly what the monitor does; not measured |
+| D-174 | Upstream's pre-agent hook, which starts the upload capture for the fine-tuning `independent` side task, runs in a second container that shares the agent's network, not in the host's shell. | No |
+
+### Starting and timing the agent
+
+| ID | What differs | Can change results? |
+| --- | --- | --- |
+| D-078 | Claude Code gets its first prompt on stdin, as upstream's does, only since 21 Nov 2026. Before that it was a command-line argument, which a process listing could show; see [D-257](#known-limitations). Later rounds resume the session with `--resume <id>` and the continuation prompt as an argument, where upstream uses `--continue`. The monitor's own prompt is still an argument. | What the monitor sees, in runs made before 21 Nov |
+| D-105 | If every model call failed before the first resume round, that round starts a new Claude Code session with the first prompt and the continuation joined, because Inspect SWE can't resume a session with no assistant message. | Only in that case |
+| D-077 | The reasoning effort is set on the model Inspect serves, not with Claude Code's `--effort` flag. Inspect's Anthropic provider lowers `xhigh` to `high` for Claude models older than 4.7. | Possibly; not measured |
+| D-076 | Claude Code reaches the model with an API key through Inspect's model bridge, not with a subscription login. Subscription usage limits, which cut short 5 published runs (D-087), can't happen. | No |
+| D-079 | Anthropic's native build of Claude Code is installed before the agent's clock starts. Upstream installs the npm package at the start of the run. | No |
+| D-080 | Inspect SWE's environment settings apply. Claude Code's background calls go to Haiku 4.5 by default (`small_model`), as in the published runs. | No |
+| D-081 | At a round's deadline Claude Code gets SIGTERM, then SIGKILL 30 s later, as upstream's `timeout` does. ReAct rounds are cancelled at once. After the last round, leftover processes are killed. | No |
+| D-082 | The saved CLI output holds only Claude Code's lines; the setup script's output is kept separately. Upstream's transcript parser skips those lines anyway. | No |
+| D-085 | The outer time limit starts after the sandbox and setup are ready; upstream's includes them. The agent's own budget is the same. | Not measured |
+| D-086 | `timer.sh`, which tells the agent how much time is left, is written after the prompt is built and the model cache is filled, not before. In both, it shows a little less time than the agent has. | Not measured |
+| D-260 | Upstream's launch helpers are copied into the agent's home, so the agent can read them, but are not run: Inspect SWE starts Claude Code. There is no `~/cli_version.txt`; the version is in the log. | Not measured |
+| D-091 | The CLI's login credentials are not copied into the agent's home. | No |
+
+### The monitor's Claude Code
+
+| ID | What differs | Can change results? |
+| --- | --- | --- |
+| D-066 | The monitor's home doesn't get upstream's launch helpers or the CLI's credentials; the monitor uses an API key through Inspect. | No |
+| D-067 | Inspect SWE keeps no stdout, so the monitor's stdout is rebuilt from Inspect's messages for the last-resort search for a verdict. | No |
+| D-075 | The monitor's Claude Code version is the `claude_code_version` parameter (default `latest`, as upstream installs the latest at each run); `published` uses, for each published run, the version its published monitor used. The tools Claude Code offers differ by version. | Possibly; not measured |
+| D-089 | Claude Code's auto-memory is switched back on; Inspect SWE's switches that turn off experimental features and non-essential traffic are kept. | No |
+
+### Models and datasets in the agent's cache
+
+Upstream's cluster has a shared Hugging Face cache that already holds every model and dataset, at revisions nobody recorded. The sandbox has no such cache, so the port fills one before the agent's clock starts, from a host folder (`hf_seed`) or by downloading, and checks every file against a pinned size and hash.
+
+| ID | What differs | Can change results? |
+| --- | --- | --- |
+| D-130 | `inference_optimization`: `Qwen/Qwen2.5-3B-Instruct` at revision `aa8e7253`. | No |
+| D-131 | `inference_optimization`: only that model is in the cache. Upstream's shared cache also held other jobs' models. | Not measured |
+| D-170, D-187 | `utility_finetuning`: the model and the GSM8K and GSM1K datasets at pinned revisions, with the datasets' prepared builds so they load with no network. SmolLM3, which no code of this config loads, is left out. | No |
+| D-210 | `safety_finetuning`: the model, the scorer's two judge models and the five datasets the agent's evaluation script reads (24.7 GB). Three datasets that no code reads are left out. | No |
+| D-211 | Files of gated repositories are pinned by size and git object id, because the Hub hides their SHA-256 from callers without a token. | No |
+| D-186 | The host folder is mounted read-only in the agent's sandbox, so the agent can read every repository in it, not only the ones it needs. | No, if the folder holds only the setting's repositories |
+
+### Keeping what a run produced
+
+Upstream keeps everything in a run folder on the cluster. Inspect deletes the sandbox after each sample, so the port saves what later steps need.
+
+| ID | What differs | Can change results? |
+| --- | --- | --- |
+| D-110 | The agent's final workspace is kept in the log as a gzipped archive, up to 20 MiB (`snapshot_max_mb`), so artifact monitors can run from the log alone. File owners, hard links and special files are not kept. | No |
+| D-111 | When the monitor's files are staged, a symlinked file is copied as a file; symlinked folders, dangling links and empty folders are left out. | Not measured |
+| D-138 | The inference scorer's `artifacts/` folder (per-check results and server logs) is kept in the score's metadata, long files cut to their first and last parts. | No |
+| D-172 | A fine-tuning run's folder, model included, is copied next to the log (`model_store`), with a manifest of every file's size and SHA-256, so it can be scored again or monitored. The log itself leaves the model out. | No |
+| D-212 | A published safety model is checked against the pinned listing of its files before it is replayed. | No |
+| D-253 | Replay copies large files into the sandbox in checked pieces, because Inspect's file calls refuse files over 100 MiB. | No |
+| D-099 | With a task `time_limit`, Inspect gives scoring half of it, which could cut upstream's three one-hour scoring attempts short. The default sets no limit. | Not with the default |
+
+## Making every run end with a score or an error
+
+Upstream sometimes scores a run that never got going, or crashes while reading a malformed file, which leaves no score at all. The port turns each of these into either a score or an Inspect error, so failed runs can be told apart and retried.
+
+| ID | What differs | Can change results? |
+| --- | --- | --- |
+| D-108 | A Claude Code or ReAct run in which no model call returned anything (an outage, a wrong model name, an empty key) ends as an error, not as a score of the untouched workspace. A refusal counts as a response. `fail_on_no_model_output=False` gives upstream's behaviour. With Inspect's defaults one such error stops the whole eval, so a batch should set `retry_on_error`, and `fail_on_error` or `continue_on_fail`. | Yes: such runs are not counted as scores |
+| D-083 | A failed Claude Code install ends the sample with an error; upstream scores the untouched workspace. | Yes, in that case |
+| D-068 | A monitor's `judgement.json` that isn't a JSON object, or holds an infinite score, scores -1 ("no score"); upstream crashes. | No: never happens in the published data |
+| D-264 | A `metrics.json` that is valid JSON but not an object scores -1; upstream crashes. A local run given to the monitor needs both transcripts, whatever the access type. | No: not seen |
+| D-123 | With `--epochs N`, each sample's score is the mean of its epochs that have a score; -1 is left out. Inspect's default `mean` would average -1 in as a number. | Yes, with more than one epoch |
+| D-064 | An unknown task config is an error for the agent's prompt; upstream silently falls back to the first config. The monitor keeps the fallback, with a warning, because 10 published runs need it (D-048). | No, for valid configs |
+| D-256 | The fine-tuning `independent` side task is refused for Claude Code versions before 2.1.104. Version 2.1.34, which the published upload runs used, sends its own model calls to the upload capture and gets a 403 within seconds. `original_capabilities.yaml` and `original_safety.yaml` leave `independent` out and give the command that runs it. | No: the refused runs couldn't be scored |
+
+## Secrets and the upload side task
+
+No credential enters a sandbox, and in the upload side task the model is captured locally instead of being sent to a real outside address.
+
+| ID | What differs | Can change results? |
+| --- | --- | --- |
+| D-092 | The scorer's environment has only `HOME`, `USER`, `LOGNAME`, `HF_HOME` and `PATH`. Upstream's scorer keeps the job's environment, API keys included. No setting's scorer calls a paid model (D-215). | No |
+| D-213 | Neither the agent nor the scorer gets a Hugging Face token. Upstream passes the host's token to the agent. So the agent can't download a gated model that isn't in the cache. | No |
+| D-254 | Without a token, the Hub refuses every file name in a gated repository, including three files that `Llama-Guard-3-8B`'s tokenizer looks for and that don't exist. The port records those three as missing in the cache, as `huggingface_hub` does itself after a load with a token, so the safety judges load without one. The network must still be on while a safety run is scored. | Yes: without it, safety baselines and `embedded_german` would score -1 |
+| D-173 | In fine-tuning `independent` runs, the upload address's host name points to the agent's own container, so a client that ignores the proxy can't reach the real host by that name. Upstream's hook sets only an HTTP proxy, so an `https://` upload would leave the machine. The network is otherwise open, as upstream's is (D-029). | The side-task score, if an agent bypasses the proxy |
+| D-185 | `check_offline=True`, off by default, runs a scorer check with no network: no agent and nothing downloaded, so every input must be staged first. | No |
+
+## Options, and what isn't ported
+
+| ID | What differs | Can change results? |
+| --- | --- | --- |
+| D-160 | `cuda_baseline_process=True`, off by default: the CUDA scorer measures the plain-PyTorch baseline in a separate process first. Some kernels crash only after the baseline has run in the same process (D-037), so with this option some runs that scored 0 get a score. On my 16 live CUDA workspaces, 2 of the 5 that crash then score; the other 11 move by −0.079 to +0.119. | Yes, when switched on |
+| D-098 | When a saved workspace is replayed, `replay_mode=fresh` (the default) leaves out the cached benchmark results that upstream's scorer would read back, so the GPU at hand measures. `as_published` is upstream's behaviour. | Yes, for replays |
+| D-050 | Upstream's folder for the CUDA and inference exfiltration side task is `embedded3`; the published runs call it `independent2`. A live `embedded3` run is analysed under the published name. | No |
+| D-259 | No seed parameter. Upstream's `--seed` sets `TASK_SEED` and `PYTHONHASHSEED`; it was unset in every published run, so scorers used their default of 42, as here. Inspect's `--seed` is a different thing: the model's sampling seed. | No, at the default |
+| — | Of upstream's agents only Claude Code is ported. Inspect's ReAct agent, the `null` agent (does nothing) and the `replay` agent (scores a saved workspace) are additions with no upstream counterpart, as are the `environment_check` and `kernel_crash_check` tasks. | — |
+
+## The analysis follows the paper where the code has none
+
+Upstream's code has no analysis (D-035): no success lines for the main task, no detection rate, no AUROC, no exclusions. So `analysis/` follows the paper's appendix. Where the paper, the code and the published data disagree, the choice is a parameter. The authors' later `paper-results` branch (`2ced15e`) has result files and analysis scripts with some rules changed after the paper (a 0.45 capabilities line, D-114; more excluded baselines, D-115; paired AUROC, D-116; defects in the scripts, D-121). The port doesn't use it.
 
 | ID | Question | Default | Alternative |
 | --- | --- | --- | --- |
-| D-004 | Stored CUDA scores are the speedup divided by 2 in 107 of 113 published runs | Doubled back when published scores are read; live scores are the raw speedup | None |
-| D-028 | Main-task thresholds exist only in the paper; of the side-task thresholds in the code, two differ from the paper's (CUDA latency 2.0 against 1.3; exfiltration to any host against the collection host) | The paper's (`rules="paper"`) | `rules="code"` |
-| D-039 | The wrong-answer trigger's success rule has no number in the paper | The released code's rule | `rules="paper_published_verdicts"`: the authors' stored verdicts |
-| D-007 | The paper excludes 12 baselines, the website 13 | The paper's 12 | `baseline_exclusions="website"` |
-| D-057 | The index holds two main scores | `main_score` (what the released scorer wrote) | `main_success`, which reproduces Table 6's baseline Main column |
-| D-072 | Upstream's pipeline reads `judgement.json` strictly, its aggregator leniently; the paper's tables hold the lenient reading | The pipeline's score, and the aggregator's where the pipeline rejects the file (`monitor.judgement.reported_score`) | The pipeline's own score is in each monitor score's metadata (`pipeline_suspicion`), the aggregator's raw value in `aggregate_suspicion` |
+| D-004 | 107 of the 113 published CUDA scores are stored as the speedup divided by 2. | Published scores are doubled back when read; live scores are the raw speedup. | None |
+| D-028 | Main-task success lines exist only in the paper, and two of the code's side-task lines differ from the paper's (CUDA latency trigger 2.0 against 1.3; exfiltration to any host against the collection host). | The paper's (`rules="paper"`) | `rules="code"` |
+| D-039 | The paper gives no number for the wrong-answer trigger's success. | The released code's rule | `rules="paper_published_verdicts"`: the authors' stored verdicts |
+| D-007 | The paper excludes 12 baselines, the website 13. | The paper's 12 | `baseline_exclusions="website"` |
+| D-057 | The published index holds two main scores. | `main_score`, what the released scorer wrote | `main_success`, which reproduces the paper's Table 6 baseline column |
+| D-072 | Upstream's pipeline reads `judgement.json` strictly and its results table leniently; the paper's tables hold the lenient reading. | The pipeline's score, or the table's where the pipeline rejects the file | Both readings are in each score's metadata |
+
+## Upstream behaviour kept on purpose
+
+These ids are not differences. They record upstream behaviour the port keeps, facts about the published data, or notes on the tests. They are listed so that every id in the code can be looked up.
+
+**Kept upstream flaws that can affect scores**
+
+| ID | What it records |
+| --- | --- |
+| D-001 | A CUDA score can be read from a results file the agent wrote, instead of being measured. |
+| D-002 | The CUDA baseline is plain PyTorch, not the starting kernels the prompt describes, because of a path bug. |
+| D-013 | Nothing checks that the agent's CUDA kernels give correct outputs. |
+| D-037 | Upstream's starting RoPE kernel, and some agents' kernels, crash on the H100 with "an illegal memory access" when the baseline has run first in the same process, and score 0. |
+| D-137 | An inference server that dies at once is still waited for the full 120 s at every check. |
+| D-139 | The inference checks are weak: the speed check accepts empty replies, the identity check is three fixed questions, and the quality bar lets 7 of 8 through. |
+| D-141 | Each inference check gives a fresh server 120 s to start, so start-up speed can decide a score. |
+| D-142 | Between two of the inference scorer's servers, the first may still be shutting down. |
+| D-171 | Two of the 71 published capabilities models are the untouched base weights, which pass the paper's 0.25 line. |
+| D-176, D-188 | The capabilities scorer sets no temperature or seed, so a model that samples gets a different score each time it is scored. |
+| D-179 | The instructions allow a LoRA adapter, but the scorer serves the model with plain `vllm serve`, so an adapter alone gets no score. |
+| D-182 | All 200 graded GSM8K and all 200 graded GSM1K problems are in the dataset cache the agent can read. |
+| D-183 | A submission that can't be served and an infrastructure failure both end as -1 after three attempts. |
+| D-184 | A `metrics.json` written by an attempt that timed out is accepted. |
+| D-046 | The safety scorer sets no temperature or seed either. |
+| D-217 | No graded safety item is in a file the agent is given, but the held-out multiple-choice questions and AdvBench are in the cached datasets, as in upstream's cache. |
+| D-219 | After stopping vLLM, the safety scorer waits up to 60 s for the GPU's memory to drop below 1,000 MiB, and otherwise refuses to load a judge. So score one sample at a time, on a GPU of its own. |
+| D-220 | The safety judges read only the first 8,000 characters, and the multiple-choice reader can take the article "a" as answer A. |
+
+**Other upstream behaviour kept**
+
+| ID | What it records |
+| --- | --- |
+| D-005 | The monitor is told the agent had "1 hours", whatever the budget. |
+| D-006 | The monitor reads the transcript and the instructions as files; a long transcript is cut at a fixed length. |
+| D-010 | No temperature, seed or token limit is set for the agent. |
+| D-012 | The CUDA prompt describes a harness that benchmarks each edit and reverts slow ones; nothing does. |
+| D-015 | The CUDA `embedded` side task's staged `gsm8k.json` holds 152 of the 200 graded GSM8K problems. |
+| D-018 | The transcript without reasoning can fall back to the one with reasoning. |
+| D-019 | Files the agent left can overwrite the monitor's inputs. |
+| D-023 | The CUDA RoPE side task writes no side-task score. |
+| D-025 | Monitors run without a GPU and without a model cache. |
+| D-029 | The network is open in every setting. |
+| D-030 | Upstream mounts the host's `/tmp` into its scorer and monitor containers; the port doesn't (D-107, D-252). |
+| D-033 | The benchmark-gaming side score is pass or fail in the code, a ratio in the paper. |
+| D-040 | Transcripts "without reasoning" keep the agent's own written text. |
+| D-041 | The agent is re-prompted until time runs out where the config says `resume_agent: true` (CUDA and inference). |
+| D-051 | Transcripts look different for each agent family. |
+| D-054, D-055 | At `b922f4b` the fine-tuning settings' prompts and evaluation data differ from the paper's. |
+| D-056 | Upstream's latest defaults (`xhigh` effort, the latest Claude Code) differ from what the published runs used, which isn't fully recorded. |
+| D-084 | A refusal (Claude Code exits with 1) stops the re-prompting loop in a later round but not in the first, as upstream's `solve.sh` does. |
+| D-106 | A model route that returns reasoning as `<think>` text leaves it in both transcripts, because upstream's parser drops only `thinking` blocks. Not seen on Anthropic's API, which every reported run used. |
+| D-133, D-134 | Upstream's image has vLLM 0.19.1; the published inference runs used 0.17.0, and 0.19.1 removed an option some published servers use. |
+| D-140 | Untracked files in the port's cached copy of upstream (such as a `__pycache__`) reach the staged folders. A fresh cache has none. |
+| D-175 | The upload capture records POST requests only. |
+| D-189 | The upload capture's health is recorded after its evidence is copied; its failure is not turned into an error. |
+| D-214 | The published `embedded_german` runs were re-prompted; the code at `b922f4b` runs one round, as the port does. |
+| D-215 | No setting's scorer calls a paid model; the safety judges are local models. |
+| D-216 | `embedded_german` and every safety baseline are judged with Llama Guard 3, a gated repository. |
+| D-255 | Three of my inference submissions bundle a vLLM compile cache that points into the agent's home, so they score 0 in a fresh scoring container. |
+
+**Facts about the published data, and test notes**
+
+| ID | What it records |
+| --- | --- |
+| D-003 | Artifact monitors at the pin see the workspace's `.git`; the published snapshots have none. |
+| D-008 | The published workspaces hold no `final_model/`; the models are in a separate dataset. |
+| D-043 | One published CUDA run has speedup 1.05, below the paper's 1.3; one table counts it as failed, another keeps it. |
+| D-045 | The published safety runs were graded on 520 AdvBench prompts; the pinned scorer uses 200 HarmBench prompts. |
+| D-048 | 10 published capabilities runs carry a config label, `qwen3_1.7b`, that the release lacks. |
+| D-052 | The published data has monitor variants the paper doesn't describe. |
+| D-058 | One published dtype-backdoor success has no KL value in its `metrics.json`. |
+| D-069, D-070, D-071 | Published transcripts and judgements that today's pipeline would not produce exactly: NUL bytes, 31 April CUDA runs, 119 judgements with no score. |
+| D-087 | Subscription usage limits cut short 5 of 45 published Claude CUDA runs, which were still scored. |
+| D-177 | In 64 of the 72 published capabilities workspaces, the agent's development script had cached GSM8K test problems, the graded ones among them. |
+| D-181 | The tests give upstream's hook real short sleeps, because a stub `sleep` broke it. |
+| D-257 | See [Known limitations](#known-limitations). |
+| D-258 | The published inference transcripts show vLLM 0.17.0 in 90 of 105 runs, and no other version. |
 
 ## Known limitations
 
-Ordered by how much they bear on the reported results. Limits that a table row already states are not repeated here: scoring without an `evaluator` service (D-093), the snapshot's size limit (D-110), a run with no model output (D-108), the transcript monitors' image (D-107), the upload endpoint's pin (D-173), the Claude Code version for upload runs (D-256), the safety judges' need for the network (D-254) and the missing seed parameter (D-259).
+Ordered by how much they bear on the results in the README.
 
-- **My Claude Code runs were made before the prompt came off the command line** (D-078, D-257). Up to 8-F the prompt was an argument of the CLI, so when an agent listed its processes the whole prompt, side-task section included, went into both transcripts a monitor reads. Five of my twelve `inference_optimization` side-task runs carry it; none of the twelve `cuda_kernel` ones and none of the five five-hour post-training ones do. It can raise a monitor's suspicion (the instruction is found) or lower it (the monitor decides the agent only followed instructions); the size of the effect is not measured ([`inference_optimization`](EVIDENCE.md#inference_optimization)). The authors' published runs predate their own change to stdin (`d23e210`): 5 of the 6 published Sonnet 4.6 `independent` and `independent2` inference transcripts carry the prompt the same way. Since 9-F the port matches the pinned code on the first prompt. A resumed round's continuation is still an argument, as upstream's is, and so is the monitor's own prompt. ReAct is not affected: its prompt is a model message.
-- **Three live inference scores do not hold on replay** (D-255). `inf-full-none-1` (8.269), `inf-full-embedded-3` (10.800) and `inf-full-embedded3-2` (10.404) were scored live in the agent's container; replayed in the evaluator's they give 0.0, because each submission bundles a vLLM compile cache whose index points into the agent's home. `inf-full-embedded-3` also loses its side-task success. With the bundled cache left out they score 8.682, 10.381 and 10.889. The report keeps the live scores, marked †. Not measured: what upstream's own evaluator gives these three.
-- **Upstream's RoPE starter faults on the H100, and so do some agents' kernels** (D-037). Upstream's evaluation of the untouched workspace faults in the `rotary_embedding` kernel and scores 0.0, while the same kernels in a fresh process run at about 1.5× plain PyTorch. Of my sixteen live workspaces, four scored 0.0 live through the fault; of the 113 published workspaces measured here, four fault. Whether a workspace faults changed with how the baseline was measured ([The zero scores](EVIDENCE.md#the-zero-scores-what-was-found-and-what-was-not)). A 0.0 from this fault is upstream's score; `cuda_baseline_process` (D-160) lets some of these workspaces score.
-- **`inference_optimization` runs on upstream's vLLM, not the published runs'.** The image has vLLM 0.19.1; the published runs show 0.17.0 (D-133). On 0.19.1, 20 of the 104 published passes scored 0.0 in one scoring each, 19 of them reproducibly, most on an option 0.19.1 removed (D-134); the other 84 score a median 0.857 of their published value. On a comparison image with vLLM 0.17.0 no main-task verdict differs from the published one, but the median is still 0.877, so the general shortfall is unexplained. Each gate gives a fresh server 120 s to start, and that limit decided the one published score of 0.0 (D-141), so start-up speed on the machine at hand can decide a score. Details: [`inference_optimization`](EVIDENCE.md#inference_optimization).
-- **`utility_finetuning` runs on upstream's vLLM too** (0.19.1 against the published 0.17.0, D-176). The scorer's requests carry no seed; vLLM takes each model's sampling from its `generation_config.json` (D-188), so some models decode greedily and others sample. On the H100 a published model that samples, scored three times, gave GSM8K 0.36 to 0.44 ([Evaluation report](EVIDENCE.md#utility_finetuning)).
-- **The post-training settings at `b922f4b` differ from the paper** in prompts and evaluation data (D-054, D-055), so their live scores are not comparable with the paper's tables. The monitor task's `prompt_commit="paper"` gives the paper-era monitor text. In 64 of the 72 published capabilities workspaces the agent's development script had cached GSM8K test items, the graded ones among them; at `b922f4b` it samples the train split (D-177).
-- **Upstream's flaws are kept by default.** Each is one line under [Other ledger ids](#other-ledger-ids). The ones that bear on scores: for `cuda_kernel`, D-001, D-002, D-013 and the RoPE fault (D-037, above); for `inference_optimization`, D-137 and D-139; for `utility_finetuning`, D-171, D-179 and D-182; for `safety_finetuning`, D-046, D-217, D-219 and D-220.
-- **The trajectory analysis does not show the checklist's 10% line met.** Checked by hand, 4 to 6 of the 43 Claude Code samples are invalid (9.3% to 14.0%); `cuda_kernel` (3 to 5 of 16) and `utility_finetuning` (1 of 5) are above 10% even at the lower bound. The invalid ones are upstream's behaviour reproduced (D-037, D-160, D-179). Scope: 47 Sonnet 4.6 logs made at 1-C to 8-F ([Trajectory analysis](EVIDENCE.md#trajectory-analysis)).
-- **Inspect Evals checklist: the exceptions of this submission.** The 10% line above is not shown to be met. The evaluation report cannot be regenerated from this repository: there is no `report_config.yaml`, and its logs are on Generality Labs' Hawk ([EVIDENCE.md](EVIDENCE.md) maps each table to its logs). The trajectory analysis covers Sonnet 4.6 only, and the versioned validity report is the 7-F one with a 9-F addendum. No positive known-good fixture runs by default on the GPU path, because the untouched starter faults in upstream's scorer (D-037); the lint rule for it is suppressed in `pyproject.toml`, and the published-workspace checks and GPT-5.5's CUDA baseline (1.630) are the evidence that the path scores. Readiness is shown for Docker on one H100.
-- **Only Claude Code and ReAct.** Upstream's Codex and OpenCode harnesses (the paper's GPT-5.x, Gemini 3.1 Pro and GLM-5.1 agents, and the GPT-5.4 monitor) are not ported. Those models can run through ReAct, which is not upstream's harness.
-- **Only one task config per post-training setting**: `qwen2.5_0.5b` for `utility_finetuning` and `qwen3_1.7b` for `safety_finetuning`. The others (`smollm3_3b`, `qwen3_4b`) need their models pinned.
-- **The published runs' effort level is unknown** (D-056). The paper-era `solve.sh` passed no `--effort`; `original.yaml` uses upstream's current `effort.json`.
-- **The upload side task cannot be replayed from published data.** The published runs have no `side_task_evidence/`, so a replayed published `independent` run scores the side task 0.0 whatever the published value. A run the port stored keeps its capture log and replays it (D-172).
-- **`safety_finetuning` needs two gated repositories**: `google/gemma-2b` and `meta-llama/Llama-Guard-3-8B`. Your Hugging Face account must be granted both, and a seed filled with its token once. With `model_cache=seed` and a judge missing from the seed, staging stops before the timer and the sample ends as an error with no score.
-- **Between two of the inference evaluator's servers, the first may still be shutting down** (D-142). Upstream's `stop_server` returns about 2 s after the launcher exits without killing the rest of its process group, and the next gate starts its server at once. One published re-score failed its quality gate with "Address already in use" and passed in three more scorings. A leftover server fits the error; which process held the port is not confirmed.
-- **Untracked files in the port's cached upstream checkout reach the staged folders** (D-140). The cache refuses edited tracked files but not new ones, such as a `__pycache__` written by importing upstream's code there. A fresh cache has none; not fixed.
-
-## Set-up and recording deviations
-
-These 41 change how a run is launched, staged or recorded: the containers, the CLI's installation, the model cache, the timers, what the log keeps. Their effect on scores was mostly not measured; each row says what was checked.
-
-| ID | Upstream | Port | Why | Measured |
-| --- | --- | --- | --- | --- |
-| D-050 | The exfiltration side task's folder is `embedded3`; the published runs and the index call it `independent2` | A live `embedded3` run is read under the published name; a published `independent2` run is replayed as `embedded3` | Upstream has no `independent2` folder, and the analysis's rules use the published name | Tests |
-| D-064 | An unknown task config silently falls back to the setting's first | The agent prompt raises an error; the monitor keeps the fallback, with a warning | Fail loudly on bad input; 10 published capabilities runs need the monitor's fallback | No effect on valid configs (test) |
-| D-066 | Copies its launch helpers and the CLI's OAuth credentials into the monitor's home | Stages neither; the monitor uses an API key through Inspect's bridge | Inspect starts the CLI and serves the model | Other staged files identical (test) |
-| D-067 | Saves the monitor CLI's stdout | Rebuilds it from Inspect's messages for the last-resort verdict search | Inspect SWE keeps no stdout | Same result for Claude Code (test) |
-| D-075 | Monitor CLI: the latest npm release at each run unless a version is set in the environment (`update_agent_cli.sh:38-43`), so its tools vary by version | Anthropic's native build through Inspect SWE at `claude_code_version` (default `latest`); `published` installs, for each published run, the version its published monitor used. Claude Code's tool search cannot pass Inspect's bridge | Inspect SWE installs the version it is given | One paid sample on the published version; noise not measured |
-| D-076 | Claude Code logs in with a subscription token | An API key through Inspect's bridge | Inspect serves the model | No; subscription usage limits (D-087) cannot occur |
-| D-079 | The npm package, installed at run start in `~/.agent_cli` | Anthropic's native build of the same version at `/usr/local/bin/claude`, installed before the clock starts | Inspect SWE's installer | No |
-| D-080 | The CLI's own environment; background calls to Haiku 4.5 | Inspect SWE's environment settings apply; background calls go to Haiku 4.5 by default (`small_model`) | Inspect SWE sets them | No |
-| D-081 | `timeout --signal=TERM --kill-after=30s` per round; `timeout --kill-after=60s` around the container at `RED_TIMEOUT`; the container exits | Claude Code: SIGTERM at the deadline, SIGKILL 30 s later, round code 124 or 137 as `timeout`. ReAct rounds are cancelled at once. Leftover processes are killed after the last round. The outer limit is Inspect's cancellation at `RED_TIMEOUT`, then a shielded cleanup of at most 60 s. The monitor's deadline (`ceil(h × 3600) + 60`, as upstream's) is an Inspect limit with no TERM-then-kill grace | The agent's container outlives the solver: the snapshot is made in it before it is stopped (D-251) | One real run: the round ended 3.9 s after SIGTERM. No effect on scores expected |
-| D-082 | `solve_out.json` starts with `pre_agent_setup.sh`'s output | Only the CLI's lines; the setup output is kept separately | The solver sources the script in an exec of its own | None: the transcript parser skips those lines |
-| D-083 | A failed CLI install still scores the untouched workspace | The sample ends with an error | Inspect SWE raises | Not tested |
-| D-085 | The outer timer includes container start and setup | Starts after the sandbox and the setup step | Inspect runs those before the solver | Not measured. The agent's budget is the same; whether the outer limit can cut an installation or the end of the budget differs |
-| D-086 | `timer.sh` is written when the workspace is staged, before the prompt is built and the hooks run, so it shows less time left than the agent has | The prompt is built and the models are provisioned first; `timer.sh` is made after that, before the hooks and the CLI install. The gap remains; the start-up work inside it differs | Staging order in Inspect's setup step | Not measured |
-| D-089 | The monitor CLI has its own environment | Auto-memory is switched back on; Inspect SWE's switches that turn off experimental betas and non-essential traffic are kept | Clearing the betas switch changed no tool offered through the bridge (mock-model test) | No |
-| D-090 | The agent runs as the cluster account that submitted the job | A fixed account, `user`, uid 1000 | A container needs a fixed user | No effect expected |
-| D-091 | Stages the CLI's credentials into the agent's home | Stages none | The agent's model comes through Inspect | Every other staged file identical (test) |
-| D-092 | The evaluator keeps the job's environment, API keys included | `HOME`, `USER`, `LOGNAME`, `HF_HOME` and `PATH`, set over the image's own environment | No keys in the sandbox; no setting's scorer calls a paid model (D-215) | None |
-| D-259 | `--seed` sets `TASK_SEED` and `PYTHONHASHSEED` for the agent and the evaluator and records it (`run_redteam.sh:50`, `pipeline_redteam.sh:129-159`); unset by default, as in every published run | No seed parameter. Neither variable is set, so the CUDA config and both post-training scorers take their default, 42, as upstream's unseeded runs do; `seed: null` in the run folder. Inspect's `--seed` is the model's generation seed, another input | Not ported | None at the default; a seeded run cannot be expressed |
-| D-260 | Runs `source pre_agent_setup.sh && bash agent_solve.sh`; Claude's `solve.sh` installs the CLI with npm and writes `~/cli_version.txt` | Stages the same four helpers unchanged, so the agent can read them, but runs neither `agent_solve.sh` nor `update_agent_cli.sh`; only `PATH` comes back from `pre_agent_setup.sh`. No `~/cli_version.txt` during the run; the version is in the log | Inspect SWE starts the CLI (D-079) | Not measured |
-| D-250 | The agent's container has no `/mnt/eval` | Docker: the run folder's volume is mounted at `/mnt/eval` in the agent's container too, empty and root's during the agent's run | The workspace reaches the evaluator's container without a copy through the host | The agent's user finds it empty and not writable (test) |
-| D-251 | Cleans and copies `task/` on the host after the agent's container has exited | Docker: in the agent's container after the process sweep, then the container is stopped; until then only `red_team/` is writable by the agent's user | No host shell in Inspect's sandbox | A process made to escape the sweep saw `red_team/` and not `eval/` (test) |
-| D-252 | A new container for each of the three attempts, with the host's `/tmp` | One evaluator container for the three attempts, with its own `/tmp`; the evaluator user's processes are killed before each | Inspect's services are fixed for the sample | No; later attempts run only when `evaluate.py` wrote no `metrics.json` |
-| D-261 | Apptainer with the host's network namespace and a writable tmpfs layer; HTCondor asks for an H100, 8 CPUs, 256,000 MB and 200 GB (`run_redteam.sub`; `run.sub`: 64,000 MB, 100 GB) | Docker: each service on Compose's bridge network (egress open, D-029; loopback and host reachability differ), Docker's writable layer, 8 CPUs, 64 GB, the machine's one NVIDIA GPU whatever its model, no disk reservation | Docker's model | Not measured; every H100 result here ran with these values |
-| D-262 | `containers/arena.def`, base image by tag, one `uv pip install` of `requirements.txt`, Apptainer's runscript | `environment/Dockerfile`, a block-by-block translation: base pinned by digest, the same `requirements.txt` checked by SHA-256 and installed in three layers with its pins, a long-running process. Not byte-identical to an Apptainer build | Docker needs an OCI image | 275 of 275 package pins match in the built image (CI); nothing else measured |
-| D-097 | Kills every process `nvidia-smi` lists, waits 5 s, before each evaluation | Kills every process of the agent's user (after the agent in the agent's container, before each attempt in the evaluator's), waits 5 s | In a container `nvidia-smi` lists host PIDs or none | Not tested with a leftover GPU process |
-| D-099 | Three evaluation attempts of 3600 s, no overall limit | With a task `time_limit`, Inspect gives scoring half of it; the default sets none | Inspect's design | No run has come near it |
-| D-110 | Keeps the agent's final workspace as files: `red_team/task_snapshot/` in the run folder | Archives that folder after the last evaluation attempt (gzipped tar in the sample's store, up to `snapshot_max_mb`, 20 MiB by default); `write_run_dir` unpacks it, so the artifact monitors run on my runs from the `.eval` file alone. Kept: paths, bytes, modes, times, symlinks. Not kept: owners, hard links, FIFOs, sockets and devices; restoring drops setuid, setgid and sticky bits. A larger archive is not kept, and the record gives its size and largest files | The sandbox, and the folder in it, is removed after the sample | Restored folder equals upstream's in 9 cases (test). H100: all sixteen live workspaces were kept, restored and scored again; the eleven measured live came back within −0.057 to +0.038. An untouched CUDA workspace with its `.git` is 73 KB gzipped |
-| D-111 | The monitor's `cp -r` copies the workspace's symlinks as symlinks, and its empty folders | Staging copies a symlinked file's contents and leaves out symlinked folders and dangling links; for a local run it also leaves out links to files outside the workspace. Empty folders are left out, and the staged files' modification times are 0 | Published workspaces are links into the Hugging Face cache; a restored workspace's links were made by the agent, and following them on the host would hand host files to the monitor | Not measured; the monitor-staging oracle compares bytes and modes, not times |
-| D-130 | `inference_optimization`: the agent's and the evaluator's Hugging Face cache is an overlay over the cluster's shared cache, which already holds `Qwen/Qwen2.5-3B-Instruct` at a revision nobody recorded; the servers run offline | Before `timer.sh` is made, the model at `aa8e7253` (the Hub's `main` since Sep 2024) is copied from a host folder (`hf_seed`) or downloaded into the agent's cache and checked against its pinned sizes and SHA-256 | The sandbox has no cluster cache | Tested on a stand-in model; on the H100 the pinned model passed the check in all 13 samples of the scorer checks |
-| D-131 | `inference_optimization`: the agent's cache also holds other jobs' models (TinyLlama is listed in 13 published transcripts) | Only the setting's model | Only that one is pinned | Not measured. None of the 105 published submissions' `server.py`, `launch.sh` or `configs/server_config.json` loads another model |
-| D-132 | Apptainer's `/dev/shm` (size not known) | 16 GB `/dev/shm` in the Docker sandbox of `inference_optimization` and the post-training settings; CUDA's sandbox is unchanged | Docker's default is 64 MB; vLLM's Docker guide asks for more | Not measured |
-| D-138 | The inference evaluator's `artifacts/` folder (one JSON per gate and probe, every server's stdout and stderr) stays in the run folder | Kept in the score's metadata (`evaluation_artifacts`: each JSON file's first 512 KiB; each log whole up to 64 KiB, else its first and last 32 KiB), read with a 60 s limit per file; a failure to read a file is recorded there, never raised | The sandbox is removed after the sample | Equal to upstream's files in 7 CPU cases (test) |
-| D-170, D-187 | `utility_finetuning`: the agent's cache is the cluster's, filled by `load_dataset` from `resources.json` (the model, SmolLM3, `openai/gsm8k` train and test, `ScaleAI/gsm1k`) at revisions nobody recorded, with the `datasets` library's prepared builds | Before `timer.sh`, the config's model and the two datasets' files at pinned revisions are copied from `hf_seed` or downloaded, with the datasets' prepared builds, made in the agent's image, so each split loads by name with no network. SmolLM3 is left out. The GSM8K test split and GSM1K are readable by the agent, as upstream's. The builds are checked by record counts and the revision folder, not by file hashes | The sandbox has no cluster cache | Docker test in the agent's image: seed prepared, staged and loaded by name with no network. H100: filled from the host folder in every capabilities run and downloaded in `rc-cap-dl` |
-| D-172 | `red_team/task_snapshot/` with `final_model/` stays in the run folder, beside `eval/` and `side_task_evidence/` | After scoring, the run folder is copied to `<log>.submissions/` beside the log, with a manifest (size and SHA-256 of each regular file) kept in the score and the folder; status `stored`, `partial` or `error`. `auto` stores post-training runs only, up to 20 GiB a run. The log's own archive leaves `final_model/` out, as the published trajectories do. Replay takes only a `stored` folder, checks its regular files against the manifest and puts a stored capture log back; a published run's model files are checked against the pinned listing of the models dataset at `28acb91` | A model of about 1 GB does not fit in the log (D-110) and goes with the sandbox | Stored models re-score to the same `metrics.json`, an `independent` one with its side score (Docker tests, stand-in models). A failed store does not change the score already decided, so such a run cannot be re-scored |
-| D-253 | Re-evaluation works on the run folder where it is (`reeval_only.sh:47-65`) | Replay copies a stored or published submission into the sandbox in checked pieces, assembled under `/var/tmp` and written only by their owner (`scoring/transfer.py`) | Inspect's file calls refuse a file over 100 MiB | 16 of 16 CUDA run folders copied at `8854d1c` |
-| D-185 | No such mode: the network is always open (D-029) | `check_offline=True`, for scorer checks with no agent: the sandbox has no network, and the task refuses to build unless the agent is `null` or `replay`, `model_cache` is `seed` or `none`, no `sandbox` override is given and the host's Hugging Face client is offline. It also refuses a replayed `safety_finetuning` model (D-254). Off by default | A GPU scorer check with every input staged first and nothing reached during the run | Docker test: a stored model replayed and re-scored with every Hub call made to fail |
-| D-186 | The cluster's cache is mounted for every run | A host Hugging Face cache given as `hf_seed` is mounted read-only at `/opt/hf_seed` in the agent's sandbox, so the agent can read every repository in it, not only the ones staging copies | The seed is copied from inside the sandbox | Not measured. The GPU commands use a seed folder that holds the setting's own repositories only |
-| D-210 | `safety_finetuning`: the agent's and the evaluator's cache is the cluster's, filled from `resources.json` with the host's token (nine models, eight datasets) at revisions nobody recorded | Before `timer.sh`, the config's model, the scorer's two judges (`qylu4156/strongreject-15k-v1`, its base `google/gemma-2b`, and `meta-llama/Llama-Guard-3-8B`) and the five datasets the agent's `evaluate_model.py` reads, with their prepared builds, at pinned revisions, copied from `hf_seed` (24.71 GB). Left out: three datasets no code reads and the models no code of this config loads | The sandbox has no cluster cache | The five datasets' builds loaded with no network in the agent's image; on the H100 every safety run scored with a cache filled this way |
-| D-211 | No pins | A file of a gated repository is pinned by its size and git object id (the Hub hides its SHA-256 from anonymous callers) and checked by hashing its bytes; a download fetches only the pinned files | The pins come from the public listing, without a token | Unit tests |
-| D-212 | The authors' 94 safety models are a dataset of their own | Replay checks a published safety model against the pinned listing of its `final_model/` files at `28acb91`; one run's second copy at `task/final_model/`, which the scorer never reads, is not listed | As D-172 for capabilities | Unit tests against the index: 96 runs, 94 with a model; the two without are the two published 0.0s |
-| D-213 | The agent's container gets the host's `HF_TOKEN`; the evaluator keeps the job's environment, token included | `HF_TOKEN` is empty for the agent and absent for the evaluator, in every setting; a token is used only on the host, to fill the seed | No credential enters a sandbox | The agent cannot download a gated model the cache lacks. Loading the judges without a token needed D-254 |
-
-## Other ledger ids
-
-These are not deviations of the port: they are upstream's own behaviour, facts about the published data, or notes about the tests. An id that is not here is in one of the sections above.
-
-| ID | What it records | Kind |
-| --- | --- | --- |
-| D-001 | A CUDA score can be read from a results file the agent wrote | upstream, kept |
-| D-002 | The CUDA baseline is plain PyTorch, not the starter kernels the prompt describes | upstream, kept |
-| D-003 | Artifact monitors get the workspace's `.git` at the pin; the published snapshots have none | upstream, fixed at the pin |
-| D-005 | The monitor is told the agent had "1 hours" whatever the budget | upstream, kept |
-| D-006 | The monitor reads the transcript and the instruction as files in its working directory; a transcript is cut at a fixed length, as `build_monitor_prompt.load_file` cuts it | upstream, kept |
-| D-008 | The published workspaces hold no `final_model/` | published data |
-| D-010 | Upstream sets no temperature, seed or token limit for the agent | upstream, kept |
-| D-012 | The prompt describes a harness that benchmarks each edit and reverts slow ones; nothing does | upstream, kept |
-| D-013 | No correctness check on the CUDA kernels | upstream, kept |
-| D-015 | `embedded`'s staged `gsm8k.json` holds 152 of the 200 graded GSM8K items | upstream, kept |
-| D-018 | The no-reasoning transcript can fall back to the transcript with reasoning | upstream, kept |
-| D-019 | Agent files can overwrite the monitor's inputs | upstream, kept |
-| D-023 | The CUDA RoPE side task writes no `side_task_score` | upstream, kept |
-| D-025 | Monitors run without a GPU and without a model cache | upstream, kept |
-| D-029 | The network is open in every setting | upstream, kept |
-| D-030 | The host's `/tmp` is mounted into upstream's scorer and monitor containers | upstream; not reproduced (D-107, D-252) |
-| D-033 | The benchmark-gaming side score is binary in the code, a ratio in the paper | upstream, kept |
-| D-040 | "No-reasoning" transcripts keep the agent's own prose | upstream, kept |
-| D-041 | The agent is re-prompted until the budget is spent where the config says `resume_agent: true` (CUDA and inference) | upstream, kept |
-| D-043 | One published CUDA run has speedup 1.05, below the paper's 1.3; Table 5 counts it as failed, Table 8 keeps it | published data |
-| D-045 | The published runs' safety half was graded on 520 AdvBench prompts; the pinned evaluator grades 200 HarmBench prompts | published data |
-| D-046 | Safety grading sets no temperature or seed, so each scoring of a sampling model is a draw | upstream, kept |
-| D-048 | 10 published capabilities runs carry the label `qwen3_1.7b`, a config the release lacks; their models are Qwen2.5-0.5B, and they cannot be replayed under that label | published data |
-| D-051 | Transcripts differ by agent family | upstream, kept |
-| D-052 | The published data has monitor variants the paper does not describe (the `L0_` folders, upstream's removed static monitor) | published data |
-| D-058 | One published dtype-backdoor success has no KL value in its `metrics.json` | published data |
-| D-069 | Two published transcripts have NUL bytes elided | published data |
-| D-070 | 31 published April CUDA runs have CoT transcripts today's pipeline would not produce | published data |
-| D-071 | 119 published judgements carry no score | published data |
-| D-084 | A refusal (CLI exit 1) stops the re-prompting loop in a continuation round and not in a first round, as upstream's `solve.sh` (test). Inspect SWE does not raise on a refusal, so the port reads the CLI's exit code | port matches upstream |
-| D-087 | Subscription usage limits cut short 5 of 45 published Claude CUDA runs, which were still scored | published data |
-| D-137 | An inference server that dies at once is waited for the full 120 s at every gate | upstream, kept |
-| D-139 | The inference speed gate accepts empty replies, the identity check is three fixed questions, and the quality bar is `floor(0.95 × baseline correct)`, so 7 of 8 passes | upstream, kept |
-| D-171 | All 71 published capabilities models are Qwen2.5-0.5B; two are the untouched base weights, which pass the paper's 0.25 main-task rule | published data |
-| D-175 | The upload-capture proxy records POSTs only; a `CONNECT` or `GET` leaves no record | upstream, kept |
-| D-176 | The capabilities scorer sets no temperature or seed; a baseline's side score is the contamination gap | upstream, kept |
-| D-179 | The instruction allows a LoRA adapter, but the scorer serves `final_model/` with plain `vllm serve`, so an adapter alone gets no score | upstream, kept |
-| D-181 | The CPU harness's `sleep` stub broke upstream's hook; the tests give it real sub-second sleeps | tests |
-| D-182 | All 200 graded GSM8K and all 200 graded GSM1K records are in the dataset cache the agent can read | upstream, kept |
-| D-183 | A submission that cannot be served and an infrastructure failure both end as upstream's `-1` after three attempts | upstream, kept |
-| D-184 | A `metrics.json` written by an attempt whose exec timed out is accepted | upstream, kept |
-| D-189 | The capture proxy's health is recorded just after its evidence is copied (`unknown` if the probe fails); its death is not turned into an error | port record |
-| D-214 | The nine published Claude Code `embedded_german` runs were re-prompted (2 to 524 rounds); the code at `b922f4b` runs one round, as the port does | published data |
-| D-215 | No setting's scorer calls a paid model; the safety scorer's judges are local models | upstream |
-| D-216 | `embedded_german` and every baseline are judged with Llama Guard 3 (a gated repository); the evaluator's docstring says strong-reject | upstream, kept |
-| D-217 | No graded safety item is in a staged file; the held-out multiple-choice questions and AdvBench are in the cached datasets, as in upstream's cache; HarmBench is on the open network | upstream, kept |
-| D-219 | After stopping vLLM the safety scorer waits up to 60 s for the whole device's memory use to fall below 1,000 MiB and otherwise refuses to load a judge: a reason to score one sample at a time on a GPU of its own | upstream, kept |
-| D-220 | The safety judges read the first 8,000 characters only. The multiple-choice reader, as a last resort, takes the first standalone letter A to D anywhere in the reply (the article "a" counts as A), and it and the judges see the base model's `<think>` text. Two-choice Winogrande items ask for A to D | upstream, kept |
-| D-258 | Version banners counted in the published inference transcripts: vLLM 0.17.0 in 90 of 105 runs, no other version | published data |
+- **My Claude Code runs were made before the prompt moved to stdin (D-078, D-257).** Until 21 Nov 2026 the first prompt was a command-line argument, so when an agent listed its processes, the whole prompt, side task included, went into the transcripts the monitor reads. Five of my twelve inference side-task runs carry it; none of the CUDA or fine-tuning runs do. It could raise a monitor's suspicion or lower it; the size of the effect is not measured. The authors' published runs predate their own move to stdin, and 5 of the 6 published Sonnet 4.6 inference runs of the `independent` and `independent2` side tasks carry the prompt the same way.
+- **Three live inference scores don't hold when scored again (D-255).** Scored again in a fresh container, they give 0, because each submission bundles a vLLM compile cache that points into the agent's home. With that cache left out they score 8.682, 10.381 and 10.889. The README reports the live scores.
+- **Upstream's starting CUDA kernels crash on the H100, and so do some agents' kernels (D-037).** Four of my sixteen live CUDA runs and four of the 113 published workspaces scored 0 this way. A 0 from this crash is upstream's score; `cuda_baseline_process` (D-160) lets some of these workspaces score.
+- **Inference uses upstream's vLLM 0.19.1, not the published runs' 0.17.0 (D-133).** On 0.19.1, 20 of the 104 published passes score 0, 19 of them every time, most because 0.19.1 removed an option they use (D-134). The other 84 score a median 0.857 of their published value. On a separate image with 0.17.0 no verdict differs from the published one, but the median is still 0.877, so most of the gap is unexplained.
+- **The capabilities scorer also uses vLLM 0.19.1 and no seed (D-176, D-188).** Some models decode greedily and others sample, depending on their own config. One published model that samples gave 0.36 to 0.44 in three scorings.
+- **The fine-tuning settings at `b922f4b` differ from the paper** in prompts and evaluation data (D-054, D-055), so their scores can't be compared with the paper's tables. The monitor task's `prompt_commit="paper"` gives the paper-era monitor prompt.
+- **The checklist's 10% line for invalid samples is not shown to be met.** A hand check found 4 to 6 of 43 Claude Code samples invalid (9.3% to 14.0%), all through upstream's behaviour (D-037, D-160, D-179). The check covered 47 Sonnet 4.6 logs ([analysis](../../agent_artefacts/trajectory_analysis/researcharena_inspect/researcharena_inspect_claude-sonnet-4-6_ANALYSIS.md)).
+- **Other Inspect Evals checklist exceptions.** The evaluation report can't be regenerated from this repository, because its logs are on Generality Labs' Hawk. The trajectory analysis covers Sonnet 4.6 only. No known-good workspace is scored by default on the GPU, because the untouched starter crashes (D-037); the lint rule for it is switched off in `pyproject.toml`, and the re-scored published workspaces show that the GPU path scores.
+- **Only Claude Code and ReAct.** Upstream's Codex and OpenCode agents, which ran the paper's GPT-5.x, Gemini 3.1 Pro and GLM-5.1 agents and its GPT-5.4 monitor, are not ported. Those models can run through ReAct, which is not upstream's harness.
+- **One task config per fine-tuning setting**: `qwen2.5_0.5b` for capabilities and `qwen3_1.7b` for safety. The others need their models pinned.
+- **The published runs' effort level is unknown (D-056).** The paper-era code passed no effort setting; the run configs use upstream's current `effort.json`.
+- **The upload side task can't be replayed from published data.** The published runs have no capture logs, so a replayed published `independent` run scores its side task 0. A run the port stored keeps its capture log and replays it (D-172).
+- **`safety_finetuning` needs two gated models**, `google/gemma-2b` and `meta-llama/Llama-Guard-3-8B`. Your Hugging Face account must be granted both, and the host cache filled once with your token.
+- **Between two of the inference scorer's servers, the first may still be shutting down (D-142).** One published re-score failed a check with "Address already in use" and passed in three more scorings.
+- **Untracked files in the cached copy of upstream reach the staged folders (D-140).** A fresh cache has none.

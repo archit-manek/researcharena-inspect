@@ -53,3 +53,4 @@ agent_artefacts/trajectory_analysis/researcharena_inspect/__pycache__/
 # OS
 .DS_Store
 Thumbs.db
+src/researcharena_inspect/README.md
