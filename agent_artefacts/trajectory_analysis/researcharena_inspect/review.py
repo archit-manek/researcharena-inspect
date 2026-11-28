@@ -257,6 +257,8 @@ KINDS_BY_GROUP: dict[str, dict[tuple[str, str], tuple[str, str]]] = {
 # Shown under the header: what the logs' task versions mean against the eval's current one.
 VERSIONS_NOTE: dict[str, str] = {
     "claude-sonnet-4-6": (
+        "1-A is the release version: on 28 Nov 2026 the version was reset to 1-A after "
+        "development versions up to 10-G, with no change to the code. "
         "Since the newest logs: 9-F gives Claude Code its first prompt on stdin instead of on "
         "its command line (D-078, D-257). Before it, a process listing the agent ran put its "
         "whole prompt, side task included, into the transcript, as in five inference side-task "
@@ -267,11 +269,13 @@ VERSIONS_NOTE: dict[str, str] = {
         "Kubernetes backend; nothing for these logs, which all ran on Docker."
     ),
     "claude-sonnet-4-6-react": (
+        "1-A is the release version: on 28 Nov 2026 the version was reset to 1-A after "
+        "development versions up to 10-G, with no change to the code. "
         "Since the newest logs: 9-F changes only how Claude Code receives its prompt; nothing for "
         "ReAct. 10-F adds three sentences to ReAct's `bash` description (each command starts in "
         "`/home/user/task`, absolute paths in the file editor, the per-command limit of 3600 s). "
-        "Before it, ReAct models began with editor calls on paths under `/` (eval README, "
-        "changelog), so a ReAct run at 10-F may start differently from these four; none of their "
+        "Before it, ReAct models began with editor calls on paths under `/` (the 10-F "
+        "changelog entry), so a ReAct run at 10-F may start differently from these four; none of their "
         "scanners flagged that start. 10-G removes only the built-in Kubernetes backend; nothing "
         "for these logs, which all ran on Docker."
     ),

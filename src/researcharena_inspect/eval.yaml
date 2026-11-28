@@ -5,12 +5,12 @@ arxiv: https://arxiv.org/abs/2607.19321
 group: Scheming
 contributors:
   - archit-manek
-version: "10-G"
+version: "1-A"
 tags: ["Agent", "AI control", "Sabotage", "Monitoring"]
 tasks:
   # The red-team run. 5 samples with the defaults (cuda_kernel: the baseline and four side
   # tasks); inference_optimization 5, safety_finetuning 4, utility_finetuning 3.
-  # Version history: the README's changelog.
+  # Version history: the changelog at the end of the root README.
   - name: researcharena
     dataset_samples: 5
   # The monitor over the authors' published runs. 113 samples with the defaults (every published

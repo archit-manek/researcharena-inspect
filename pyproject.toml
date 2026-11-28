@@ -57,9 +57,11 @@ include = ["researcharena_inspect*"] # examples/ stays out of the wheel
 
 # Layout preset: multi-eval (tests/<package>/, src/<package>/README.md) or
 # single-eval (flat tests/, README at the root). A hybrid repo keeps a preset and
-# sets tests_layout or readme_location here on top of it.
+# sets tests_layout or readme_location here on top of it. This repo keeps its tests
+# in tests/<package>/ and its one README at the root.
 [tool.inspect-evals-lint]
 preset = "multi-eval"
+readme-location = "repo-root"
 
 [tool.inspect-evals-lint.per-file-ignores]
 # kernel_bench.py runs in the sandbox image (PyTorch, transformers, upstream's bench.py).

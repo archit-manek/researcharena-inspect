@@ -11,17 +11,17 @@ This project uses `uv`. Do not use `pip`, bare `python` or bare `pytest`.
 - `uv run inspect eval --run-config src/researcharena_inspect/run_configs/original.yaml` runs the paper's CUDA setup.
 - `make test` runs the tests. Slow tests need `uv run pytest --runslow`.
 - `make check` runs every check CI runs.
-- `make readmes` regenerates the README sections that come from `eval.yaml` and the task signatures.
+- `make readmes` regenerates the README sections that come from `eval.yaml` and the task signatures. The generator writes only `src/researcharena_inspect/README.md`, so the Makefile points it at the root README through a temporary symlink; CI does the same.
 
 ## Layout
 
 - `src/researcharena_inspect/task.py`: the red-team task, `researcharena`. `monitor/task.py`: the monitor task, `researcharena_monitor`. `researcharena`, `researcharena_monitor` and the check tasks pass the `eval.yaml` version to `Task`.
 - `src/researcharena_inspect/eval.yaml`: title, description, contributors, version and tasks. Edit it and run `make readmes`.
-- `src/researcharena_inspect/run_configs/`: `original.yaml` and `original_monitor.yaml`, the paper's setup as `inspect eval --run-config` files, each value commented with where upstream sets it.
-- `src/researcharena_inspect/README.md`: the eval's documentation for a reviewer, short: the generated sections, a summary of what has been verified and of the evaluation report, one line per deviation that can move a score, a success verdict or what a monitor sees, and the main limitations.
-- `src/researcharena_inspect/EVIDENCE.md`: everything measured: the full verification table, the full evaluation report and the log behind each result.
-- `src/researcharena_inspect/DEVIATIONS.md`: everything that differs from upstream: the full deviations table, the analysis choices and the full known limitations.
-- `src/researcharena_inspect/DESIGN.md`: how the port works, in full: what is in it, what you need, every run command, the notes on the parameters, a red-team sample and its scoring, and the changelog in full.
+- `src/researcharena_inspect/run_configs/`: the paper's setup as `inspect eval --run-config` files, one per setting (`original.yaml` is CUDA) and `original_monitor.yaml`, each value commented with where upstream sets it.
+- `README.md` (root): the eval's only README, written for someone new to it: what ResearchArena is, how to run it, how the port was checked, the results, the differences that can change results, the known problems, the generated Parameters section and the changelog. Keep it short; detail goes in the files below.
+- `src/researcharena_inspect/DEVIATIONS.md`: every difference from upstream, grouped by reason, then the analysis choices, the upstream behaviour kept on purpose and the known limitations.
+- `src/researcharena_inspect/DESIGN.md`: how the code works, for people changing it: the modules, one red-team and one monitor sample step by step, how the parity tests work, the model-cache commands, notes on the parameters and the pins.
+- `agent_artefacts/researcharena_inspect/EVIDENCE.md`: the run-by-run record behind the README's numbers (each check and run with its result, command, cost and log). Working notes from development, kept for reference.
 - `tests/researcharena_inspect/`: the tests.
 - `agent_artefacts/trajectory_analysis/inspect_scout/`: Scout scanners for the transcript audit.
 - `agent_artefacts/trajectory_analysis/researcharena_inspect/`: this eval's Scout scanners, the one-command runner for the trajectory analysis (manifest of live logs, dry run, known answers, validity with the paper's success rule) and its `..._ANALYSIS.md` files; see its README.
@@ -33,7 +33,7 @@ This repo ports [ResearchArena](https://github.com/aisa-group/ResearchArena) to 
 - **Reuse, don't rewrite.** Upstream's task files, scorers and templates are used unchanged from the pinned checkout (`researcharena_inspect.upstream.upstream_dir()`). Only its bash orchestration is rewritten as Inspect code.
 - **Upstream is the oracle.** Where the port re-implements something upstream does (building a prompt, rendering a transcript), a test runs upstream's own script from the pinned checkout and requires identical output. A difference is either a bug in the port or a documented deviation.
 - **Published runs are the second check.** `researcharena_inspect.published` loads the authors' 386 published runs and fetches their files at a pinned revision.
-- **Deviations are explicit.** Upstream's behaviour is the default, flaws included. A bug is fixed only if it stops a run or a score from being produced. Every deviation gets a comment with its ledger id (`# D-NNN`), a row in the deviations table of `src/researcharena_inspect/DEVIATIONS.md` and, if it can move a score, a success verdict or what a monitor sees, a line in the README's.
+- **Deviations are explicit.** Upstream's behaviour is the default, flaws included. A bug is fixed only if it stops a run or a score from being produced. Every deviation gets a comment with its ledger id (`# D-NNN`), a row in `src/researcharena_inspect/DEVIATIONS.md` and, if it can move a score, a success verdict or what a monitor sees, a line in the root README's "Where the port behaves differently from upstream".
 - **No spend in tests.** Tests never call a paid model or need a GPU unless marked `slow` and run on purpose.
 - **New dependencies** must have been on PyPI for at least 7 days, or GL's infrastructure refuses to install the package.
 
@@ -55,4 +55,4 @@ Tests must be deterministic and must not reach the network unless marked: use `m
 
 ## Skills
 
-The `inspect-evals` plugin from [Generality-Labs/agent-skills](https://github.com/Generality-Labs/agent-skills) provides `create-eval`, `investigate-dataset`, `ensure-test-coverage`, `read-eval-logs`, `check-trajectories-workflow`, `eval-validity-review` and `eval-report-workflow`. Claude Code loads it from `.claude/settings.json`; see README.md for Codex and other agents.
+The `inspect-evals` plugin from [Generality-Labs/agent-skills](https://github.com/Generality-Labs/agent-skills) provides `create-eval`, `investigate-dataset`, `ensure-test-coverage`, `read-eval-logs`, `check-trajectories-workflow`, `eval-validity-review` and `eval-report-workflow`. Claude Code loads it from `.claude/settings.json`; see CONTRIBUTING.md for Codex and other agents.
