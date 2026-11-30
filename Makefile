@@ -9,13 +9,15 @@ check:
 test:
 	uv run pytest
 
-# The generator writes only src/<package>/README.md; the repo's one README is at the
-# root, so a temporary symlink points the generator at it.
+# The generator writes only src/<package>/README.md, and only the sections whose tags
+# it finds there. A temporary symlink points it first at the root README (Contributors,
+# Options), then at PARAMETERS.md (the full parameter list).
 README_LINK := src/researcharena_inspect/README.md
 readmes:
-	ln -sfn ../../README.md $(README_LINK); \
-	uv run inspect-evals-readmes generate $(READMES_FLAGS); status=$$?; \
-	rm -f $(README_LINK); exit $$status
+	status=0; for target in ../../README.md PARAMETERS.md; do \
+		ln -sfn $$target $(README_LINK); \
+		uv run inspect-evals-readmes generate $(READMES_FLAGS) || status=$$?; \
+	done; rm -f $(README_LINK); exit $$status
 
 hooks:
 	uv run pre-commit install

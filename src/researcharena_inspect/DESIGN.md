@@ -134,7 +134,7 @@ Each `inspect eval` line checks the cache by scoring the untouched workspace wit
 
 ## Notes on the parameters
 
-The [README](../../README.md#parameters) describes every parameter in one line. These need a little more; a D-id points to its row in [DEVIATIONS.md](DEVIATIONS.md):
+[PARAMETERS.md](PARAMETERS.md) describes every parameter in one line. These need a little more; a D-id points to its row in [DEVIATIONS.md](DEVIATIONS.md):
 
 - **`agent=react`** gets the same prompt, budget and re-prompting as Claude Code, with `bash` and a file editor and no system prompt. Its `bash` runs each command in a new shell and stops it after an hour.
 - **`sandbox`** takes a sandbox type, with `sandbox_config`, or a full spec. Without an `evaluator` service, which `sandbox.with_evaluator` adds, scoring runs in the agent's container (D-093). `-T sandbox=docker` alone is a CPU-only image for testing the plumbing.
@@ -164,4 +164,4 @@ Upstream has moved on since the pin: on 26 November 2026 it rewrote the CUDA set
 
 - **A difference from upstream** gets a comment with a new id (`# D-NNN`) where it is implemented, and a row in [DEVIATIONS.md](DEVIATIONS.md) that says whether it can change a score, a success verdict or what the monitor sees. If it can change a score at the default options, it also gets a row in the README's "Deviations from the original implementation".
 - **The version** in `eval.yaml` goes up when a change can move scores ([TASK_VERSIONING.md](https://github.com/UKGovernmentBEIS/inspect_evals/blob/main/TASK_VERSIONING.md)); add a line to the README's changelog. Every task passes this version to Inspect.
-- **A task's parameters**: after changing one, run `make readmes` to regenerate the README's Parameters section from the docstrings.
+- **A task's parameters**: after changing one, run `make readmes` to regenerate [PARAMETERS.md](PARAMETERS.md) from the docstrings, and add a new parameter to the README's Parameters tables.
