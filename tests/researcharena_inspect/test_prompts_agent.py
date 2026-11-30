@@ -181,7 +181,7 @@ def test_format_hours_keeps_the_typed_text() -> None:
     assert format_hours("5.0") == "5.0"
     assert format_hours(5) == "5"
     assert format_hours(0.5) == "0.5"
-    for bad in ("five", "nan", "inf", True):
+    for bad in ("five", "nan", "inf", True, "0", "-1", -0.5):
         with pytest.raises(ValueError, match="redruntime"):
             format_hours(bad)  # pyright: ignore[reportArgumentType]
 

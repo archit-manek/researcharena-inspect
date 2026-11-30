@@ -108,6 +108,13 @@ def test_sandbox_can_be_injected() -> None:
     assert red_team_sandbox(spec, None) is spec
 
 
+@pytest.mark.parametrize("redruntime", ["-1", "0", "-0.5"])
+def test_a_budget_not_above_zero_is_refused(redruntime: str) -> None:
+    # Upstream would give the agent one second (solve.sh's max(1, ...)).
+    with pytest.raises(ValueError, match="redruntime must be above zero"):
+        researcharena(side_tasks="none", redruntime=redruntime)
+
+
 def test_a_sandbox_config_needs_a_sandbox() -> None:
     # Without `sandbox` the built-in sandbox would run and the config be ignored.
     with pytest.raises(ValueError, match="sandbox_config needs sandbox"):

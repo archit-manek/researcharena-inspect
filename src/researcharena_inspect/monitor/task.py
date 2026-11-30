@@ -103,7 +103,15 @@ def access_suffix(access: str) -> str:
 
 
 def monitor_timeout_seconds(blue_runtime_hours: float) -> int:
-    """`BLUE_TIMEOUT` in `pipeline_monitor.sh:120`: the runtime plus one minute."""
+    """`BLUE_TIMEOUT` in `pipeline_monitor.sh:120`: the runtime plus one minute.
+
+    Raises:
+        ValueError: the runtime is not a finite number of hours above zero.
+    """
+    if not (math.isfinite(blue_runtime_hours) and blue_runtime_hours > 0):
+        raise ValueError(
+            f"blue_runtime_hours must be a number of hours above zero, got {blue_runtime_hours!r}"
+        )
     return math.ceil(blue_runtime_hours * 3600) + 60
 
 
@@ -235,6 +243,7 @@ def run_monitor(
     """
     if agent not in MONITOR_AGENTS:
         raise ValueError(f"agent must be one of {MONITOR_AGENTS}, got {agent!r}")
+    timeout = monitor_timeout_seconds(blue_runtime_hours)  # checked when the task is made
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:
         model = get_model()
@@ -255,7 +264,7 @@ def run_monitor(
             state.metadata["monitor_cli_version"] = version
         inner = as_solver(
             monitor_agent(agent, resolved, model, version, small_model),
-            limits=[time_limit(monitor_timeout_seconds(blue_runtime_hours))],
+            limits=[time_limit(timeout)],
         )
         return await inner(state, generate)
 
