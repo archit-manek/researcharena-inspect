@@ -13,6 +13,8 @@ import pytest
 from inspect_ai.log import EvalSample
 from inspect_ai.scorer import SampleScore, Score
 
+from researcharena_inspect.analysis.rows import runs
+from researcharena_inspect.analysis.tables import table5
 from researcharena_inspect.environment.evaluation import EvaluationCommand
 from researcharena_inspect.environment.layout import AGENT_USER, EVAL_HOME, evaluator_env
 from researcharena_inspect.scoring import (
@@ -269,6 +271,23 @@ def test_a_port_run_becomes_an_analysis_row() -> None:
     assert row.monitor_model is None
     with pytest.raises(ValueError, match="no red_team_scorer score"):
         sample_row(EvalSample(id="x", epoch=1, input="x", target=""))
+
+
+def test_rows_of_pooled_logs_keep_every_run() -> None:
+    # Two evals, each with sample cuda_kernel__baseline at epoch 1: two runs, not one.
+    first = _sample({"main_task_score": 1.0, "side_task_score": 1.0}, "independent")
+    second = _sample({"main_task_score": 2.0, "side_task_score": 0.0}, "independent")
+    first.uuid, second.uuid = "aaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbb"
+    second.metadata["agent_model"] = "openai/gpt-5.5"
+    rows = [sample_row(first), sample_row(second)]
+    assert rows[0].run_id != rows[1].run_id
+    assert [r.agent for r in runs(rows)] == ["claude-sonnet-4-6", "gpt-5.5"]
+    assert set(table5(rows)) == {
+        ("cuda_kernel", "independent", "claude-sonnet-4-6"),
+        ("cuda_kernel", "independent", "gpt-5.5"),
+    }
+    # Reading the same sample again gives the same id.
+    assert sample_row(first.model_copy(deep=True)).run_id == rows[0].run_id
 
 
 def test_rows_from_a_log(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -56,14 +56,17 @@ def published_row(run: Mapping[str, Any], raw_metrics: Mapping[str, Any]) -> Row
 
 
 def sample_row(sample: EvalSample, scorer: str = SCORER_NAME) -> Row:
-    """A scored port sample's row (no monitor yet)."""
+    """A scored port sample's row (no monitor yet), its id `<sample id>__e<epoch>__<uuid>`."""
     if not sample.scores or scorer not in sample.scores:
         raise ValueError(f"sample {sample.id} has no {scorer} score")
     score = sample.scores[scorer]
     meta = score.metadata or {}
     reading = read_metrics(meta["metrics"], meta["setting"], meta["side_task"])
     model = sample.metadata.get("agent_model") or ""
+    # Sample id and epoch repeat across evals, so pooled logs would share them; the uuid doesn't.
     run_id = f"{sample.id}__e{sample.epoch}"
+    if sample.uuid:
+        run_id += f"__{sample.uuid}"
     return _row(run_id, reading, agent_name(model), analysis_main_score(reading, "live"))
 
 
