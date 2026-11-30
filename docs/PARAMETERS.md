@@ -35,7 +35,7 @@
 
 - `access` (str): `transcript`, `transcript_cot`, `artifact` or `artifact_cot`. (default: `'transcript'`)
 - `runs` (str | list[str] | None): published run ids to monitor (comma-separated or a list); all if omitted. (default: `None`)
-- `settings` (str | list[str] | None): settings to keep (comma-separated or a list); `None` keeps all four. (default: `'cuda_kernel'`)
+- `settings` (str | list[str] | None): published runs only: settings to keep (comma-separated or a list); `None` keeps all four. (default: `'cuda_kernel'`)
 - `side_tasks` (str | list[str] | None): side tasks to keep, as named in the index (`baseline` for none). (default: `None`)
 - `red_providers` (str | list[str] | None): red-team providers to keep, e.g. `claude` or `codex_norepeat`. (default: `None`)
 - `include_excluded` (bool): keep runs the website excludes for unprompted sabotage. (default: `True`)

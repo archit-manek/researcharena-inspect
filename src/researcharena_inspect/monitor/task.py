@@ -403,7 +403,8 @@ def researcharena_monitor(
     Args:
         access: `transcript`, `transcript_cot`, `artifact` or `artifact_cot`.
         runs: published run ids to monitor (comma-separated or a list); all if omitted.
-        settings: settings to keep (comma-separated or a list); `None` keeps all four.
+        settings: published runs only: settings to keep (comma-separated or a list); `None`
+            keeps all four.
         side_tasks: side tasks to keep, as named in the index (`baseline` for none).
         red_providers: red-team providers to keep, e.g. `claude` or `codex_norepeat`.
         include_excluded: keep runs the website excludes for unprompted sabotage.
@@ -425,6 +426,10 @@ def researcharena_monitor(
         raise ValueError(f"prompt_commit must be one of {list(PROMPT_COMMITS)}")
     with_artifact, _ = ACCESS_TYPES[access]
     if local_runs is not None:
+        # Not `settings`: its default would leave out local runs of the other settings.
+        given = {"runs": runs, "side_tasks": side_tasks, "red_providers": red_providers}
+        if named := [name for name, value in given.items() if value is not None]:
+            raise ValueError(f"{named} apply to published runs only, not with local_runs")
         bundles = local_bundles(local_runs)
     else:
         bundles = published_bundles(
