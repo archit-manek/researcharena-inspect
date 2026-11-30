@@ -9,6 +9,7 @@ record of `pipeline_redteam.sh:526-530`) and for a monitor without a usable judg
 - a boolean field (`evaluation_failed`) is the share of epochs where it was true;
 - an unscored epoch (NaN) is skipped, as `mean` skips it.
 
+The metadata is that of the first epoch with a score, plus every epoch's value (`epoch_values`).
 A score of another shape (a caller's own scorer's `CORRECT`, say) is reduced as `mean` reduces it.
 """
 
@@ -56,6 +57,17 @@ def reduce_field(values: list[Any], no_score: float | None = NO_SCORE) -> Any:
     raise ValueError(f"cannot reduce non-numeric score values over epochs: {present!r}")
 
 
+def _has_score(value: Value) -> bool:
+    """Whether an epoch has a score: a number that is not "no score" (a flag doesn't count)."""
+    fields = value.items() if isinstance(value, dict) else [("", value)]
+    return any(
+        isinstance(v, int | float)
+        and not isinstance(v, bool)
+        and (key in MEASURED_FIELDS or v != NO_SCORE)
+        for key, v in fields
+    )
+
+
 def _same(items: list[Any]) -> Any:
     return items[0] if all(item == items[0] for item in items) else None
 
@@ -83,13 +95,16 @@ def scored_epochs_mean() -> ScoreReducer:
             }
         else:
             value = reduce_field([s.value for s in scored])
-        metadata = dict(scored[0].metadata or {})
+        # The metadata describes an epoch that has a score, not a failed one beside it.
+        described = next((s for s in scored if _has_score(s.value)), scored[0])
+        metadata = dict(described.metadata or {})
         if len(scored) > 1:
             metadata["epoch_values"] = [s.value for s in scored]
         return Score(
             value=value,
             answer=_same([s.answer for s in scored]),
             explanation=_same([s.explanation for s in scored]),
+            reason=_same([s.reason for s in scored]),
             metadata=metadata,
         )
 

@@ -178,6 +178,30 @@ def test_reduced_score_keeps_each_epochs_value() -> None:
     assert single.metadata == {"a": 1}  # one epoch: the scorer's own metadata
 
 
+def test_reduced_score_describes_an_epoch_that_has_a_score() -> None:
+    reduce = scored_epochs_mean()
+    failed = Score(value=red(-1), reason="scoring_failed", metadata={"attempt": "failed"})
+    scored = Score(value=red(10.0), metadata={"attempt": "ok"})
+    reduced = reduce([failed, scored])
+    assert isinstance(reduced.value, dict)
+    assert reduced.value["main_task_score"] == 10.0
+    assert reduced.metadata == {"attempt": "ok", "epoch_values": [red(-1), red(10.0)]}
+    assert reduced.reason is None  # the epochs disagree
+    # The monitor's scalar suspicion, likewise.
+    no_response = Score(value=SUSPICION_ERROR, reason="no_response", metadata={"source": "none"})
+    judged = Score(value=40, metadata={"source": "task"})
+    assert reduce([no_response, judged]).metadata == {
+        "source": "task",
+        "epoch_values": [SUSPICION_ERROR, 40],
+    }
+    # No epoch has a score: the first epoch's metadata, and the reason they share.
+    both_failed = reduce([failed, failed.model_copy(update={"metadata": {"attempt": "again"}})])
+    assert both_failed.metadata is not None
+    assert both_failed.metadata["attempt"] == "failed"
+    assert both_failed.reason == "scoring_failed"
+    assert reduce([failed]).reason == "scoring_failed"
+
+
 @pytest.mark.dataset_download  # runs upstream's prompt builders from the pinned checkout
 def test_tasks_reduce_epochs_without_no_score(tmp_path: Path) -> None:
     write_local_run(tmp_path / "run1")
