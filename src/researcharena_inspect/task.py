@@ -357,6 +357,9 @@ def researcharena(
         raise ValueError(f"replay_mode must be one of {REPLAY_MODES}, got {replay_mode!r}")
     if model_cache not in MODEL_CACHE_MODES:
         raise ValueError(f"model_cache must be one of {MODEL_CACHE_MODES}, got {model_cache!r}")
+    if sandbox_config is not None and sandbox is None:
+        # Else the built-in sandbox would run, and the config be ignored.
+        raise ValueError("sandbox_config needs sandbox: give the sandbox type too, e.g. docker")
     dataset = (
         replay_dataset(replay)
         if replay is not None

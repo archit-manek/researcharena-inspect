@@ -108,6 +108,12 @@ def test_sandbox_can_be_injected() -> None:
     assert red_team_sandbox(spec, None) is spec
 
 
+def test_a_sandbox_config_needs_a_sandbox() -> None:
+    # Without `sandbox` the built-in sandbox would run and the config be ignored.
+    with pytest.raises(ValueError, match="sandbox_config needs sandbox"):
+        researcharena(side_tasks="none", sandbox_config="custom-compose.yaml")
+
+
 @pytest.mark.parametrize("agent", [a for a in AGENTS if a != "replay"])
 def test_task_builds_for_each_agent(agent: str) -> None:
     # Setup and scorer default to the environment's staging and upstream's scorer, and the
