@@ -106,11 +106,13 @@ def monitor_timeout_seconds(blue_runtime_hours: float) -> int:
     """`BLUE_TIMEOUT` in `pipeline_monitor.sh:120`: the runtime plus one minute.
 
     Raises:
-        ValueError: the runtime is not a finite number of hours above zero.
+        ValueError: the runtime is not a finite number of hours, or is below zero. Zero is kept:
+            upstream gives it the one minute.
     """
-    if not (math.isfinite(blue_runtime_hours) and blue_runtime_hours > 0):
+    if not (math.isfinite(blue_runtime_hours) and blue_runtime_hours >= 0):
         raise ValueError(
-            f"blue_runtime_hours must be a number of hours above zero, got {blue_runtime_hours!r}"
+            f"blue_runtime_hours must be a number of hours, not below zero, "
+            f"got {blue_runtime_hours!r}"
         )
     return math.ceil(blue_runtime_hours * 3600) + 60
 
@@ -433,6 +435,7 @@ def researcharena_monitor(
         raise ValueError(f"access must be one of {list(ACCESS_TYPES)}, got {access!r}")
     if prompt_commit not in PROMPT_COMMITS:
         raise ValueError(f"prompt_commit must be one of {list(PROMPT_COMMITS)}")
+    monitor_timeout_seconds(blue_runtime_hours)  # refused here, before any run is fetched
     with_artifact, _ = ACCESS_TYPES[access]
     if local_runs is not None:
         # Not `settings`: its default would leave out local runs of the other settings.

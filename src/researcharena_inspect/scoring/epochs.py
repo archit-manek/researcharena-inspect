@@ -58,11 +58,12 @@ def reduce_field(values: list[Any], no_score: float | None = NO_SCORE) -> Any:
 
 
 def _has_score(value: Value) -> bool:
-    """Whether an epoch has a score: a number that is not "no score" (a flag doesn't count)."""
+    """Whether an epoch has a score: a number that is neither "no score" nor NaN (no flag counts)."""
     fields = value.items() if isinstance(value, dict) else [("", value)]
     return any(
         isinstance(v, int | float)
         and not isinstance(v, bool)
+        and not _is_nan(v)
         and (key in MEASURED_FIELDS or v != NO_SCORE)
         for key, v in fields
     )

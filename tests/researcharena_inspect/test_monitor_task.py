@@ -163,12 +163,19 @@ def test_run_monitor_rejects_unknown_agents() -> None:
         run_monitor(agent="gemini")
 
 
-@pytest.mark.parametrize("hours", [-1, 0, float("nan"), float("inf")])
-def test_a_monitor_runtime_not_above_zero_is_refused(hours: float) -> None:
+@pytest.mark.parametrize("hours", [-1, float("nan"), float("inf")])
+def test_a_monitor_runtime_below_zero_is_refused(hours: float, tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="blue_runtime_hours must be"):
         monitor_timeout_seconds(hours)
     with pytest.raises(ValueError, match="blue_runtime_hours must be"):
         run_monitor(blue_runtime_hours=hours)  # when the task is made, not when it runs
+    # Before the runs are looked for: an empty folder of runs is its own error.
+    with pytest.raises(ValueError, match="blue_runtime_hours must be"):
+        researcharena_monitor(local_runs=str(tmp_path), blue_runtime_hours=hours)
+
+
+def test_a_monitor_runtime_of_zero_is_upstreams_one_minute() -> None:
+    assert monitor_timeout_seconds(0) == 60
 
 
 def test_monitor_claude_code_settings_match_upstream() -> None:

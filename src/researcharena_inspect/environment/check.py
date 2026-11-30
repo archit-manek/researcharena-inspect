@@ -3,7 +3,8 @@
 Records the GPU and node, the staged workspace, `pre_agent_setup.sh`, upstream's kernel build
 and one run of `evaluate.py`, each command's raw output under `environment_check` in the
 sample's metadata. The score says only whether `evaluate.py` wrote `metrics.json`, upstream's
-own test for a finished evaluation; with `evaluate=False`, whether every step that ran exited 0.
+own test for a finished evaluation; with `evaluate=False`, whether the check reached its last
+step and every step exited 0.
 """
 
 import time
@@ -168,6 +169,8 @@ def run_environment_check(
             metrics = await _record(log, "metrics.json", ["cat", command.metrics_path])
             result["evaluate_log"] = log_file["stdout"]
             result["metrics_json"] = metrics["stdout"] if metrics["returncode"] == 0 else None
+        # Not set when a time limit stops the check part-way: the scorer still runs then.
+        result["finished"] = True
         state.output = ModelOutput.from_content(
             model="none", content=str(result.get("metrics_json") or "no metrics.json")
         )
@@ -180,8 +183,8 @@ def run_environment_check(
 def evaluation_finished(evaluate: bool = True) -> Scorer:
     """CORRECT when upstream's `evaluate.py` wrote `metrics.json`; the text is kept raw.
 
-    With `evaluate=False`, as the solver's, `evaluate.py` did not run: CORRECT when every step
-    that did exited 0.
+    With `evaluate=False`, as the solver's, `evaluate.py` did not run: CORRECT when the check
+    reached its last step and every step exited 0.
     """
 
     async def score(state: TaskState, target: Target) -> Score:
@@ -189,8 +192,12 @@ def evaluation_finished(evaluate: bool = True) -> Scorer:
         if not evaluate:
             steps = check.get("steps") or []
             failed = [step["step"] for step in steps if step["returncode"] != 0]
-            if not steps:
-                return Score(value=INCORRECT, answer="", explanation="no steps ran")
+            if not check.get("finished"):
+                return Score(
+                    value=INCORRECT,
+                    answer="",
+                    explanation=f"the check stopped after {len(steps)} steps, before its last",
+                )
             return Score(
                 value=INCORRECT if failed else CORRECT,
                 answer="",
@@ -223,7 +230,7 @@ def environment_check(
         side_task: side task, or "none" for the baseline.
         build: run upstream's kernel build step.
         evaluate: run upstream's `evaluate.py` once on the untouched workspace; without it,
-            the score is whether every step exited 0.
+            the score is whether the check finished and every step exited 0.
         time_limit: the sample's time limit in seconds.
 
     Returns:

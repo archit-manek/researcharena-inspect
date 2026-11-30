@@ -54,11 +54,18 @@ async def test_without_evaluate_py_the_steps_that_ran_decide() -> None:
     # `evaluate=False` skips evaluate.py on purpose, so there is no metrics.json to ask for.
     [score] = environment_check(evaluate=False).scorer or []
     steps = [{"step": "nvidia-smi", "returncode": 0}, {"step": "build", "returncode": 0}]
-    passed = await score(_state({CHECK_METADATA_KEY: {"steps": steps}}), Target(""))
+    done = {"steps": steps, "finished": True}
+    passed = await score(_state({CHECK_METADATA_KEY: done}), Target(""))
     assert passed is not None
     assert passed.value == CORRECT
+    # A time limit stopped the check part-way: the steps so far exited 0, the rest never ran.
+    stopped = await score(_state({CHECK_METADATA_KEY: {"steps": steps}}), Target(""))
+    assert stopped is not None
+    assert stopped.value == INCORRECT
+    assert stopped.explanation is not None
+    assert "stopped after 2 steps" in stopped.explanation
     steps[1]["returncode"] = 1
-    failed = await score(_state({CHECK_METADATA_KEY: {"steps": steps}}), Target(""))
+    failed = await score(_state({CHECK_METADATA_KEY: done}), Target(""))
     assert failed is not None
     assert failed.value == INCORRECT
     assert failed.explanation is not None
