@@ -2,7 +2,7 @@
 
 "Upstream" is the authors' code at commit [`b922f4b`](https://github.com/aisa-group/ResearchArena/tree/b922f4b94c9a31a8124e2ed32752f073ab583366). The port keeps its behaviour, bugs included, and changes it only where Inspect or Docker forces a change, or where a run would otherwise end with neither a score nor an error.
 
-In numbers: 56 differences from upstream, 13 of which can change a result, nearly all only on a failed run, with an option switched on, or in an edge case. 6 analysis choices, where upstream has no code and the port follows the paper. The other ids record upstream behaviour the port keeps, facts about the published data, and test notes.
+In numbers: 56 differences from upstream. 35 can't change a result. 11 can, each only in the case its row names: a run that never got going, an option switched on, a replay, an agent that bypasses the upload proxy. 10 are not measured. 6 analysis choices, where upstream has no code and the port follows the paper. The other ids record upstream behaviour the port keeps, facts about the published data, and test notes.
 
 Each entry has an id such as `D-093`, and the code that implements it carries the same id in a comment, so `grep D-093` finds it. The ids come from my audit notes, which also hold findings about the paper, so they are not consecutive. The last column of each table says whether the entry can change a main or side-task score, a success verdict, or what the monitor sees.
 
