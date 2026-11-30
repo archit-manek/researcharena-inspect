@@ -125,17 +125,23 @@ def test_replayed_runs_with_one_folder_name_are_refused(tmp_path: Path) -> None:
     assert all(str(f) in str(raised.value) for f in folders)
 
 
-@pytest.mark.parametrize("redruntime", ["-1", "0", "-0.5"])
-def test_a_budget_not_above_zero_is_refused(redruntime: str) -> None:
-    # Upstream would give the agent one second (solve.sh's max(1, ...)).
-    with pytest.raises(ValueError, match="redruntime must be above zero"):
+@pytest.mark.parametrize("redruntime", ["-1", "-0.5"])
+def test_a_budget_below_zero_is_refused(redruntime: str) -> None:
+    with pytest.raises(ValueError, match="redruntime must not be below zero"):
         researcharena(side_tasks="none", redruntime=redruntime)
 
 
-def test_a_sandbox_config_needs_a_sandbox() -> None:
+def test_a_sandbox_config_needs_a_sandbox_type() -> None:
     # Without `sandbox` the built-in sandbox would run and the config be ignored.
     with pytest.raises(ValueError, match="sandbox_config needs sandbox"):
         researcharena(side_tasks="none", sandbox_config="custom-compose.yaml")
+    # A full spec has its own config, so the separate one would be ignored too.
+    with pytest.raises(ValueError, match="sandbox_config goes with a sandbox type"):
+        researcharena(
+            side_tasks="none",
+            sandbox=SandboxEnvironmentSpec("docker", "first.yaml"),
+            sandbox_config="other.yaml",
+        )
 
 
 @pytest.mark.parametrize("agent", [a for a in AGENTS if a != "replay"])

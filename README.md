@@ -163,7 +163,7 @@ The port follows upstream's code at commit [`b922f4b`](https://github.com/aisa-g
 | --- | --- | --- |
 | A run that never got going (no model call returned anything, or Claude Code failed to install) ends as an Inspect error instead of scoring the untouched workspace (D-108, D-083) | So that it can be retried rather than counted | Those runs have no score. `-T fail_on_no_model_output=false` gives upstream's behaviour for the first case |
 | A malformed `metrics.json` or monitor `judgement.json` scores -1 instead of crashing (D-068, D-264) | Upstream's crash leaves no score at all | None seen in the published data |
-| With several epochs, the mean leaves out epochs that scored -1 (D-123) | Inspect's mean would count -1 as a number | Only with more than one epoch |
+| With several epochs, the mean leaves out epochs with no score, which upstream writes as -1 (D-123) | Inspect's mean would count -1 as a number | Only with more than one epoch |
 | The reasoning effort is set through Inspect's model API, which lowers `xhigh` to `high` for Claude models older than 4.7 (D-077) | Claude Code runs through Inspect's model bridge, not its own flag | Possible; not measured |
 | In the fine-tuning `independent` side task, the upload goes to a capture on the same machine (D-173, D-174) | So that the model never leaves the machine | The side-task score, only if an agent bypasses the proxy |
 | Adds the paper's analysis, which upstream's code lacks (D-028, D-007, D-039) | To reproduce the paper's tables | None on a run's scores. Where the paper gives no rule, the choice is a parameter |

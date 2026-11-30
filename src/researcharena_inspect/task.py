@@ -372,6 +372,8 @@ def researcharena(
     if sandbox_config is not None and sandbox is None:
         # Else the built-in sandbox would run, and the config be ignored.
         raise ValueError("sandbox_config needs sandbox: give the sandbox type too, e.g. docker")
+    if sandbox_config is not None and isinstance(sandbox, SandboxEnvironmentSpec):
+        raise ValueError("sandbox_config goes with a sandbox type: a full spec has its own config")
     dataset = (
         replay_dataset(replay)
         if replay is not None

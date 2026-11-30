@@ -67,6 +67,10 @@ def test_first_use_never_leaves_an_unfinished_checkout_at_the_final_path(
     assert upstream_dir() == final
     assert steps == ["clone", "checkout"]
     assert [p.name for p in tmp_path.iterdir()] == [final.name]  # no temporary folder left
+    # The usual permissions, as a clone straight into place has: not the temporary folder's.
+    direct = tmp_path / "direct"
+    subprocess.run(["git", "init", "--quiet", str(direct)], check=True)
+    assert final.stat().st_mode == direct.stat().st_mode
 
 
 def test_a_checkout_another_process_finished_first_is_used(
@@ -75,6 +79,7 @@ def test_a_checkout_another_process_finished_first_is_used(
     pristine = upstream_dir()
     final = _clone_from(pristine, tmp_path, monkeypatch)
     real_git = upstream._git
+    others: list[Path] = []
 
     def git(*args: str, cwd: Path | None = None) -> str:
         out = real_git(*args, cwd=cwd)
@@ -82,8 +87,10 @@ def test_a_checkout_another_process_finished_first_is_used(
             # The other process renames its checkout into place while this one checks out.
             real_git("clone", "--quiet", "--no-checkout", str(pristine), str(final))
             real_git("checkout", "--quiet", "--detach", UPSTREAM_COMMIT, cwd=final)
+            others.append(final)
         return out
 
     monkeypatch.setattr(upstream, "_git", git)
     assert upstream_dir() == final
+    assert others == [final]  # the other process did get there first
     assert [p.name for p in tmp_path.iterdir()] == [final.name]

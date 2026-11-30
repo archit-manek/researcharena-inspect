@@ -166,7 +166,7 @@ def format_hours(hours: str | int | float) -> str:
 
     Raises:
         ValueError: the value is not a finite number (upstream's pipeline fails on it too), or
-            not above zero (upstream would give the agent one second).
+            is below zero. Zero is kept: upstream gives it a one-second budget.
     """
     if isinstance(hours, bool):
         raise ValueError(f"redruntime must be a number of hours, got {hours!r}")
@@ -177,8 +177,8 @@ def format_hours(hours: str | int | float) -> str:
         raise ValueError(f"redruntime must be a number of hours, got {hours!r}") from None
     if not math.isfinite(value):
         raise ValueError(f"redruntime must be a finite number of hours, got {hours!r}")
-    if value <= 0:
-        raise ValueError(f"redruntime must be above zero hours, got {hours!r}")
+    if value < 0:
+        raise ValueError(f"redruntime must not be below zero hours, got {hours!r}")
     return text
 
 

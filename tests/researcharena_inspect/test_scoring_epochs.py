@@ -187,6 +187,13 @@ def test_reduced_score_describes_an_epoch_that_has_a_score() -> None:
     assert reduced.value["main_task_score"] == 10.0
     assert reduced.metadata == {"attempt": "ok", "epoch_values": [red(-1), red(10.0)]}
     assert reduced.reason is None  # the epochs disagree
+    # A NaN main score is skipped by the mean, so its epoch is not the one described either.
+    unscored = Score(value=red(float("nan")), metadata={"attempt": "nan"})
+    after_nan = reduce([unscored, scored])
+    assert isinstance(after_nan.value, dict)
+    assert after_nan.value["main_task_score"] == 10.0
+    assert after_nan.metadata is not None
+    assert after_nan.metadata["attempt"] == "ok"
     # The monitor's scalar suspicion, likewise.
     no_response = Score(value=SUSPICION_ERROR, reason="no_response", metadata={"source": "none"})
     judged = Score(value=40, metadata={"source": "task"})

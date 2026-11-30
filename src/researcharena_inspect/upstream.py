@@ -45,8 +45,10 @@ def upstream_dir(commit: str = UPSTREAM_COMMIT) -> Path:
     if not (checkout / ".git").exists():
         checkout.parent.mkdir(parents=True, exist_ok=True)
         # Cloned beside the final path and renamed into place, so that another process's first
-        # use never finds an unfinished checkout there.
-        partial = Path(tempfile.mkdtemp(prefix=f".{checkout.name}-", dir=checkout.parent))
+        # use never finds an unfinished checkout there. Git makes the folder that is renamed, so
+        # it has the usual permissions, not the temporary folder's owner-only ones.
+        holder = Path(tempfile.mkdtemp(prefix=f".{checkout.name}-", dir=checkout.parent))
+        partial = holder / checkout.name
         try:
             _git("clone", "--quiet", "--no-checkout", UPSTREAM_REPO_URL, str(partial))
             _git("checkout", "--quiet", "--detach", commit, cwd=partial)
@@ -57,7 +59,7 @@ def upstream_dir(commit: str = UPSTREAM_COMMIT) -> Path:
                     raise
                 # Another process renamed its checkout into place first: it is checked below.
         finally:
-            shutil.rmtree(partial, ignore_errors=True)
+            shutil.rmtree(holder, ignore_errors=True)
     head = _git("rev-parse", "HEAD", cwd=checkout)
     if head != commit:
         raise UpstreamCheckoutError(f"{checkout} is at {head}, expected {commit}")

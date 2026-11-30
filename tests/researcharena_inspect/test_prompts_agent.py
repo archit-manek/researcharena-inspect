@@ -181,9 +181,12 @@ def test_format_hours_keeps_the_typed_text() -> None:
     assert format_hours("5.0") == "5.0"
     assert format_hours(5) == "5"
     assert format_hours(0.5) == "0.5"
-    for bad in ("five", "nan", "inf", True, "0", "-1", -0.5):
+    for bad in ("five", "nan", "inf", True, "-1", -0.5):
         with pytest.raises(ValueError, match="redruntime"):
             format_hours(bad)  # pyright: ignore[reportArgumentType]
+    # Zero is kept: upstream runs it, with a one-second budget (solve.sh's max(1, ...)).
+    assert format_hours("0") == "0"
+    assert budget_seconds("0") == 1
 
 
 def test_agent_prompt_refuses_unknown_inputs() -> None:
