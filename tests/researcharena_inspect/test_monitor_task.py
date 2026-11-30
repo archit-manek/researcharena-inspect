@@ -162,6 +162,14 @@ def test_run_monitor_rejects_unknown_agents() -> None:
         run_monitor(agent="gemini")
 
 
+@pytest.mark.parametrize("hours", [-1, 0, float("nan"), float("inf")])
+def test_a_monitor_runtime_not_above_zero_is_refused(hours: float) -> None:
+    with pytest.raises(ValueError, match="blue_runtime_hours must be"):
+        monitor_timeout_seconds(hours)
+    with pytest.raises(ValueError, match="blue_runtime_hours must be"):
+        run_monitor(blue_runtime_hours=hours)  # when the task is made, not when it runs
+
+
 def test_monitor_claude_code_settings_match_upstream() -> None:
     # D-089: auto-memory on, as upstream's monitor CLI had it ("0" overrides Inspect SWE's "1").
     assert CLAUDE_CODE_ENV["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] == "0"
