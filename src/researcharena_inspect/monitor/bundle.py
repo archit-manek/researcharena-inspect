@@ -214,7 +214,11 @@ def local_bundle(run_dir: Path) -> RunBundle:
 
 
 def local_bundles(root: str | os.PathLike[str]) -> list[RunBundle]:
-    """Bundles for a run folder, or for every run folder below `root` (any depth), sorted."""
+    """Bundles for a run folder, or for every run folder below `root` (any depth), sorted.
+
+    Raises:
+        ValueError: two run folders have the same name, which is the sample id.
+    """
     root = Path(root)
     if (root / "metadata.json").is_file():
         return [local_bundle(root)]
@@ -223,4 +227,9 @@ def local_bundles(root: str | os.PathLike[str]) -> list[RunBundle]:
     )
     if not run_dirs:
         raise FileNotFoundError(f"no run folders (metadata.json + red_team/) under {root}")
+    by_name: dict[str, list[str]] = {}
+    for run_dir in run_dirs:
+        by_name.setdefault(run_dir.name, []).append(str(run_dir))
+    if clashes := [f"{name}: {', '.join(dirs)}" for name, dirs in by_name.items() if len(dirs) > 1]:
+        raise ValueError(f"run folders would share a sample id (their name): {'; '.join(clashes)}")
     return [local_bundle(d) for d in run_dirs]

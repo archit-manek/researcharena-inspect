@@ -125,9 +125,21 @@ def red_team_dataset(
 
 
 def replay_dataset(sources: str | list[str]) -> MemoryDataset:
-    """One sample per replayed run (published run id or local run folder), with its settings."""
+    """One sample per replayed run (published run id or local run folder), with its settings.
+
+    Raises:
+        ValueError: two sources end in the same name, which is the sample id.
+    """
+    names = _as_list(sources) or []
+    by_id: dict[str, list[str]] = {}
+    for name in names:
+        by_id.setdefault(PurePosixPath(name.rstrip("/")).name, []).append(name)
+    if clashes := [f"{key}: {', '.join(paths)}" for key, paths in by_id.items() if len(paths) > 1]:
+        raise ValueError(
+            f"replayed runs would share a sample id (their name): {'; '.join(clashes)}"
+        )
     samples = []
-    for name in _as_list(sources) or []:
+    for name in names:
         source = replay_source(name)
         sample = red_team_sample(
             source.setting, source.side_task, source.redruntime, source.task_config

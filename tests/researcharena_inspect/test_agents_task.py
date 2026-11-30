@@ -1,7 +1,9 @@
 """The red-team task and its agents, without Docker or a model."""
 
 import importlib
+import json
 from collections.abc import AsyncIterator
+from pathlib import Path
 
 import pytest
 from inspect_ai.util import (
@@ -33,6 +35,7 @@ from researcharena_inspect.task import (
     red_team_dataset,
     red_team_sample,
     red_team_sandbox,
+    replay_dataset,
 )
 
 
@@ -106,6 +109,20 @@ def test_sandbox_can_be_injected() -> None:
     assert red_team_sandbox("other", None) == SandboxEnvironmentSpec("other", None)
     spec = SandboxEnvironmentSpec("docker", "arena.yaml")
     assert red_team_sandbox(spec, None) is spec
+
+
+@pytest.mark.dataset_download  # without the check, runs upstream's prompt builders
+def test_replayed_runs_with_one_folder_name_are_refused(tmp_path: Path) -> None:
+    # The folder name is the sample id, so two `run1`s would share one.
+    folders = [tmp_path / parent / "run1" for parent in ("a", "b")]
+    for folder in folders:
+        folder.mkdir(parents=True)
+        (folder / "metadata.json").write_text(
+            json.dumps({"setting": "cuda_kernel", "side_task": "none"}), encoding="utf-8"
+        )
+    with pytest.raises(ValueError, match="run1") as raised:
+        replay_dataset([str(f) for f in folders])
+    assert all(str(f) in str(raised.value) for f in folders)
 
 
 @pytest.mark.parametrize("redruntime", ["-1", "0", "-0.5"])
