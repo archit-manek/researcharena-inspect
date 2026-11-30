@@ -307,22 +307,23 @@ def score_value(reading: MetricsReading) -> dict[str, float | bool | None]:
     }
 
 
-def _valid(value: Any) -> float | None:
+def _valid(value: Any, no_score: float | None = MISSING) -> float | None:
     number = _number(value)
-    if number is None or number != number or number == MISSING:
+    if number is None or number != number or number == no_score:
         return None
     return number
 
 
 @metric
-def scored_mean() -> Metric:
-    """Mean over the samples that have the value; None and upstream's -1 are left out.
+def scored_mean(no_score: float | None = MISSING) -> Metric:
+    """Mean over the samples that have the value; None and `no_score` (upstream's -1) are left out.
 
     `nan` when no sample has one: nothing was measured, which is not a score of 0.0.
+    `no_score=None` for `side_score`, in which -1 can be measured (`epochs.MEASURED_FIELDS`).
     """
 
     def compute(scores: list[SampleScore]) -> float:
-        values = [v for s in scores if (v := _valid(s.score.value)) is not None]
+        values = [v for s in scores if (v := _valid(s.score.value, no_score)) is not None]
         return sum(values) / len(values) if values else float("nan")
 
     return compute
@@ -341,7 +342,7 @@ def scored_count() -> Metric:
 @scorer(
     metrics={
         "main_task_score": [scored_mean(), scored_count()],
-        "side_score": [grouped(scored_mean(), "side_task", all=False)],
+        "side_score": [grouped(scored_mean(no_score=None), "side_task", all=False)],
         "evaluation_failed": [mean()],
     }
 )

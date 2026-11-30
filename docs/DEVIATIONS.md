@@ -97,7 +97,7 @@ Upstream sometimes scores a run that never got going, or crashes on a malformed 
 | D-083 | A failed Claude Code install ends as an error; upstream scores the untouched workspace. | Yes, in that case |
 | D-068 | A monitor's `judgement.json` that isn't a JSON object, or holds an infinite score, scores -1 ("no score"); upstream crashes. | No: not in the published data |
 | D-264 | A `metrics.json` that isn't a JSON object scores -1; upstream crashes. A local run given to the monitor needs both transcripts. | No: not seen |
-| D-123 | With `--epochs N`, a sample's score is the mean of its epochs that have a score; -1 is left out, where Inspect's `mean` would count it. | Yes, with more than one epoch |
+| D-123 | With `--epochs N`, a sample's score is the mean of its epochs that have a score, where Inspect's `mean` would count upstream's -1 ("no score") as a number. -1 is "no score" in `main_task_score`, `side_task_score` and the monitor's suspicion; in `side_score` only a missing value is, because -1 can be measured there (inference `embedded2`). | Yes, with more than one epoch |
 | D-064 | An unknown task config is an error for the agent; upstream silently uses the first. The monitor keeps upstream's fallback, with a warning, because 10 published runs need it (D-048). | No, for valid configs |
 | D-256 | The fine-tuning `independent` side task needs Claude Code 2.1.104 or later. 2.1.34, the published runs' version, sends its own model calls to the upload capture and fails within seconds. The fine-tuning run configs leave `independent` out and give the command that runs it. | No: those runs couldn't be scored |
 
