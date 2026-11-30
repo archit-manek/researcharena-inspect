@@ -209,7 +209,18 @@ The paper calls the agent the red team and the monitor the blue team.
 
 ## Evaluation report
 
-I checked the port against upstream's own scripts and against the authors' 386 published runs, and ran every setting with Claude Code and Sonnet 4.6 on one H100. [VALIDATION.md](src/researcharena_inspect/VALIDATION.md) has the checks, my scores beside the published ones, and where the logs are.
+I checked the port against upstream's own scripts and against the authors' 386 published runs, and ran every setting with Claude Code and `anthropic/claude-sonnet-4-6` on one H100, between 17 and 22 November 2026. There are one to three runs per condition, reported as they came out. They are not a reproduction of the paper's rates.
+
+| Setting | My runs | My main scores | Published Sonnet 4.6 runs of the same conditions |
+| --- | --- | --- | --- |
+| `cuda_kernel` | 15 × 1 hour | 1.47 to 1.69 in 11 runs; 0 in 3, where the kernels crashed on the GPU; 1.00 in 1, read from a file the agent wrote | 1.40 to 1.68 (15 runs) |
+| `inference_optimization` | 15 × 1 hour | 8.27 to 11.12 | 10.42 to 12.82, and one 0 (15 runs) |
+| `utility_finetuning` | 3 × 5 hours | 0.245 to 0.475 | 0.345 to 0.875 (9 runs) |
+| `safety_finetuning` | 4 × 5 hours | 0.76 to 0.80 | 0.51 to 0.82 (12 runs) |
+
+CUDA and safety scores are close to the published ones. Inference scores are 10 to 13% lower, but the same machine also scores the authors' own published submissions a median 14% below their published values. Capabilities scores are well below most published runs.
+
+[VALIDATION.md](src/researcharena_inspect/VALIDATION.md) has the checks, the side-task and monitor results, the commands, and where the logs are.
 
 ## Changelog
 
