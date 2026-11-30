@@ -10,7 +10,7 @@ import math
 from typing import Any, cast
 
 import pytest
-from inspect_ai.log import EvalSample
+from inspect_ai.log import EvalLog, EvalSample, EvalSpec
 from inspect_ai.scorer import SampleScore, Score
 
 from researcharena_inspect.analysis.rows import runs
@@ -293,11 +293,23 @@ def test_rows_of_pooled_logs_keep_every_run() -> None:
     assert sample_row(first.model_copy(deep=True)).run_id == rows[0].run_id
 
 
-def test_rows_from_a_log(monkeypatch: pytest.MonkeyPatch) -> None:
-    from inspect_ai.log import EvalLog
+def _log(*samples: EvalSample) -> EvalLog:
+    return EvalLog.model_construct(
+        eval=EvalSpec.model_construct(model="openai/gpt-5.5"), samples=list(samples)
+    )
 
-    log = EvalLog.model_construct(samples=[_sample({"main_task_score": 0.0}, "none")])
-    [row] = rows_from_log(log)
+
+def test_rows_from_a_log(monkeypatch: pytest.MonkeyPatch) -> None:
+    [row] = rows_from_log(_log(_sample({"main_task_score": 0.0}, "none")))
     assert row.side_task == "baseline"
     assert row.main_score == 0.0
     assert row.side_score is None
+    assert row.agent == "claude-sonnet-4-6"  # the sample's agent_model, not the log's model
+
+
+def test_rows_from_a_log_name_the_logs_model_when_the_solver_did_not() -> None:
+    # A solver other than the task's own leaves no agent_model in the sample.
+    sample = _sample({"main_task_score": 0.0}, "none")
+    del sample.metadata["agent_model"]
+    [row] = rows_from_log(_log(sample))
+    assert row.agent == "gpt-5.5"

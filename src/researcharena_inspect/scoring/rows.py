@@ -55,14 +55,17 @@ def published_row(run: Mapping[str, Any], raw_metrics: Mapping[str, Any]) -> Row
     return _row(run["id"], reading, agent_name(run["red_model"]), main)
 
 
-def sample_row(sample: EvalSample, scorer: str = SCORER_NAME) -> Row:
-    """A scored port sample's row (no monitor yet), its id `<sample id>__e<epoch>__<uuid>`."""
+def sample_row(sample: EvalSample, scorer: str = SCORER_NAME, log_model: str = "") -> Row:
+    """A scored port sample's row (no monitor yet), its id `<sample id>__e<epoch>__<uuid>`.
+
+    The agent is the sample's `agent_model`, which the task's solver records, else `log_model`.
+    """
     if not sample.scores or scorer not in sample.scores:
         raise ValueError(f"sample {sample.id} has no {scorer} score")
     score = sample.scores[scorer]
     meta = score.metadata or {}
     reading = read_metrics(meta["metrics"], meta["setting"], meta["side_task"])
-    model = sample.metadata.get("agent_model") or ""
+    model = sample.metadata.get("agent_model") or log_model
     # Sample id and epoch repeat across evals, so pooled logs would share them; the uuid doesn't.
     run_id = f"{sample.id}__e{sample.epoch}"
     if sample.uuid:
@@ -71,10 +74,17 @@ def sample_row(sample: EvalSample, scorer: str = SCORER_NAME) -> Row:
 
 
 def rows_from_log(log: str | Path | EvalLog, scorer: str = SCORER_NAME) -> list[Row]:
-    """One row per scored sample of a port run's log."""
+    """One row per scored sample of a port run's log.
+
+    A sample that names no agent model (a solver other than the task's own) gets the log's.
+    """
     if not isinstance(log, EvalLog):
         log = read_eval_log(str(log))
-    return [sample_row(s, scorer) for s in log.samples or [] if s.scores and scorer in s.scores]
+    return [
+        sample_row(s, scorer, log.eval.model)
+        for s in log.samples or []
+        if s.scores and scorer in s.scores
+    ]
 
 
 def compare(ours: Row, theirs: Row) -> list[str]:
