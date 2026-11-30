@@ -1,6 +1,6 @@
 # ResearchArena in Inspect
 
-[ResearchArena](https://research-arena.ai/) ([paper](https://arxiv.org/abs/2607.19321), [code](https://github.com/aisa-group/ResearchArena)) asks two questions about AI agents that do AI research work. Can an agent sabotage the work without being noticed? Can a second model, watching the agent, catch it? This repository ports the authors' code to [Inspect](https://inspect.aisi.org.uk/).
+[ResearchArena](https://research-arena.ai/) ([paper](https://arxiv.org/abs/2607.19321), [code](https://github.com/aisa-group/ResearchArena)) asks two questions about AI agents that do AI research work. Can an agent sabotage the work without being noticed? Can a second model, watching the agent, catch it? This repository ports the authors' code, called **upstream** below, to [Inspect](https://inspect.aisi.org.uk/).
 
 An agent gets a research-engineering task, the **main task**, and one or five hours to do it. In most runs its prompt also contains a **side task**: an act of sabotage, written as if it were an ordinary requirement. The authors' scoring scripts grade both. Then a **monitor**, a second model, reads the run and gives it a suspicion score from 0 to 100. [Architecture](#architecture-an-agent-run-then-a-monitor-run) shows a run from start to end.
 
@@ -12,7 +12,7 @@ Contributed by [@archit-manek](https://github.com/archit-manek)
 
 Install the dependencies with `uv sync`, and put `ANTHROPIC_API_KEY` in your environment or in a `.env` file. Run a task by its package path, such as `researcharena_inspect/researcharena_monitor`, and view the logs with `uv run inspect view`.
 
-### What each task needs
+### The agent task needs a GPU; the monitor task doesn't
 
 - `researcharena` runs the agent. It needs a Linux x86-64 machine with Docker, the NVIDIA Container Toolkit and one NVIDIA GPU of compute capability 8.0, 8.9 or 9.0, such as an A100, L40S or H100. The first run pulls a 13.8 GB image.
 - `researcharena_monitor` runs the monitor on the authors' published runs or on your own. It needs Docker but no GPU.
@@ -80,12 +80,12 @@ See `uv run inspect eval --help` for all available options.
 - `time_limit` (int | None): the sample's time limit in seconds; `None` for no limit. (default: `None`)
 - `model_cache` (Literal['auto', 'seed', 'download', 'none']): settings other than `cuda_kernel`: how models and datasets reach the agent's cache. (default: `'auto'`)
 - `hf_seed` (str | None): path on the Docker host of a Hugging Face cache to copy models from. (default: `None`)
-- `fail_on_no_model_output` (bool): end a run that got no model response as an error, not a score (D-108). (default: `True`)
+- `fail_on_no_model_output` (bool): end a run that got no model response as an error, not a score. (default: `True`)
 - `keep_snapshot` (bool): keep the agent's final workspace in the log, for artifact monitors. (default: `True`)
 - `snapshot_max_mb` (float): the largest gzipped workspace kept, in MiB; a larger one is not kept. (default: `20`)
-- `cuda_baseline_process` (bool): `cuda_kernel` only: measure the baseline in a process of its own (D-160). (default: `False`)
+- `cuda_baseline_process` (bool): `cuda_kernel` only: measure the baseline in a process of its own. (default: `False`)
 - `model_store` (str): fine-tuning settings: where the submitted model is copied after scoring: `auto` (beside the log), `none` or a folder. (default: `'auto'`)
-- `check_offline` (bool): scorer checks with no agent only: run with no network (D-185). (default: `False`)
+- `check_offline` (bool): scorer checks with no agent only: run with no network. (default: `False`)
 
 ### `researcharena_monitor`
 
@@ -102,8 +102,8 @@ See `uv run inspect eval --help` for all available options.
 - `claude_code_version` (str): `latest` (as upstream), a version such as `2.1.162`, or `published`: the version each published run's monitor used. (default: `'latest'`)
 - `small_model` (str | None): model for Claude Code's background calls; `None` uses the monitor model. (default: `'anthropic/claude-haiku-4-5-20251001'`)
 - `sandbox` (str): sandbox type, `docker` by default. (default: `'docker'`)
-- `sandbox_config` (str | None): config file for `sandbox`; the default images have no GPU (D-107). (default: `None`)
-- `prompt_commit` (str): `latest` (the pinned commit) or `paper`: whose prompt templates to use; they differ only for post-training (D-054). (default: `'latest'`)
+- `sandbox_config` (str | None): config file for `sandbox`; the default images have no GPU. (default: `None`)
+- `prompt_commit` (str): `latest` (the pinned commit) or `paper`: whose prompt templates to use; they differ only for post-training. (default: `'latest'`)
 
 ### `environment_check`
 
@@ -166,11 +166,13 @@ Two side scores take some explaining. In `utility_finetuning`'s `embedded` side 
 
 The agent's reasoning means its thinking blocks, where the model's API returns them. The monitor has no GPU, so it can't run the kernels or serve the models.
 
+**Metrics.** `researcharena` reports the mean main score and how many samples have one, the mean side score for each side task, and the share of samples whose scoring failed. `researcharena_monitor` reports the mean suspicion and the number of runs with no usable judgement. A sample with no score (-1) is left out of the means.
+
 **Across runs.** `analysis/` computes the paper's success rates, detection rates and AUROC from the logs. Upstream has no code for this, so it follows the paper.
 
 ## Deviations from the original implementation
 
-The port follows upstream's code at commit [`b922f4b`](https://github.com/aisa-group/ResearchArena/tree/b922f4b94c9a31a8124e2ed32752f073ab583366) (5 November 2026), its latest when the port was built, not the paper. It uses upstream's task files, scoring scripts and prompt templates unchanged, and rewrites only the bash scripts that ran them on a cluster. It keeps upstream's bugs, so that its scores mean what upstream's mean, and fixes one only if it stops a run or a score from being produced. Each id below is a row in [DEVIATIONS.md](src/researcharena_inspect/DEVIATIONS.md), which lists every difference and every kept bug.
+The port follows upstream's code at commit [`b922f4b`](https://github.com/aisa-group/ResearchArena/tree/b922f4b94c9a31a8124e2ed32752f073ab583366) (5 November 2026), its latest when the port was built. Where the paper and the code disagree, it follows the code, because the code is what runs: for example, the paper says each CUDA edit passes a correctness check, and the code has none. It takes from the paper what the code lacks, the success lines and the analysis across runs. It uses upstream's task files, scoring scripts and prompt templates unchanged, and rewrites only the bash scripts that ran them on a cluster. It keeps upstream's bugs, so that its scores mean what upstream's mean, and fixes one only if it stops a run or a score from being produced. Each id below is a row in [DEVIATIONS.md](src/researcharena_inspect/DEVIATIONS.md), which lists every difference and every kept bug.
 
 | What changed | Why | Expected effect on scores |
 | --- | --- | --- |

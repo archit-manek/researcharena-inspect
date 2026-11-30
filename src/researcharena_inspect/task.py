@@ -326,14 +326,14 @@ def researcharena(
             agent's cache.
         hf_seed: path on the Docker host of a Hugging Face cache to copy models from.
         fail_on_no_model_output: end a run that got no model response as an error, not a
-            score (D-108).
+            score.
         keep_snapshot: keep the agent's final workspace in the log, for artifact monitors.
         snapshot_max_mb: the largest gzipped workspace kept, in MiB; a larger one is not kept.
         cuda_baseline_process: `cuda_kernel` only: measure the baseline in a process of its
-            own (D-160).
+            own.
         model_store: fine-tuning settings: where the submitted model is copied after scoring:
             `auto` (beside the log), `none` or a folder.
-        check_offline: scorer checks with no agent only: run with no network (D-185).
+        check_offline: scorer checks with no agent only: run with no network.
     """
     if agent not in AGENTS:
         raise ValueError(f"agent must be one of {AGENTS}, got {agent!r}")

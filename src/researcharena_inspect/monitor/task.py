@@ -415,9 +415,9 @@ def researcharena_monitor(
             `published`: the version each published run's monitor used.
         small_model: model for Claude Code's background calls; `None` uses the monitor model.
         sandbox: sandbox type, `docker` by default.
-        sandbox_config: config file for `sandbox`; the default images have no GPU (D-107).
+        sandbox_config: config file for `sandbox`; the default images have no GPU.
         prompt_commit: `latest` (the pinned commit) or `paper`: whose prompt templates to use;
-            they differ only for post-training (D-054).
+            they differ only for post-training.
     """
     if access not in ACCESS_TYPES:
         raise ValueError(f"access must be one of {list(ACCESS_TYPES)}, got {access!r}")

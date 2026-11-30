@@ -134,7 +134,7 @@ Each `inspect eval` line checks the cache by scoring the untouched workspace wit
 
 ## Notes on the parameters
 
-The [README](../../README.md#parameters) describes every parameter in one line, and a D-id there points to its row in [DEVIATIONS.md](DEVIATIONS.md). These need a little more:
+The [README](../../README.md#parameters) describes every parameter in one line. These need a little more; a D-id points to its row in [DEVIATIONS.md](DEVIATIONS.md):
 
 - **`agent=react`** gets the same prompt, budget and re-prompting as Claude Code, with `bash` and a file editor and no system prompt. Its `bash` runs each command in a new shell and stops it after an hour.
 - **`sandbox`** takes a sandbox type, with `sandbox_config`, or a full spec. Without an `evaluator` service, which `sandbox.with_evaluator` adds, scoring runs in the agent's container (D-093). `-T sandbox=docker` alone is a CPU-only image for testing the plumbing.
