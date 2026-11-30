@@ -5,7 +5,9 @@ port's output with what upstream's own scripts produce. Both need the exact pinn
 """
 
 import os
+import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 from platformdirs import user_cache_dir
@@ -42,8 +44,20 @@ def upstream_dir(commit: str = UPSTREAM_COMMIT) -> Path:
     checkout = cache_root() / commit[:12]
     if not (checkout / ".git").exists():
         checkout.parent.mkdir(parents=True, exist_ok=True)
-        _git("clone", "--quiet", "--no-checkout", UPSTREAM_REPO_URL, str(checkout))
-        _git("checkout", "--quiet", "--detach", commit, cwd=checkout)
+        # Cloned beside the final path and renamed into place, so that another process's first
+        # use never finds an unfinished checkout there.
+        partial = Path(tempfile.mkdtemp(prefix=f".{checkout.name}-", dir=checkout.parent))
+        try:
+            _git("clone", "--quiet", "--no-checkout", UPSTREAM_REPO_URL, str(partial))
+            _git("checkout", "--quiet", "--detach", commit, cwd=partial)
+            try:
+                partial.rename(checkout)
+            except OSError:
+                if not (checkout / ".git").exists():
+                    raise
+                # Another process renamed its checkout into place first: it is checked below.
+        finally:
+            shutil.rmtree(partial, ignore_errors=True)
     head = _git("rev-parse", "HEAD", cwd=checkout)
     if head != commit:
         raise UpstreamCheckoutError(f"{checkout} is at {head}, expected {commit}")
