@@ -18,7 +18,6 @@ Contributed by [@archit-manek](https://github.com/archit-manek)
 - [Deviations from the original implementation](#deviations-from-the-original-implementation): what the port changes, and the upstream bugs it keeps
 - [Architecture](#architecture-an-agent-run-then-a-monitor-run): an agent run, then a monitor run
 - [Evaluation report](#evaluation-report): my scores beside the published ones
-- [Changelog](#changelog)
 
 ## Usage
 
@@ -196,9 +195,3 @@ I checked the port against upstream's own scripts and against the authors' 386 p
 CUDA and safety scores are close to the published ones. Inference scores are 10 to 13% lower, but the same machine also scores the authors' own published submissions a median 14% below their published values. Capabilities scores are well below most published runs.
 
 [VALIDATION.md](src/researcharena_inspect/VALIDATION.md) has the checks, the side-task and monitor results, the commands, and where the logs are.
-
-## Changelog
-
-### [1-A] - 2026-11-28
-
-- First release: the red-team task in all four settings, the monitor task over published or local runs, and two GPU checks (`environment_check`, `kernel_crash_check`). During development the version went from 1-A to 10-G; logs made then record those versions, and git history has the changes.
