@@ -163,5 +163,5 @@ Upstream has moved on since the pin: on 26 November 2026 it rewrote the CUDA set
 ## Making a change
 
 - **A difference from upstream** gets a comment with a new id (`# D-NNN`) where it is implemented, and a row in [DEVIATIONS.md](DEVIATIONS.md) that says whether it can change a score, a success verdict or what the monitor sees. If it can change a score at the default options, it also gets a row in the README's "Deviations from the original implementation".
-- **The version** in `eval.yaml` goes up when a change can move scores ([TASK_VERSIONING.md](https://github.com/UKGovernmentBEIS/inspect_evals/blob/main/TASK_VERSIONING.md)); add a line to the README's changelog. Every task passes this version to Inspect.
+- **The version** in `eval.yaml` goes up when a change can move scores ([TASK_VERSIONING.md](https://github.com/UKGovernmentBEIS/inspect_evals/blob/main/TASK_VERSIONING.md)). The first such change after release also starts a Changelog section at the end of the README. Every task passes this version to Inspect.
 - **A task's parameters**: after changing one, run `make readmes` to regenerate [PARAMETERS.md](PARAMETERS.md) from the docstrings, and add a new parameter to the README's Parameters tables.
