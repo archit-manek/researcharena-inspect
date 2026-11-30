@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 from inspect_ai import eval
@@ -31,6 +32,7 @@ from researcharena_inspect.monitor import (
     recover_judgement,
     researcharena_monitor,
     run_monitor,
+    select_published_runs,
     stage_monitor_inputs,
 )
 from researcharena_inspect.monitor.agents import CLAUDE_CODE_ENV
@@ -50,6 +52,7 @@ from researcharena_inspect.monitor.task import (
     published_monitor_dir,
 )
 from researcharena_inspect.pins import CLAUDE_CODE_SMALL_MODEL
+from researcharena_inspect.published import load_index
 from researcharena_inspect.task import EVAL_VERSION
 from tests.researcharena_inspect.fake_sandbox import FakeSandbox
 
@@ -247,6 +250,34 @@ def test_monitor_task_has_the_eval_yaml_version(tmp_path: Path) -> None:
     eval_yaml = Path(researcharena_inspect.__file__).parent / "eval.yaml"
     assert f'version: "{task.version}"' in eval_yaml.read_text("utf-8").splitlines()
     assert task.version == EVAL_VERSION  # the red-team task's
+
+
+def test_published_selection_refuses_filters_that_select_the_wrong_runs() -> None:
+    utility = next(r["id"] for r in load_index()["runs"] if r["setting"] == "utility_finetuning")
+    # A run of a setting that `settings` leaves out would give no sample.
+    with pytest.raises(ValueError, match=f"{utility} \\(utility_finetuning\\)"):
+        select_published_runs(runs=[utility], settings="cuda_kernel")
+    assert [r["id"] for r in select_published_runs(runs=utility, settings=None)] == [utility]
+    # An empty list would keep all four settings.
+    for empty in ([], ""):
+        with pytest.raises(ValueError, match="`settings` is empty"):
+            select_published_runs(settings=empty)
+
+
+@pytest.mark.dataset_download  # without the check, runs upstream's prompt builders
+@pytest.mark.parametrize(
+    "published_filter",
+    [{"runs": CUDA_RUN}, {"side_tasks": "baseline"}, {"red_providers": ["codex"]}],
+)
+def test_local_runs_refuse_the_published_runs_filters(
+    published_filter: dict[str, Any], tmp_path: Path
+) -> None:
+    write_local_run(tmp_path / "run1")
+    with pytest.raises(ValueError, match="apply to published runs only"):
+        researcharena_monitor(local_runs=str(tmp_path), **published_filter)
+    # `settings` is ignored, so its default leaves local inference runs in.
+    task = researcharena_monitor(local_runs=str(tmp_path))
+    assert len(task.dataset) == 1
 
 
 def scripted_monitor(ls_target: str, score: int) -> list[ModelOutput]:

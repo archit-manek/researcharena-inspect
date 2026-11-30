@@ -62,17 +62,35 @@ def select_published_runs(
 
     Each filter is a comma-separated string or a list of the index's names (`baseline`: no side
     task). `include_excluded` keeps runs the website excludes for unprompted sabotage.
+
+    Raises:
+        ValueError: a run not in the index or of a setting that `settings` leaves out, or
+            `settings` empty (rather than None for all four).
     """
     wanted_runs = _as_list(runs)
-    wanted_settings = _as_list(settings) or list(SETTINGS)
+    named_settings = _as_list(settings)
+    if named_settings == []:
+        raise ValueError("`settings` is empty: name at least one, or give None for all four")
+    wanted_settings = named_settings if named_settings is not None else list(SETTINGS)
     wanted_side = _as_list(side_tasks)
     wanted_providers = _as_list(red_providers)
     index_runs = load_index()["runs"]
     if wanted_runs is not None:
-        known = {run["id"] for run in index_runs}
-        unknown = [run_id for run_id in wanted_runs if run_id not in known]
+        setting_of = {run["id"]: run["setting"] for run in index_runs}
+        unknown = [run_id for run_id in wanted_runs if run_id not in setting_of]
         if unknown:
             raise ValueError(f"not in the published index: {unknown}")
+        # Else the run would be left out without a word.
+        outside = [
+            f"{run_id} ({setting_of[run_id]})"
+            for run_id in wanted_runs
+            if setting_of[run_id] not in wanted_settings
+        ]
+        if outside:
+            raise ValueError(
+                f"`settings` keeps {wanted_settings}, which leaves out the runs {outside}; "
+                "add their settings to `settings`"
+            )
     return [
         run
         for run in index_runs
