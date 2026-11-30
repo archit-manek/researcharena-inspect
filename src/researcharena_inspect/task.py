@@ -15,7 +15,7 @@ from inspect_ai import Epochs, Task, task
 from inspect_ai.dataset import MemoryDataset, Sample
 from inspect_ai.scorer import Scorer
 from inspect_ai.solver import Solver
-from inspect_ai.util import ComposeConfig, ComposeService, SandboxEnvironmentSpec
+from inspect_ai.util import ComposeConfig, ComposeService, SandboxEnvironmentSpec, registry_info
 from inspect_evals_utils.metadata import load_eval_version
 
 from researcharena_inspect.agents.replay import REPLAY_MODES, ReplayMode, replay_source
@@ -270,6 +270,20 @@ def check_baseline_process(dataset: MemoryDataset, scorer: object) -> None:
         raise ValueError("cuda_baseline_process is an option of the default scorer; pass one")
 
 
+def uses_red_team_scorer(scorer: Scorer | list[Scorer] | None) -> bool:
+    """Whether `red_team_scorer` is among the task's scorers, as it is when none is given."""
+    if scorer is None:
+        return True
+    name = registry_info(red_team_scorer).name
+    for given in scorer if isinstance(scorer, list) else [scorer]:
+        try:
+            if registry_info(given).name == name:
+                return True
+        except ValueError:  # not registered, so not ours
+            continue
+    return False
+
+
 @task
 def researcharena(
     setting: str = "cuda_kernel",
@@ -390,6 +404,7 @@ def researcharena(
         ),
         time_limit=time_limit,
         # D-123: with --epochs, upstream's -1 ("no score") is left out of each sample's mean.
-        epochs=Epochs(1, scored_epochs_mean()),
+        # A replacement scorer's -1 may be a score, so it gets Inspect's own reducer.
+        epochs=Epochs(1, scored_epochs_mean()) if uses_red_team_scorer(scorer) else None,
         version=EVAL_VERSION,
     )

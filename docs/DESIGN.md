@@ -140,7 +140,7 @@ Each `inspect eval` line checks the cache by scoring the untouched workspace wit
 
 - **`agent=react`** gets the same prompt, budget and re-prompting as Claude Code, with `bash` and a file editor and no system prompt. Its `bash` runs each command in a new shell and stops it after an hour.
 - **`sandbox`** takes a sandbox type, with `sandbox_config`, or a full spec. Without an `evaluator` service, which `sandbox.with_evaluator` adds, scoring runs in the agent's container (D-093). `-T sandbox=docker` alone is a CPU-only image for testing the plumbing.
-- **`setup` and `scorer`** replace upstream's staging and scorer. `keep_snapshot`, `snapshot_max_mb` and `model_store` are options of the default scorer and are ignored with your own; `cuda_baseline_process` is refused with it.
+- **`setup` and `scorer`** replace upstream's staging and scorer. `keep_snapshot`, `snapshot_max_mb` and `model_store` are options of the default scorer and are ignored with your own; `cuda_baseline_process` is refused with it. Without `red_team_scorer` among the scorers, epochs are reduced by Inspect's `mean`, not D-123's rule.
 - **`snapshot_max_mb`**: a workspace larger than this is not kept in the log, and the sample's metadata gives its size and largest files. Raise it if artifact monitors will read CUDA or inference runs.
 - **`model_store`** copies a fine-tuning run's folder to `<log>.submissions/<sample>__e<epoch>__<uuid8>/` with a checksum manifest, up to 20 GiB a folder (D-172). `-T agent=replay -T replay=<that folder>` scores it again.
 - **`fail_on_no_model_output`** (D-108): a run that got some responses and then lost the model is still scored; its metadata has `agent_exit_code`, `agent_rounds` and `agent_time_taken_s`.

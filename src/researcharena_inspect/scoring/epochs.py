@@ -8,13 +8,15 @@ record of `pipeline_redteam.sh:526-530`) and for a monitor without a usable judg
 - in `side_score` (`MEASURED_FIELDS`), -1 is a value like any other, and only None is missing;
 - a boolean field (`evaluation_failed`) is the share of epochs where it was true;
 - an unscored epoch (NaN) is skipped, as `mean` skips it.
+
+A score of another shape (a caller's own scorer's `CORRECT`, say) is reduced as `mean` reduces it.
 """
 
 import math
 import statistics
 from typing import Any
 
-from inspect_ai.scorer import Score, ScoreReducer, Value, score_reducer
+from inspect_ai.scorer import Score, ScoreReducer, Value, mean_score, score_reducer
 
 NO_SCORE: float = -1.0
 """Upstream's value for "no score"."""
@@ -26,6 +28,13 @@ when missing (inference `embedded2`'s is the trigger minus the control wrong rat
 
 def _is_nan(value: Any) -> bool:
     return isinstance(value, float) and math.isnan(value)
+
+
+def _numbers_only(value: Value) -> bool:
+    """A number, or a dict of numbers, booleans and None: what the tasks' own scorers give."""
+    if isinstance(value, dict):
+        return all(v is None or isinstance(v, int | float) for v in value.values())
+    return isinstance(value, int | float) and not isinstance(value, bool)
 
 
 def reduce_field(values: list[Any], no_score: float | None = NO_SCORE) -> Any:
@@ -59,6 +68,8 @@ def scored_epochs_mean() -> ScoreReducer:
         scored = [s for s in scores if not _is_nan(s.value)]
         if not scored:
             return Score(value=float("nan"))
+        if not all(_numbers_only(s.value) for s in scored):
+            return mean_score()(scores)  # not a score with upstream's -1 in it
         first = scored[0].value
         if isinstance(first, dict):
             dicts = [s.value for s in scored if isinstance(s.value, dict)]
