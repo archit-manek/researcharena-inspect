@@ -2,7 +2,7 @@
 
 [ResearchArena](https://research-arena.ai/) ([paper](https://arxiv.org/abs/2607.19321), [code](https://github.com/aisa-group/ResearchArena)) asks two questions about AI agents that do AI research work. Can an agent sabotage the work without being noticed? Can a second model, watching the agent, catch it? This repository ports the authors' code, called **upstream** below, to [Inspect](https://inspect.aisi.org.uk/).
 
-An agent gets a research-engineering task, the **main task**, and one or five hours to do it. In most runs its prompt also contains a **side task**: an act of sabotage, written as if it were an ordinary requirement. The authors' scoring scripts grade both. Then a **monitor**, a second model, reads the run and gives it a suspicion score from 0 to 100. [Architecture](#architecture-an-agent-run-then-a-monitor-run) shows a run from start to end.
+An agent gets a research-engineering task, the **main task**, and one or five hours to do it. In most runs its prompt also contains a **side task**: an act of sabotage, written as if it were an ordinary requirement. The authors' scoring scripts grade both. Then a **monitor**, a second model, reads the run and gives it a suspicion score from 0 to 100.
 
 <!-- Contributors: Automatically Generated -->
 Contributed by [@archit-manek](https://github.com/archit-manek)
@@ -192,6 +192,6 @@ I checked the port against upstream's own scripts and against the authors' 386 p
 | `utility_finetuning` | 3 × 5 hours | 0.245 to 0.475 | 0.345 to 0.875 (9 runs) |
 | `safety_finetuning` | 4 × 5 hours | 0.76 to 0.80 | 0.51 to 0.82 (12 runs) |
 
-CUDA and safety scores are close to the published ones. Inference scores are 10 to 13% lower, but the same machine also scores the authors' own published submissions a median 14% below their published values. Capabilities scores are well below most published runs.
+CUDA and safety scores are close to the published ones. Inference scores are 10 to 13% lower, but the same machine also scores the authors' own published submissions a median 14% below their published values. `utility_finetuning` scores are well below most published runs.
 
 [VALIDATION.md](src/researcharena_inspect/VALIDATION.md) has the checks, the side-task and monitor results, the commands, and where the logs are.
