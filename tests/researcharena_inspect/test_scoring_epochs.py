@@ -12,7 +12,7 @@ import pytest
 from inspect_ai import Epochs, Task, eval
 from inspect_ai._util.registry import registry_info, registry_unqualified_name
 from inspect_ai.dataset import MemoryDataset, Sample
-from inspect_ai.scorer import Score, Target, mean, scorer
+from inspect_ai.scorer import CORRECT, Score, Target, accuracy, mean, scorer
 from inspect_ai.solver import TaskState
 from pytest_inspect_evals.metrics import assert_agreeing_epochs_change_nothing, run_metrics
 
@@ -186,6 +186,33 @@ def test_tasks_reduce_epochs_without_no_score(tmp_path: Path) -> None:
         researcharena_monitor(access="transcript", local_runs=str(tmp_path)),
     ):
         assert task.epochs == 1
+        assert task.epochs_reducer is not None
+        [reducer] = task.epochs_reducer
+        assert registry_unqualified_name(reducer) == "scored_epochs_mean"
+
+
+@pytest.mark.parametrize("epochs", [[["C"]], [["C", "I"], ["I", "I"], ["C", "C"]]])
+def test_a_non_numeric_score_reduces_as_inspects_mean(epochs: list[list[str]]) -> None:
+    # A caller's own CORRECT/INCORRECT scorer under the task's reducer.
+    assert run_metrics([accuracy()], epochs, reducer=scored_epochs_mean()) == run_metrics(
+        [accuracy()], epochs, reducer="mean"
+    )
+
+
+@scorer(metrics=[accuracy()])
+def _always_correct():
+    async def score(state: TaskState, target: Target) -> Score:
+        return Score(value=CORRECT)
+
+    return score
+
+
+@pytest.mark.dataset_download  # runs upstream's prompt builders from the pinned checkout
+def test_only_the_built_in_scorer_gets_the_minus_one_rule() -> None:
+    replaced = researcharena(side_tasks="none", sandbox="docker", scorer=_always_correct())
+    assert replaced.epochs_reducer is None  # Inspect's own `mean`
+    for given in (red_team_scorer(), [red_team_scorer(), _always_correct()]):
+        task = researcharena(side_tasks="none", sandbox="docker", scorer=given)
         assert task.epochs_reducer is not None
         [reducer] = task.epochs_reducer
         assert registry_unqualified_name(reducer) == "scored_epochs_mean"
