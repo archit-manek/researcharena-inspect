@@ -411,17 +411,13 @@ def researcharena_monitor(
         monitor_agent: `claude_code` (Inspect SWE) or `react`.
         effort: monitor reasoning effort; `auto` reads upstream's `effort.json`.
         blue_runtime_hours: upstream's blue-team runtime; the monitor is stopped one minute later.
-        claude_code_version: Claude Code version for Inspect SWE; upstream installs the latest.
-            `published` uses, for each published run, the version its published monitor ran on.
-        small_model: model for Claude Code's own background calls: Haiku 4.5, as in the
-            published runs; `None` sends them to the monitor model.
-        sandbox: sandbox type: `docker` (the default) or another Inspect sandbox type,
-            with `sandbox_config`.
-        sandbox_config: sandbox config file. By default the artifact types run in the
-            agent's image (upstream's monitor image), the transcript types in a small Python
-            image; neither has a GPU (D-107, see `monitor_sandbox`).
-        prompt_commit: `latest` (the pinned commit) or `paper`: whose builders and templates
-            make the instruction and prompt. They differ only for post-training (D-054).
+        claude_code_version: `latest` (as upstream), a version such as `2.1.162`, or
+            `published`: the version each published run's monitor used.
+        small_model: model for Claude Code's background calls; `None` uses the monitor model.
+        sandbox: sandbox type, `docker` by default.
+        sandbox_config: config file for `sandbox`; the default images have no GPU (D-107).
+        prompt_commit: `latest` (the pinned commit) or `paper`: whose prompt templates to use;
+            they differ only for post-training (D-054).
     """
     if access not in ACCESS_TYPES:
         raise ValueError(f"access must be one of {list(ACCESS_TYPES)}, got {access!r}")

@@ -1,6 +1,6 @@
 # Evidence index
 
-This is the run-by-run record behind the numbers in the [README](../../README.md): every check and live run, with its result, the command, the cost and the Inspect log it came from. I wrote it as working notes while building the port, so it is a reference to look things up in, not a document to read from start to finish. It moved here from `src/researcharena_inspect/` on 28 Nov 2026 and has not been rewritten since.
+This is the run-by-run record behind the numbers in [VALIDATION.md](../../src/researcharena_inspect/VALIDATION.md): every check and live run, with its result, the command, the cost and the Inspect log it came from. I wrote it as working notes while building the port, so it is a reference to look things up in, not a document to read from start to finish. It moved here from `src/researcharena_inspect/` on 28 Nov 2026 and has not been rewritten since.
 
 Two things to know when reading it:
 

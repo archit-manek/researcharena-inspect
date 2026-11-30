@@ -42,9 +42,11 @@ Evals hosted in their own repo are listed in inspect_evals through a metadata en
 
 ## Documentation
 
-- `README.md`, at the root, is the eval's only README. The Contributors and Parameters sections are generated: change the task's docstrings or `eval.yaml`, then run `make readmes`.
-- `src/researcharena_inspect/DEVIATIONS.md` lists every difference from upstream, and `src/researcharena_inspect/DESIGN.md` explains the code.
-- `agent_artefacts/researcharena_inspect/EVIDENCE.md` is the run-by-run record behind the README's numbers.
+- `README.md`, at the root, is the eval's only README, in the template's sections. Its Contributors, Options and Parameters sections are generated: change `eval.yaml` or the tasks' docstrings, then run `make readmes`. Usage is hand-written, because the generated one suggests a bare `inspect eval researcharena`, which finds no task.
+- `src/researcharena_inspect/VALIDATION.md` is the evaluation report: how the port was checked against upstream, and the results of my runs.
+- `src/researcharena_inspect/DEVIATIONS.md` lists every difference from upstream and every kept upstream bug.
+- `src/researcharena_inspect/DESIGN.md` explains the code, for people changing it.
+- `agent_artefacts/researcharena_inspect/EVIDENCE.md` is the run-by-run record behind VALIDATION.md, kept as working notes.
 
 ## Skills for coding agents
 

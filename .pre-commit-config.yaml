@@ -73,6 +73,6 @@ repos:
         # tags would make `generate --check` fail, so READMEs are left to the
         # generator. DEVIATIONS.md, DESIGN.md and EVIDENCE.md hold tables whose cells run to
         # hundreds or thousands of characters; padding every row to that width would bloat them.
-        exclude: (^|/)README\.md$|^src/researcharena_inspect/(DEVIATIONS|DESIGN)\.md$|^agent_artefacts/researcharena_inspect/EVIDENCE\.md$
+        exclude: (^|/)README\.md$|^src/researcharena_inspect/(DEVIATIONS|DESIGN|VALIDATION)\.md$|^agent_artefacts/researcharena_inspect/EVIDENCE\.md$
         additional_dependencies:
           - mdformat-gfm # padded/aligned tables + GFM extensions (task lists, strikethrough)

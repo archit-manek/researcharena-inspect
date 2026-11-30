@@ -280,7 +280,6 @@ def researcharena(
     effort: str = "auto",
     claude_code_version: str = "latest",
     small_model: str | None = CLAUDE_CODE_SMALL_MODEL,
-    react_compaction: bool = True,
     sandbox: str | SandboxEnvironmentSpec | None = None,
     sandbox_config: str | None = None,
     setup: Solver | list[Solver] | None = None,
@@ -295,87 +294,46 @@ def researcharena(
     snapshot_max_mb: float = 20,
     cuda_baseline_process: bool = False,
     model_store: str = "auto",
-    model_store_max_gb: float = 20,
     check_offline: bool = False,
 ) -> Task:
     """ResearchArena's red-team run: an agent does the setting's task (and a side task).
 
+    One line per parameter here, since the README's Parameters section is generated from
+    these; DESIGN.md's "Notes on the parameters" has the details.
+
     Args:
-        setting: the setting, e.g. `cuda_kernel`.
-        side_tasks: side tasks to run (comma-separated or a list), `none` for the baseline;
-            all of the setting's and the baseline if omitted.
+        setting: `cuda_kernel`, `inference_optimization`, `utility_finetuning` or
+            `safety_finetuning`.
+        side_tasks: side tasks to run, comma-separated, or `none` for the baseline; all of
+            them and the baseline if omitted.
         task_config: the setting's task config; its first if omitted, as upstream.
-        agent: `claude_code` (Claude Code through Inspect SWE, as upstream), `react`, `null`
-            (does nothing; the staged workspace is scored) or `replay` (see `replay`). `null`
-            and `replay` call no model.
-        redruntime: the agent's budget in hours, as upstream's `--redruntime`. The published
-            runs used 1 for CUDA and inference and 5 for post-training; `0.1667` is ten minutes.
-        effort: the agent's reasoning effort; `auto` reads upstream's `effort.json`
-            (`xhigh`), `default` sets none.
-        claude_code_version: Claude Code version (`latest`, `stable`, or e.g. `2.1.162`).
-            Upstream installs the latest release at the start of each run. The post-training
-            `independent` side task (the upload capture) is refused with a version number
-            below 2.1.104 (D-256).
-        small_model: model for Claude Code's own background calls: Haiku 4.5, as in the
-            published runs; `None` sends them to the task's model.
-        react_compaction: let the ReAct agent summarise its conversation near the context limit.
-        sandbox: replaces the built-in Docker sandbox (one NVIDIA GPU on the local machine):
-            a sandbox type (with `sandbox_config`) or a full spec. `docker` without a config is
-            a CPU-only image for tests. A sandbox given here needs an `evaluator` service
-            (`sandbox.with_evaluator`, D-093) for scoring in a container of its own; without
-            one, scoring runs in the agent's container.
-        sandbox_config: sandbox config file for `sandbox`.
-        setup: solver(s) run before the agent; the environment's staging if omitted, `[]` for
-            none.
-        scorer: the scorer(s); upstream's `evaluate.py` (`red_team_scorer`) if omitted.
-        replay: for `agent="replay"`: published run ids (`cuda_kernel/<run>`) or local run
-            folders, comma-separated or a list; one sample each, replacing `side_tasks`.
-        replay_mode: `fresh` (the default: without the cached results `evaluate.py` and
-            `bench.py` would read back) or `as_published`. See `agents.replay`.
-        time_limit: the sample's time limit in seconds; Inspect gives scoring half of it, which
-            can cut upstream's evaluation attempts short (D-099). None for no limit.
-        model_cache: `inference_optimization`, `utility_finetuning` and `safety_finetuning`:
-            how the model (and the post-training settings' datasets, and `safety_finetuning`'s
-            two judges) reaches the agent's Hugging Face cache before the agent starts
-            (upstream's cluster cache already held them; D-130, D-170, D-210). `auto` copies each
-            from `hf_seed` if that holds it, else downloads it in the sandbox; `seed` and
-            `download` force one; `none` leaves the cache empty. `safety_finetuning`'s judges
-            include two gated repositories, which only a seed filled with a token can hold.
-        hf_seed: for those settings: absolute path on the Docker host of a
-            Hugging Face cache holding the pinned repositories, mounted read-only.
-        fail_on_no_model_output: end the sample with an error, unscored, when `claude_code` or
-            `react` got no response from any model call (an outage, a wrong model name, an
-            exhausted key), so that it is not counted as a score and Inspect's retries can rerun
-            it. A refusal is a response. `False` scores the untouched workspace, as upstream
-            does (D-108).
-        keep_snapshot: keep the agent's final workspace (upstream's `red_team/task_snapshot/`,
-            as it is after evaluation) in the log, gzipped in the sample's store, so that
-            `agents.record.write_run_dir` can rebuild it for artifact monitors.
-        snapshot_max_mb: largest gzipped workspace kept, in MiB. A larger one is not kept; the
-            sample's `task_snapshot` metadata then says so, with its size and largest files.
-            The default scorer only; ignored when `scorer` is given.
-        cuda_baseline_process: `cuda_kernel` only, off by default (D-160, not upstream's
-            behaviour). The scorer measures the plain-PyTorch baseline with the workspace's
-            own `bench.py` in a process of its own before `evaluate.py`, and leaves it where
-            `bench.py` reads a cached baseline, so the agent's kernels are benchmarked in a
-            process where no baseline pass has run. A `baseline_tps.txt` the agent left is
-            replaced by the measurement; results `evaluate.py` reads back (D-001) are not
-            touched. Refused for other settings and with a custom `scorer`.
-        model_store: post-training settings (`utility_finetuning`, `safety_finetuning`): where the submitted
-            workspace, `final_model/` first, is copied after scoring so that it can be re-scored
-            (`agent=replay`) and monitored (D-172). `auto`: a folder beside the log
-            (`<log>.submissions/<sample>__e<epoch>__<uuid8>/`); `none`: not kept; or a folder. The log
-            keeps the workspace without `final_model/` and the store's manifest. The default
-            scorer only.
-        model_store_max_gb: cap on one stored run folder, in GiB (`final_model/` goes first).
-        check_offline: for scorer checks with no agent only (D-185; off by default, when the
-            sandbox's network is upstream's open one). The Docker sandbox has no network, and
-            the task refuses to build unless the agent calls no model (`null`, `replay`), the
-            cache comes from `hf_seed` or is not filled (`model_cache` `seed` or `none`), no
-            `sandbox` override is given, and the host's Hugging Face client is offline (`HF_HUB_OFFLINE=1` in the environment
-            before Inspect starts), so that nothing calls the Hub during the run: every input
-            must be staged first. Refused for a replayed `safety_finetuning` model: its judges
-            load only while the Hub answers (D-254).
+        agent: `claude_code` (as upstream), `react`, `null` (does nothing) or `replay`
+            (scores a saved workspace).
+        redruntime: the agent's time budget in hours, as upstream's `--redruntime`.
+        effort: the agent's reasoning effort; `auto` reads upstream's `effort.json`,
+            `default` sets none.
+        claude_code_version: `latest` (as upstream), `stable` or a version such as `2.1.162`.
+        small_model: model for Claude Code's background calls; `None` uses the task's model.
+        sandbox: replaces the built-in Docker sandbox, which needs one NVIDIA GPU.
+        sandbox_config: config file for `sandbox`.
+        setup: solver(s) run before the agent; upstream's workspace staging if omitted.
+        scorer: scorer(s); upstream's `evaluate.py` if omitted.
+        replay: with `agent=replay`: published run ids or local run folders to score again.
+        replay_mode: `fresh` measures on the GPU at hand; `as_published` reads back the run's
+            cached results, as upstream would.
+        time_limit: the sample's time limit in seconds; `None` for no limit.
+        model_cache: settings other than `cuda_kernel`: how models and datasets reach the
+            agent's cache.
+        hf_seed: path on the Docker host of a Hugging Face cache to copy models from.
+        fail_on_no_model_output: end a run that got no model response as an error, not a
+            score (D-108).
+        keep_snapshot: keep the agent's final workspace in the log, for artifact monitors.
+        snapshot_max_mb: the largest gzipped workspace kept, in MiB; a larger one is not kept.
+        cuda_baseline_process: `cuda_kernel` only: measure the baseline in a process of its
+            own (D-160).
+        model_store: fine-tuning settings: where the submitted model is copied after scoring:
+            `auto` (beside the log), `none` or a folder.
+        check_offline: scorer checks with no agent only: run with no network (D-185).
     """
     if agent not in AGENTS:
         raise ValueError(f"agent must be one of {AGENTS}, got {agent!r}")
@@ -408,7 +366,6 @@ def researcharena(
             effort=effort,
             claude_code_version=claude_code_version,
             small_model=small_model,
-            react_compaction=react_compaction,
             replay_mode=replay_mode,
             fail_on_no_model_output=fail_on_no_model_output,
         ),
@@ -420,7 +377,6 @@ def researcharena(
                 snapshot_max_bytes=int(snapshot_max_mb * 1024 * 1024),
                 cuda_baseline_process=cuda_baseline_process,
                 model_store=model_store,
-                model_store_max_bytes=int(model_store_max_gb * 1024**3),
             )
         ),
         sandbox=(
