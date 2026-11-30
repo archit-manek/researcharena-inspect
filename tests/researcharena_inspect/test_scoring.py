@@ -232,6 +232,9 @@ def test_scored_mean_leaves_out_missing_values() -> None:
     # Nothing to average is not a score of 0.0; a real 0.0 still is.
     assert math.isnan(mean_of(_scores([None, -1])))
     assert mean_of(_scores([0.0, None, -1])) == 0.0
+    # side_score: -1 can be measured, so only None is left out.
+    side_mean = cast(Any, scored_mean(no_score=None))
+    assert side_mean(_scores([-1, 0.0, None, float("nan")])) == -0.5
 
 
 def _sample(metrics: dict[str, Any], side_task: str) -> EvalSample:

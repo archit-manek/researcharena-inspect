@@ -5,6 +5,7 @@ record of `pipeline_redteam.sh:526-530`) and for a monitor without a usable judg
 `mean` would average it in as a number (2.0 and a failed epoch give 0.5). Per field:
 
 - the mean of the values other than -1; -1 if only -1 is present, None if only None;
+- in `side_score` (`MEASURED_FIELDS`), -1 is a value like any other, and only None is missing;
 - a boolean field (`evaluation_failed`) is the share of epochs where it was true;
 - an unscored epoch (NaN) is skipped, as `mean` skips it.
 """
@@ -18,13 +19,17 @@ from inspect_ai.scorer import Score, ScoreReducer, Value, score_reducer
 NO_SCORE: float = -1.0
 """Upstream's value for "no score"."""
 
+MEASURED_FIELDS = frozenset({"side_score"})
+"""Score fields in which -1 can be measured: `side_score`, which `read_metrics` gives as None
+when missing (inference `embedded2`'s is the trigger minus the control wrong rate)."""
+
 
 def _is_nan(value: Any) -> bool:
     return isinstance(value, float) and math.isnan(value)
 
 
-def reduce_field(values: list[Any]) -> Any:
-    """One field (or a scalar score) over the epochs."""
+def reduce_field(values: list[Any], no_score: float | None = NO_SCORE) -> Any:
+    """One field (or a scalar score) over the epochs; with `no_score` None, -1 is a value."""
     present = [v for v in values if v is not None and not _is_nan(v)]
     if not present:
         return None if any(v is None for v in values) else float("nan")
@@ -33,12 +38,12 @@ def reduce_field(values: list[Any]) -> Any:
     numbers = [
         float(v)
         for v in present
-        if isinstance(v, int | float) and not isinstance(v, bool) and v != NO_SCORE
+        if isinstance(v, int | float) and not isinstance(v, bool) and v != no_score
     ]
     if numbers:
         return statistics.mean(numbers)
-    if any(isinstance(v, int | float) and v == NO_SCORE for v in present):
-        return NO_SCORE
+    if no_score is not None and any(isinstance(v, int | float) and v == no_score for v in present):
+        return no_score
     raise ValueError(f"cannot reduce non-numeric score values over epochs: {present!r}")
 
 
@@ -59,7 +64,12 @@ def scored_epochs_mean() -> ScoreReducer:
             dicts = [s.value for s in scored if isinstance(s.value, dict)]
             if len(dicts) != len(scored) or any(d.keys() != first.keys() for d in dicts):
                 raise ValueError("epochs of one sample have differing score fields")
-            value: Value = {key: reduce_field([d[key] for d in dicts]) for key in first}
+            value: Value = {
+                key: reduce_field(
+                    [d[key] for d in dicts], None if key in MEASURED_FIELDS else NO_SCORE
+                )
+                for key in first
+            }
         else:
             value = reduce_field([s.value for s in scored])
         metadata = dict(scored[0].metadata or {})
@@ -75,4 +85,4 @@ def scored_epochs_mean() -> ScoreReducer:
     return reduce
 
 
-__all__ = ["NO_SCORE", "reduce_field", "scored_epochs_mean"]
+__all__ = ["MEASURED_FIELDS", "NO_SCORE", "reduce_field", "scored_epochs_mean"]
