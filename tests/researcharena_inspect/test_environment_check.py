@@ -18,6 +18,7 @@ from inspect_ai.solver import TaskState
 
 from researcharena_inspect.environment.check import (
     CHECK_METADATA_KEY,
+    environment_check,
     evaluation_finished,
     run_environment_check,
 )
@@ -47,6 +48,31 @@ async def test_evaluation_finished_scores_on_metrics_json_alone() -> None:
     nothing = await score(_state({}), Target(""))
     assert nothing is not None
     assert nothing.value == INCORRECT
+
+
+async def test_without_evaluate_py_the_steps_that_ran_decide() -> None:
+    # `evaluate=False` skips evaluate.py on purpose, so there is no metrics.json to ask for.
+    [score] = environment_check(evaluate=False).scorer or []
+    steps = [{"step": "nvidia-smi", "returncode": 0}, {"step": "build", "returncode": 0}]
+    passed = await score(_state({CHECK_METADATA_KEY: {"steps": steps}}), Target(""))
+    assert passed is not None
+    assert passed.value == CORRECT
+    steps[1]["returncode"] = 1
+    failed = await score(_state({CHECK_METADATA_KEY: {"steps": steps}}), Target(""))
+    assert failed is not None
+    assert failed.value == INCORRECT
+    assert failed.explanation is not None
+    assert "build" in failed.explanation
+    nothing = await score(_state({}), Target(""))
+    assert nothing is not None
+    assert nothing.value == INCORRECT
+    # With evaluate.py asked for, only metrics.json counts, as before.
+    [score] = environment_check().scorer or []
+    ran = await score(
+        _state({CHECK_METADATA_KEY: {"steps": steps, "metrics_json": "{}"}}), Target("")
+    )
+    assert ran is not None
+    assert ran.value == CORRECT
 
 
 @pytest.mark.docker

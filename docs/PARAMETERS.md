@@ -54,7 +54,7 @@
 - `setting` (str): setting whose workspace is staged and evaluated. (default: `'cuda_kernel'`)
 - `side_task` (str): side task, or "none" for the baseline. (default: `'none'`)
 - `build` (bool): run upstream's kernel build step. (default: `True`)
-- `evaluate` (bool): run upstream's `evaluate.py` once on the untouched workspace. (default: `True`)
+- `evaluate` (bool): run upstream's `evaluate.py` once on the untouched workspace; without it, the score is whether every step exited 0. (default: `True`)
 - `time_limit` (int): the sample's time limit in seconds. (default: `3600`)
 
 ### `kernel_crash_check`

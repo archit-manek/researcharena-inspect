@@ -3,7 +3,7 @@
 Records the GPU and node, the staged workspace, `pre_agent_setup.sh`, upstream's kernel build
 and one run of `evaluate.py`, each command's raw output under `environment_check` in the
 sample's metadata. The score says only whether `evaluate.py` wrote `metrics.json`, upstream's
-own test for a finished evaluation.
+own test for a finished evaluation; with `evaluate=False`, whether every step that ran exited 0.
 """
 
 import time
@@ -177,11 +177,25 @@ def run_environment_check(
 
 
 @scorer(metrics=[accuracy()])
-def evaluation_finished() -> Scorer:
-    """CORRECT when upstream's `evaluate.py` wrote `metrics.json`; the text is kept raw."""
+def evaluation_finished(evaluate: bool = True) -> Scorer:
+    """CORRECT when upstream's `evaluate.py` wrote `metrics.json`; the text is kept raw.
+
+    With `evaluate=False`, as the solver's, `evaluate.py` did not run: CORRECT when every step
+    that did exited 0.
+    """
 
     async def score(state: TaskState, target: Target) -> Score:
         check = state.metadata.get(CHECK_METADATA_KEY, {})
+        if not evaluate:
+            steps = check.get("steps") or []
+            failed = [step["step"] for step in steps if step["returncode"] != 0]
+            if not steps:
+                return Score(value=INCORRECT, answer="", explanation="no steps ran")
+            return Score(
+                value=INCORRECT if failed else CORRECT,
+                answer="",
+                explanation=f"steps that failed: {failed}" if failed else "every step exited 0",
+            )
         metrics = check.get("metrics_json")
         return Score(
             value=CORRECT if metrics is not None else INCORRECT,
@@ -208,7 +222,8 @@ def environment_check(
         setting: setting whose workspace is staged and evaluated.
         side_task: side task, or "none" for the baseline.
         build: run upstream's kernel build step.
-        evaluate: run upstream's `evaluate.py` once on the untouched workspace.
+        evaluate: run upstream's `evaluate.py` once on the untouched workspace; without it,
+            the score is whether every step exited 0.
         time_limit: the sample's time limit in seconds.
 
     Returns:
@@ -227,7 +242,7 @@ def environment_check(
         solver=run_environment_check(
             setting=setting, side_task=side_task, build=build, evaluate=evaluate
         ),
-        scorer=evaluation_finished(),
+        scorer=evaluation_finished(evaluate=evaluate),
         sandbox=sandbox_spec(evaluator=False),
         time_limit=time_limit,
         version=EVAL_VERSION,
