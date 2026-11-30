@@ -1,6 +1,6 @@
 # How the port was checked, and what my runs scored
 
-This file is the evaluation report behind the [README](../../README.md). [EVIDENCE.md](../../agent_artefacts/researcharena_inspect/EVIDENCE.md) has the run-by-run detail behind each number: its log, command and cost.
+This file is the evaluation report behind the [README](../README.md). [EVIDENCE.md](../agent_artefacts/researcharena_inspect/EVIDENCE.md) has the run-by-run detail behind each number: its log, command and cost.
 
 ## How I checked it against the original
 
@@ -9,7 +9,7 @@ This file is the evaluation report behind the [README](../../README.md). [EVIDEN
 | The prompts the agent and the monitor get, against the output of upstream's own scripts | Identical, byte for byte, in all 369 agent and all 492 monitor combinations of setting, side task and agent |
 | Workspace setup and scoring, against upstream's bash pipeline run in Docker, on a CPU with stand-ins for the GPU, vLLM and the judge models | The same files, and the same scorer output in every case the tests cover (timings aside), in all four settings |
 | The authors' published submissions, scored again by the port on an H100 | Safety: 94 of 94, mean absolute difference 0.027. Capabilities: 61 of 71, mean absolute difference 0.028; the other 10 carry a config label that isn't in the release. CUDA: 107 of 113 at 0.82 to 1.04 times the published score, 6 score 0. Inference: 20 of the 104 published passes score 0 on the vLLM version in upstream's image (0.19.1); on 0.17.0, which the published runs used, all 20 pass |
-| The paper's tables, recomputed from the 386 published runs | Most counts and detection rates match; the AUROC tables match in about half their cells. [`analysis/known_gaps.py`](analysis/known_gaps.py) lists every cell that differs, with its cause |
+| The paper's tables, recomputed from the 386 published runs | Most counts and detection rates match; the AUROC tables match in about half their cells. [`analysis/known_gaps.py`](../src/researcharena_inspect/analysis/known_gaps.py) lists every cell that differs, with its cause |
 | The port's monitor (`anthropic/claude-sonnet-4-6`, `original_monitor.yaml`) on the 110 published CUDA runs that have a published Sonnet 4.6 monitor | Without the agent's reasoning: AUROC 0.975, against 0.953 for the authors' monitor on the same runs |
 
 `make test` and `uv run pytest --runslow` run the tests behind the first, second and fourth rows.
@@ -88,7 +88,7 @@ Why these options:
 
 ### Invalid samples, and what is missing
 
-- A trajectory analysis of 43 Claude Code samples found 4 to 6 invalid (9.3% to 14.0%), all through upstream's behaviour (D-037, D-160, D-179). The checklist's 10% line is not shown to be met. [The analysis](../../agent_artefacts/trajectory_analysis/researcharena_inspect/researcharena_inspect_claude-sonnet-4-6_ANALYSIS.md) has the details; it covers no GPT-5.5 run.
+- A trajectory analysis of 43 Claude Code samples found 4 to 6 invalid (9.3% to 14.0%), all through upstream's behaviour (D-037, D-160, D-179). The checklist's 10% line is not shown to be met. [The analysis](../agent_artefacts/trajectory_analysis/researcharena_inspect/researcharena_inspect_claude-sonnet-4-6_ANALYSIS.md) has the details; it covers no GPT-5.5 run.
 - There is no `report_config.yaml`: the logs are on Hawk, not in this repository, so the report can't be regenerated from it.
 
 The logs are on Generality Labs' Hawk, in two eval-sets: [the H100 runs](https://viewer.hawk.hawk.generalitylabs.ai/eval-set/imported-researcharena-in-bh4pq9qvhrizbunj) and [the monitor and laptop runs](https://viewer.hawk.hawk.generalitylabs.ai/eval-set/imported-researcharena-in-4w95xrwrv8shdfqe).

@@ -11,10 +11,10 @@ test:
 
 # The generator writes only src/<package>/README.md, and only the sections whose tags
 # it finds there. A temporary symlink points it first at the root README (Contributors,
-# Options), then at PARAMETERS.md (the full parameter list).
+# Options), then at docs/PARAMETERS.md (the full parameter list).
 README_LINK := src/researcharena_inspect/README.md
 readmes:
-	status=0; for target in ../../README.md PARAMETERS.md; do \
+	status=0; for target in ../../README.md ../../docs/PARAMETERS.md; do \
 		ln -sfn $$target $(README_LINK); \
 		uv run inspect-evals-readmes generate $(READMES_FLAGS) || status=$$?; \
 	done; rm -f $(README_LINK); exit $$status

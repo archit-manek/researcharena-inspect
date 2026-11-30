@@ -1,6 +1,6 @@
 """The README's Parameters tables name exactly the parameters the two main tasks take.
 
-The tables are hand-written (the generated list is in `PARAMETERS.md`), so nothing else
+The tables are hand-written (the generated list is in `docs/PARAMETERS.md`), so nothing else
 would notice a parameter that was added, renamed or removed.
 """
 

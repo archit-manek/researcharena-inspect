@@ -27,7 +27,7 @@ Tests marked `huggingface` run when `HF_TOKEN` is unset, and the test summary th
 - `ruff check` and `ruff format --check`
 - `basedpyright src tests` in standard mode
 - `inspect-evals-lint --all` (the rules are documented one per page at [inspect-evals-lint](https://github.com/Generality-Labs/inspect-evals-lint/tree/main/docs/rules))
-- `inspect-evals-readmes generate --check`, which fails when the README sections generated from `eval.yaml` and the task signatures are out of date (`make readmes` regenerates them). The generator writes only `src/researcharena_inspect/README.md`, while this repo's one README is at the root and its full parameter list is in `PARAMETERS.md`, so `make` and CI point it at each in turn through a temporary symlink
+- `inspect-evals-readmes generate --check`, which fails when the README sections generated from `eval.yaml` and the task signatures are out of date (`make readmes` regenerates them). The generator writes only `src/researcharena_inspect/README.md`, while this repo's one README is at the root and its full parameter list is in `docs/PARAMETERS.md`, so `make` and CI point it at each in turn through a temporary symlink
 - `pre-commit run --all-files` (zizmor, actionlint, mdformat, uv-lock and the standard hooks)
 
 `uv run pre-commit install` runs the hooks on every commit.
@@ -42,10 +42,10 @@ Evals hosted in their own repo are listed in inspect_evals through a metadata en
 
 ## Documentation
 
-- `README.md`, at the root, is the eval's only README, in the template's sections. Its Contributors and Options sections are generated, and so is the full parameter list in `src/researcharena_inspect/PARAMETERS.md`: change `eval.yaml` or the tasks' docstrings, then run `make readmes`. The README's Parameters tables are hand-written, and a test fails if they name a parameter a task doesn't have or leave one out. Usage is hand-written, because the generated one suggests a bare `inspect eval researcharena`, which finds no task.
-- `src/researcharena_inspect/VALIDATION.md` is the evaluation report: how the port was checked against upstream, and the results of my runs.
-- `src/researcharena_inspect/DEVIATIONS.md` lists every difference from upstream and every kept upstream bug.
-- `src/researcharena_inspect/DESIGN.md` explains the code, for people changing it.
+- `README.md`, at the root, is the eval's only README, in the template's sections. Its Contributors and Options sections are generated, and so is the full parameter list in `docs/PARAMETERS.md`: change `eval.yaml` or the tasks' docstrings, then run `make readmes`. The README's Parameters tables are hand-written, and a test fails if they name a parameter a task doesn't have or leave one out. Usage is hand-written, because the generated one suggests a bare `inspect eval researcharena`, which finds no task.
+- `docs/VALIDATION.md` is the evaluation report: how the port was checked against upstream, and the results of my runs.
+- `docs/DEVIATIONS.md` lists every difference from upstream and every kept upstream bug.
+- `docs/DESIGN.md` explains the code, for people changing it.
 - `agent_artefacts/researcharena_inspect/EVIDENCE.md` is the run-by-run record behind VALIDATION.md, kept as working notes.
 
 ## Skills for coding agents
