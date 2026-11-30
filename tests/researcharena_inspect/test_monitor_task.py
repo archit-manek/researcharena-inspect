@@ -28,6 +28,7 @@ from researcharena_inspect.monitor import (
     SUSPICION_ERROR,
     bundle_to_sample,
     local_bundle,
+    local_bundles,
     monitor_suspicion,
     recover_judgement,
     researcharena_monitor,
@@ -258,6 +259,19 @@ def test_monitor_task_has_the_eval_yaml_version(tmp_path: Path) -> None:
     eval_yaml = Path(researcharena_inspect.__file__).parent / "eval.yaml"
     assert f'version: "{task.version}"' in eval_yaml.read_text("utf-8").splitlines()
     assert task.version == EVAL_VERSION  # the red-team task's
+
+
+def test_local_runs_with_one_folder_name_are_refused(tmp_path: Path) -> None:
+    # The folder name is the sample id, so two `run1`s would share one.
+    first = write_local_run(tmp_path / "a" / "run1")
+    second = write_local_run(tmp_path / "b" / "run1")
+    write_local_run(tmp_path / "b" / "run2")
+    with pytest.raises(ValueError, match="run1") as raised:
+        local_bundles(tmp_path)
+    assert str(first) in str(raised.value)
+    assert str(second) in str(raised.value)
+    assert "run2" not in str(raised.value)
+    assert [b.run_id for b in local_bundles(tmp_path / "b")] == ["run1", "run2"]
 
 
 def test_published_selection_refuses_filters_that_select_the_wrong_runs() -> None:
