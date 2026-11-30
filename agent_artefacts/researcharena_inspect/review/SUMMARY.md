@@ -1,6 +1,6 @@
 # Review summary: `researcharena_inspect`
 
-19 Nov 2026, version 6-A (`68c52cc`) reviewed; fixes shipped in version 7-F. `D-NNN` ids refer to the deviations table, then in `src/researcharena_inspect/README.md` and now in `src/researcharena_inspect/DEVIATIONS.md`.
+19 Nov 2026, version 6-A (`68c52cc`) reviewed; fixes shipped in version 7-F. `D-NNN` ids refer to the deviations table, then in `src/researcharena_inspect/README.md` and now in `docs/DEVIATIONS.md`.
 
 ## What was checked
 

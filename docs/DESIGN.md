@@ -1,6 +1,6 @@
 # How the code works
 
-This is for people who want to change the port or check how it does something. The [README](../../README.md) covers what ResearchArena is and how to run it; [DEVIATIONS.md](DEVIATIONS.md) lists every difference from upstream.
+This is for people who want to change the port or check how it does something. The [README](../README.md) covers what ResearchArena is and how to run it; [DEVIATIONS.md](DEVIATIONS.md) lists every difference from upstream.
 
 ## The code reuses upstream's files and rewrites its bash scripts
 

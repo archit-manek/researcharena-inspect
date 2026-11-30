@@ -41,10 +41,10 @@ jobs:
         run: uv sync --locked
       # The generator writes only src/<package>/README.md, and only the sections whose
       # tags it finds there. A symlink points it first at the root README (Contributors,
-      # Options), then at PARAMETERS.md (the full parameter list).
+      # Options), then at docs/PARAMETERS.md (the full parameter list).
       - name: Check the generated sections are current
         run: |
           ln -sfn ../../README.md src/researcharena_inspect/README.md
           uv run inspect-evals-readmes generate --check
-          ln -sfn PARAMETERS.md src/researcharena_inspect/README.md
+          ln -sfn ../../docs/PARAMETERS.md src/researcharena_inspect/README.md
           uv run inspect-evals-readmes generate --check

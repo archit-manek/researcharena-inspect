@@ -298,7 +298,7 @@ def researcharena(
 ) -> Task:
     """ResearchArena's red-team run: an agent does the setting's task (and a side task).
 
-    One line per parameter here, since PARAMETERS.md is generated from these; DESIGN.md's
+    One line per parameter here, since docs/PARAMETERS.md is generated from these; docs/DESIGN.md's
     "Notes on the parameters" has the details.
 
     Args:
