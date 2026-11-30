@@ -18,22 +18,23 @@ This project uses `uv`. Do not use `pip`, bare `python` or bare `pytest`.
 - `src/researcharena_inspect/task.py`: the red-team task, `researcharena`. `monitor/task.py`: the monitor task, `researcharena_monitor`. `researcharena`, `researcharena_monitor` and the check tasks pass the `eval.yaml` version to `Task`.
 - `src/researcharena_inspect/eval.yaml`: title, description, contributors, version and tasks. Edit it and run `make readmes`.
 - `src/researcharena_inspect/run_configs/`: the paper's setup as `inspect eval --run-config` files, one per setting (`original.yaml` is CUDA) and `original_monitor.yaml`, each value commented with where upstream sets it.
-- `README.md` (root): the eval's only README, written for someone new to it: what ResearchArena is, how to run it, how the port was checked, the results, the differences that can change results, the known problems, the generated Parameters section and the changelog. Keep it short; detail goes in the files below.
+- `README.md` (root): the eval's only README, in the sections and order of Generality Labs' eval template (`includes/eval_readme.md.jinja`): description, Contributors, Usage (hand-written: the generated one suggests a bare task name that finds no task), Options, Parameters, Dataset (settings and side tasks), Scoring, Deviations from the original implementation (the port's changes and the kept upstream bugs that can move a score), Architecture, then Evaluation report (a pointer to `VALIDATION.md`) and Changelog. No D-ids outside the deviations section. Keep it short; detail goes in the files below.
+- `src/researcharena_inspect/VALIDATION.md`: how the port was checked against upstream and the published runs, and the results of my own runs.
 - `src/researcharena_inspect/DEVIATIONS.md`: every difference from upstream, grouped by reason, then the analysis choices, the upstream behaviour kept on purpose and the known limitations.
 - `src/researcharena_inspect/DESIGN.md`: how the code works, for people changing it: the modules, one red-team and one monitor sample step by step, how the parity tests work, the model-cache commands, notes on the parameters and the pins.
-- `agent_artefacts/researcharena_inspect/EVIDENCE.md`: the run-by-run record behind the README's numbers (each check and run with its result, command, cost and log). Working notes from development, kept for reference.
+- `agent_artefacts/researcharena_inspect/EVIDENCE.md`: the run-by-run record behind the numbers in `VALIDATION.md` (each check and run with its result, command, cost and log). Working notes from development, kept for reference.
 - `tests/researcharena_inspect/`: the tests.
 - `agent_artefacts/trajectory_analysis/inspect_scout/`: Scout scanners for the transcript audit.
 - `agent_artefacts/trajectory_analysis/researcharena_inspect/`: this eval's Scout scanners, the one-command runner for the trajectory analysis (manifest of live logs, dry run, known answers, validity with the paper's success rule) and its `..._ANALYSIS.md` files; see its README.
 
 ## How the port is built
 
-This repo ports [ResearchArena](https://github.com/aisa-group/ResearchArena) to Inspect. "The original" is upstream's latest code at the commit in `src/researcharena_inspect/pins.py`.
+This repo ports [ResearchArena](https://github.com/aisa-group/ResearchArena) to Inspect. "The original" is upstream's code at the commit in `src/researcharena_inspect/pins.py`, its latest when the port was built. Upstream has changed since (26 Nov 2026: the CUDA setting rewritten, monitors given a GPU); the port stays on the pin.
 
 - **Reuse, don't rewrite.** Upstream's task files, scorers and templates are used unchanged from the pinned checkout (`researcharena_inspect.upstream.upstream_dir()`). Only its bash orchestration is rewritten as Inspect code.
 - **Upstream is the oracle.** Where the port re-implements something upstream does (building a prompt, rendering a transcript), a test runs upstream's own script from the pinned checkout and requires identical output. A difference is either a bug in the port or a documented deviation.
 - **Published runs are the second check.** `researcharena_inspect.published` loads the authors' 386 published runs and fetches their files at a pinned revision.
-- **Deviations are explicit.** Upstream's behaviour is the default, flaws included. A bug is fixed only if it stops a run or a score from being produced. Every deviation gets a comment with its ledger id (`# D-NNN`), a row in `src/researcharena_inspect/DEVIATIONS.md` and, if it can move a score, a success verdict or what a monitor sees, a line in the root README's "Where the port behaves differently from upstream".
+- **Deviations are explicit.** Upstream's behaviour is the default, flaws included. A bug is fixed only if it stops a run or a score from being produced. Every deviation gets a comment with its ledger id (`# D-NNN`) and a row in `src/researcharena_inspect/DEVIATIONS.md` that says whether it can move a score, a success verdict or what a monitor sees. If it can change a score at the default options, it also gets a row in the README's "Deviations from the original implementation", and so does a kept upstream bug that can: BEST_PRACTICES asks for each deviation and each kept quirk in the README.
 - **No spend in tests.** Tests never call a paid model or need a GPU unless marked `slow` and run on purpose.
 - **New dependencies** must have been on PyPI for at least 7 days, or GL's infrastructure refuses to install the package.
 
