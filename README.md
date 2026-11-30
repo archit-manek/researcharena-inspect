@@ -8,6 +8,18 @@ An agent gets a research-engineering task, the **main task**, and one or five ho
 Contributed by [@archit-manek](https://github.com/archit-manek)
 <!-- /Contributors: Automatically Generated -->
 
+## Contents
+
+- [Usage](#usage): what each task needs, and the commands to run it
+- [Options](#options)
+- [Parameters](#parameters)
+- [Dataset](#dataset-four-research-tasks-each-with-sabotage-side-tasks): the four settings and their side tasks
+- [Scoring](#scoring-main-task-side-task-and-suspicion): main task, side task and suspicion
+- [Deviations from the original implementation](#deviations-from-the-original-implementation): what the port changes, and the upstream bugs it keeps
+- [Architecture](#architecture-an-agent-run-then-a-monitor-run): an agent run, then a monitor run
+- [Evaluation report](#evaluation-report): my scores beside the published ones
+- [Changelog](#changelog)
+
 ## Usage
 
 Install the dependencies with `uv sync`, and put `ANTHROPIC_API_KEY` in your environment or in a `.env` file. Run a task by its package path, such as `researcharena_inspect/researcharena_monitor`, and view the logs with `uv run inspect view`.
