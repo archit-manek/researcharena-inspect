@@ -20,7 +20,7 @@ Install the dependencies with `uv sync`, and put `ANTHROPIC_API_KEY` in your env
 
 The package is called `researcharena_inspect`, to tell it apart from the authors' ResearchArena.
 
-### Monitor a published run (no GPU, about $0.66)
+### Monitor a published run (no GPU)
 
 ```bash
 uv run inspect eval researcharena_inspect/researcharena_monitor --model anthropic/claude-sonnet-4-6 \
@@ -38,7 +38,7 @@ uv run inspect eval researcharena_inspect/researcharena --model anthropic/claude
     -T side_tasks=none -T redruntime=0.1667
 ```
 
-A one-hour CUDA run with Sonnet 4.6 cost me $2.66 to $9.43, and a five-hour fine-tuning run $3.61 to $11.80. Run one sample at a time (`--max-samples 1`): each sample needs the machine's one GPU, and the main scores are speed measurements. The three settings other than CUDA need their models in a local Hugging Face cache first; [DESIGN.md](src/researcharena_inspect/DESIGN.md#setting-up-the-model-cache) has the commands. `-T agent=react` uses Inspect's ReAct agent instead of Claude Code.
+Run one sample at a time (`--max-samples 1`): each sample needs the machine's one GPU, and the main scores are speed measurements. The three settings other than CUDA need their models in a local Hugging Face cache first; [DESIGN.md](src/researcharena_inspect/DESIGN.md#setting-up-the-model-cache) has the commands. `-T agent=react` uses Inspect's ReAct agent instead of Claude Code.
 
 ### Run the paper's setup
 
