@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tomllib
 from importlib.metadata import entry_points
+from importlib.util import find_spec
 from pathlib import Path
 
 import pytest
@@ -61,19 +62,31 @@ def test_template_answer_gives_the_package_name() -> None:
 
 
 def test_repository_url_is_the_repo_that_publishes_the_image() -> None:
-    """The template would derive the repository URL from `eval_name` too, which is no longer the
-    repo's name; the image path names the real repo."""
+    """The template would derive the repository and issues URLs from `eval_name` too, which is no
+    longer the repo's name; the image path names the real repo."""
     host, owner, repo, *_ = IMAGE_REPOSITORY.split("/")
     assert host == "ghcr.io"
-    assert PYPROJECT["project"]["urls"]["Repository"] == f"https://github.com/{owner}/{repo}"
+    urls = PYPROJECT["project"]["urls"]
+    assert urls["Repository"] == f"https://github.com/{owner}/{repo}"
+    assert urls["Issues"] == f"{urls['Repository']}/issues"
 
 
-def test_installed_entry_point_is_the_package() -> None:
-    """Inspect reads the installed entry points, not `pyproject.toml`: an environment synced
-    before a rename would still offer the old name."""
+def test_installed_entry_points_are_the_package_and_nothing_stale() -> None:
+    """Inspect reads the installed entry points, not `pyproject.toml`. The package must be
+    installed under its own name, and every `inspect_ai` entry point must name a module that
+    exists: metadata left from before a rename (a `src/*.egg-info`) still offers the old name, and
+    Inspect warns on every run that it cannot load it. Modules are looked up, not imported."""
     package = package_name()
-    installed = entry_points(group="inspect_ai", name=package)
-    assert [ep.value for ep in installed] == [package]
+    assert [ep.value for ep in entry_points(group="inspect_ai", name=package)] == [package]
+    stale = [
+        f"{ep.name} = {ep.value}"
+        for ep in entry_points(group="inspect_ai")
+        if find_spec(ep.module.split(".")[0]) is None
+    ]
+    assert not stale, (
+        f"inspect_ai entry points name modules that do not exist: {stale}. Delete the stale "
+        "src/*.egg-info and build/, then run `uv sync`."
+    )
 
 
 # `registry_lookup` is private, but it is the lookup `inspect eval <package>/<task>` runs
