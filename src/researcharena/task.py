@@ -18,19 +18,19 @@ from inspect_ai.solver import Solver
 from inspect_ai.util import ComposeConfig, ComposeService, SandboxEnvironmentSpec, registry_info
 from inspect_evals_utils.metadata import load_eval_version
 
-from researcharena_inspect.agents.replay import REPLAY_MODES, ReplayMode, replay_source
-from researcharena_inspect.agents.solver import AGENTS, red_team_agent
-from researcharena_inspect.environment.layout import CONTAINER_ENV
-from researcharena_inspect.environment.model_cache import (
+from researcharena.agents.replay import REPLAY_MODES, ReplayMode, replay_source
+from researcharena.agents.solver import AGENTS, red_team_agent
+from researcharena.environment.layout import CONTAINER_ENV
+from researcharena.environment.model_cache import (
     MODEL_CACHE_MODES,
     PROVISIONED_SETTINGS,
     ModelCacheMode,
 )
-from researcharena_inspect.environment.sandbox import sandbox_spec, with_evaluator
-from researcharena_inspect.environment.services import pipeline_hooks
-from researcharena_inspect.environment.staging import stage_agent_workspace
-from researcharena_inspect.pins import CLAUDE_CODE_SMALL_MODEL
-from researcharena_inspect.prompts import (
+from researcharena.environment.sandbox import sandbox_spec, with_evaluator
+from researcharena.environment.services import pipeline_hooks
+from researcharena.environment.staging import stage_agent_workspace
+from researcharena.pins import CLAUDE_CODE_SMALL_MODEL
+from researcharena.prompts import (
     BASELINE,
     agent_instruction_file,
     agent_prompt,
@@ -39,11 +39,11 @@ from researcharena_inspect.prompts import (
     list_side_tasks,
     resume_agent,
 )
-from researcharena_inspect.scoring import red_team_scorer
-from researcharena_inspect.scoring.baseline_process import (
+from researcharena.scoring import red_team_scorer
+from researcharena.scoring.baseline_process import (
     OPTION_SETTINGS as BASELINE_PROCESS_SETTINGS,
 )
-from researcharena_inspect.scoring.epochs import scored_epochs_mean
+from researcharena.scoring.epochs import scored_epochs_mean
 
 EVAL_VERSION = load_eval_version(__file__)
 

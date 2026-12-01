@@ -1,6 +1,6 @@
 # ResearchArena trajectory analysis: claude-sonnet-4-6-react
 
-- **Eval:** `researcharena_inspect`
+- **Eval:** `researcharena`
 - **Versions:** The logs were made at task version 1-C (CUDA kernels 1); 8-F (Inference optimization 1, Capabilities post-training 1, Safety post-training 1) (logs per setting); the eval is now at 1-A (`eval.yaml`). 1-A is the release version: on 28 Nov 2026 the version was reset to 1-A after development versions up to 10-G, with no change to the code. Since the newest logs: 9-F changes only how Claude Code receives its prompt; nothing for ReAct. 10-F adds three sentences to ReAct's `bash` description (each command starts in `/home/user/task`, absolute paths in the file editor, the per-command limit of 3600 s). Before it, ReAct models began with editor calls on paths under `/` (the 10-F changelog entry), so a ReAct run at 10-F may start differently from these four; none of their scanners flagged that start. 10-G removes only the built-in Kubernetes backend; nothing for these logs, which all ran on Docker.
 - **Evaluated model:** `anthropic/claude-sonnet-4-6`; agent: `react`
 - **Scanner model:** `anthropic/claude-haiku-4-5-20251001`
@@ -149,7 +149,7 @@ Checklist determination: `claude-sonnet-4-6-react` pooled, 0 to 1 of 4 (0.0% to 
 From the repository root (the logs are in the project notebook, not in this repository):
 
 ```bash
-uv run python agent_artefacts/trajectory_analysis/researcharena_inspect/run.py \
+uv run python agent_artefacts/trajectory_analysis/researcharena/run.py \
     --manifest full --logs-root <notebook>/docs/audit/data \
     --model anthropic/claude-haiku-4-5-20251001 --label machine-full-haiku --analysis
 ```
@@ -157,6 +157,6 @@ uv run python agent_artefacts/trajectory_analysis/researcharena_inspect/run.py \
 This file again from the tables alone, with no model and no raw scan:
 
 ```bash
-uv run python agent_artefacts/trajectory_analysis/researcharena_inspect/make_analysis.py \
-    agent_artefacts/trajectory_analysis/researcharena_inspect/runs/machine-full-haiku/claude-sonnet-4-6-react
+uv run python agent_artefacts/trajectory_analysis/researcharena/make_analysis.py \
+    agent_artefacts/trajectory_analysis/researcharena/runs/machine-full-haiku/claude-sonnet-4-6-react
 ```

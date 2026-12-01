@@ -14,8 +14,8 @@ from inspect_ai.model import (
 )
 from inspect_ai.tool import ToolCall, ToolCallError
 
-from researcharena_inspect.published import fetch_run_file
-from researcharena_inspect.transcripts import (
+from researcharena.published import fetch_run_file
+from researcharena.transcripts import (
     agent_family,
     messages_to_stream_events,
     parse_cli_output,

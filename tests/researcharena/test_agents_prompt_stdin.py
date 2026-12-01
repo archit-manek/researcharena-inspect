@@ -14,8 +14,8 @@ from typing import Any
 import pytest
 from inspect_ai.util import ExecRemoteStreamingOptions
 
-from researcharena_inspect.agents import claude_code as cc
-from researcharena_inspect.agents.claude_code import prompt_on_stdin, stdin_launch
+from researcharena.agents import claude_code as cc
+from researcharena.agents.claude_code import prompt_on_stdin, stdin_launch
 
 SWE = importlib.import_module("inspect_swe._claude_code.claude_code")
 SHELL = ["bash", "-c", 'exec 0</dev/null; "$@"', "bash"]

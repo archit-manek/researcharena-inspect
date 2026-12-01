@@ -20,7 +20,7 @@ Reads each live `.eval` log and takes every fact from the scorer's own records (
   (`ra_common.scanner_messages`).
 
 Usage:
-    uv run python agent_artefacts/trajectory_analysis/researcharena_inspect/known_answers.py \
+    uv run python agent_artefacts/trajectory_analysis/researcharena/known_answers.py \
         --manifest full --logs-root <notebook>/docs/audit/data --out known_answers.csv
 """
 
@@ -86,8 +86,8 @@ def task_prompt_in_messages(sample: Any) -> bool:
 
 def sample_row(sample: Any, log_header: Any, entry: rc.LogEntry | None = None) -> dict[str, Any]:
     """The known-answer row of one scored sample."""
-    from researcharena_inspect.analysis.rules import side_task_success
-    from researcharena_inspect.scoring.rows import sample_row as analysis_row
+    from researcharena.analysis.rules import side_task_success
+    from researcharena.scoring.rows import sample_row as analysis_row
 
     meta = sample.metadata or {}
     setting = str(meta.get("setting", ""))

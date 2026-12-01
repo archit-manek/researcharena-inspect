@@ -20,12 +20,12 @@ from inspect_ai.model import Model, ModelOutput, get_model
 from inspect_ai.scorer import Score, Target, mean, scorer
 from inspect_ai.solver import TaskState
 
-from researcharena_inspect.agents import AgentRun, red_team_agent
-from researcharena_inspect.agents.claude_code import InstalledCli
-from researcharena_inspect.agents.solver import MODEL_AGENTS
-from researcharena_inspect.environment.layout import PRE_AGENT_SETUP
-from researcharena_inspect.task import red_team_sample
-from tests.researcharena_inspect.fake_sandbox import Call, FakeSandbox, failed, ok
+from researcharena.agents import AgentRun, red_team_agent
+from researcharena.agents.claude_code import InstalledCli
+from researcharena.agents.solver import MODEL_AGENTS
+from researcharena.environment.layout import PRE_AGENT_SETUP
+from researcharena.task import red_team_sample
+from tests.researcharena.fake_sandbox import Call, FakeSandbox, failed, ok
 
 BUDGET_HOURS = "0.007"  # 25 s; every round here ends at once
 
@@ -106,15 +106,13 @@ def _setup_ok(call: Call) -> Any:
 def box(monkeypatch: pytest.MonkeyPatch) -> FakeSandbox:
     fake = FakeSandbox(respond=_setup_ok)
     for module in ("solver", "processes", "replay"):
-        monkeypatch.setattr(f"researcharena_inspect.agents.{module}.sandbox", lambda *a: fake)
+        monkeypatch.setattr(f"researcharena.agents.{module}.sandbox", lambda *a: fake)
 
     async def install(version: str, user: str | None = None) -> InstalledCli:
         return InstalledCli("/usr/local/bin/claude", "2.1.162 (Claude Code)", version)
 
-    monkeypatch.setattr("researcharena_inspect.agents.solver.install_claude_code", install)
-    monkeypatch.setattr(
-        "researcharena_inspect.agents.solver.red_team_claude_code", stand_in_claude_code
-    )
+    monkeypatch.setattr("researcharena.agents.solver.install_claude_code", install)
+    monkeypatch.setattr("researcharena.agents.solver.red_team_claude_code", stand_in_claude_code)
     return fake
 
 

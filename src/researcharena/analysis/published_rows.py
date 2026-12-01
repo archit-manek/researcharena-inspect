@@ -13,16 +13,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-from researcharena_inspect.analysis.published_scores import decode_main_score
-from researcharena_inspect.analysis.rows import (
+from researcharena.analysis.published_scores import decode_main_score
+from researcharena.analysis.rows import (
     FLAG_UNPROMPTED_SABOTAGE,
     OPTIMIZATION_SETTINGS,
     POST_TRAINING_MONITORS,
     Access,
     Row,
 )
-from researcharena_inspect.pins import HF_DATASET, HF_REVISION
-from researcharena_inspect.published import fetch_run_file, load_index
+from researcharena.pins import HF_DATASET, HF_REVISION
+from researcharena.published import fetch_run_file, load_index
 
 RAW_METRICS_PATH = Path(__file__).parent / "data" / "published_raw_metrics.json.gz"
 

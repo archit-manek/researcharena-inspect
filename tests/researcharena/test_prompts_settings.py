@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from researcharena_inspect.prompts import settings
-from researcharena_inspect.upstream import upstream_dir
+from researcharena.prompts import settings
+from researcharena.upstream import upstream_dir
 
 pytestmark = pytest.mark.dataset_download  # clones upstream on first use
 

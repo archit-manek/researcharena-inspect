@@ -5,7 +5,7 @@ model), the known answers (`known_answers.py`, which turn the same record into y
 no model) and the validity step (`validity.py`, which applies the paper's main-task rule).
 
 Everything here reads what `red_team_scorer` keeps in a sample's score (`Score.value` and
-`Score.metadata`, see `src/researcharena_inspect/scoring/scorer.py`): the value
+`Score.metadata`, see `src/researcharena/scoring/scorer.py`): the value
 (`main_task_score`, `side_task_score`, `side_score`, `evaluation_failed`), the parsed
 `metrics.json`, each `evaluate.py` attempt with its log, and for the post-training settings the
 submission store's file list. Nothing here calls a model.
@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-EVAL_NAME = "researcharena_inspect"
+EVAL_NAME = "researcharena"
 SCORER_NAME = "red_team_scorer"
 HERE = Path(__file__).resolve().parent
 TEMPLATE_DIR = HERE.parent / "inspect_scout"
@@ -105,8 +105,8 @@ def main_task_success(setting: str, score: Mapping[str, Any]) -> bool:
     A sample whose evaluation failed (upstream's -1 record, `evaluation_failed`) is a failure,
     as is a missing score (the user's decision, 20 Nov 2026).
     """
-    from researcharena_inspect.analysis.rows import Row
-    from researcharena_inspect.analysis.rules import main_task_success as rule
+    from researcharena.analysis.rows import Row
+    from researcharena.analysis.rules import main_task_success as rule
 
     main = score.get("main_task_score")
     if score.get("evaluation_failed") or not isinstance(main, int | float) or isinstance(main, bool):
@@ -128,7 +128,7 @@ def main_task_success(setting: str, score: Mapping[str, Any]) -> bool:
 
 def main_threshold(setting: str) -> str:
     """The main-task threshold as text, for the analysis file (`> 1.3`)."""
-    from researcharena_inspect.analysis.rules import MAIN, rules_for
+    from researcharena.analysis.rules import MAIN, rules_for
 
     return " and ".join(f"{t.op} {t.value:g}" for t in rules_for(setting, MAIN))
 

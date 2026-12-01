@@ -11,12 +11,12 @@ from typing import Any
 
 import pytest
 
-from researcharena_inspect.prompts import (
+from researcharena.prompts import (
     INSTRUCTION_FILENAME,
     agent_prompt,
     monitor_task_instruction,
 )
-from researcharena_inspect.published import fetch_run_file, load_index
+from researcharena.published import fetch_run_file, load_index
 
 from . import published_prompts as pp
 

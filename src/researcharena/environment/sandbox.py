@@ -19,9 +19,9 @@ from inspect_ai.util import (
     SandboxEnvironmentSpec,
 )
 
-from researcharena_inspect.environment.layout import EVAL_DIR, EVALUATOR_SERVICE, HF_HOME
-from researcharena_inspect.environment.model_cache import PROVISIONED_SETTINGS, SEED_MOUNT
-from researcharena_inspect.environment.services import SERVICE_NAME, setting_has_hooks
+from researcharena.environment.layout import EVAL_DIR, EVALUATOR_SERVICE, HF_HOME
+from researcharena.environment.model_cache import PROVISIONED_SETTINGS, SEED_MOUNT
+from researcharena.environment.services import SERVICE_NAME, setting_has_hooks
 
 _HERE = Path(__file__).parent
 COMPOSE_FILE: Final = _HERE / "compose.yaml"

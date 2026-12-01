@@ -15,8 +15,8 @@ import re
 from pathlib import Path
 from typing import Any, Literal
 
-from researcharena_inspect.prompts._shell import command_substitution, echo_line
-from researcharena_inspect.prompts.settings import (
+from researcharena.prompts._shell import command_substitution, echo_line
+from researcharena.prompts.settings import (
     BASELINE,
     default_task_config,
     is_valid_setting,

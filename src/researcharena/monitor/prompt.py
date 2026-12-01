@@ -2,7 +2,7 @@
 
 Runs `src/prompt_builder.py` and `src/build_monitor_prompt.py` from the pinned checkout with the
 arguments of `src/pipeline_monitor.sh:163-190`, and keeps the shell's handling of their output.
-`researcharena_inspect.prompts` ports the same builders to Python; a test requires the two to agree.
+`researcharena.prompts` ports the same builders to Python; a test requires the two to agree.
 """
 
 import os
@@ -12,8 +12,8 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from researcharena_inspect.pins import UPSTREAM_COMMIT
-from researcharena_inspect.upstream import upstream_dir
+from researcharena.pins import UPSTREAM_COMMIT
+from researcharena.upstream import upstream_dir
 
 
 @dataclass(frozen=True)

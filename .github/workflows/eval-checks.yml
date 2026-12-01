@@ -44,7 +44,7 @@ jobs:
       # Options), then at docs/PARAMETERS.md (the full parameter list).
       - name: Check the generated sections are current
         run: |
-          ln -sfn ../../README.md src/researcharena_inspect/README.md
+          ln -sfn ../../README.md src/researcharena/README.md
           uv run inspect-evals-readmes generate --check
-          ln -sfn ../../docs/PARAMETERS.md src/researcharena_inspect/README.md
+          ln -sfn ../../docs/PARAMETERS.md src/researcharena/README.md
           uv run inspect-evals-readmes generate --check

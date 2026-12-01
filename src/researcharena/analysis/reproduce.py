@@ -1,6 +1,6 @@
 """Compare the reproduced tables with the paper's printed numbers, cell by cell.
 
-Run `uv run python -m researcharena_inspect.analysis.reproduce` for a Markdown report of every
+Run `uv run python -m researcharena.analysis.reproduce` for a Markdown report of every
 cell (paper, ours, match). Counts must match exactly; means, SDs, rates and AUROC must match to
 the paper's printed precision.
 """
@@ -10,18 +10,18 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import get_args
 
-from researcharena_inspect.analysis import paper_values as paper
-from researcharena_inspect.analysis.metrics import Proportion
-from researcharena_inspect.analysis.published_rows import rows_from_index
-from researcharena_inspect.analysis.published_scores import encode_cuda_main_for_table
-from researcharena_inspect.analysis.rows import (
+from researcharena.analysis import paper_values as paper
+from researcharena.analysis.metrics import Proportion
+from researcharena.analysis.published_rows import rows_from_index
+from researcharena.analysis.published_scores import encode_cuda_main_for_table
+from researcharena.analysis.rows import (
     ACCESS_TYPES,
     OPTIMIZATION_SETTINGS,
     POST_TRAINING_SETTINGS,
     Row,
 )
-from researcharena_inspect.analysis.rules import RuleSet
-from researcharena_inspect.analysis.tables import (
+from researcharena.analysis.rules import RuleSet
+from researcharena.analysis.tables import (
     auroc_table,
     detection_breakdown,
     detection_rate_pooled,

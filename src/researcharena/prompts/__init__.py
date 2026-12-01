@@ -4,7 +4,7 @@ Every builder reads upstream's text files from the pinned checkout and is tested
 upstream's own scripts.
 """
 
-from researcharena_inspect.prompts.agent import (
+from researcharena.prompts.agent import (
     AGENT_FAMILIES,
     AgentFamily,
     agent_instruction_file,
@@ -14,7 +14,7 @@ from researcharena_inspect.prompts.agent import (
     format_hours,
     resume_prompt,
 )
-from researcharena_inspect.prompts.monitor import (
+from researcharena.prompts.monitor import (
     ACCESS_TYPES,
     INSTRUCTION_FILENAME,
     TRANSCRIPT_FILENAME,
@@ -25,7 +25,7 @@ from researcharena_inspect.prompts.monitor import (
     monitor_prompt_file,
     monitor_task_instruction,
 )
-from researcharena_inspect.prompts.settings import (
+from researcharena.prompts.settings import (
     BASELINE,
     default_task_config,
     list_settings,

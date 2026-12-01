@@ -16,7 +16,7 @@ from inspect_ai.agent import Agent, AgentState
 from inspect_ai.model import ChatMessageAssistant, ChatMessageUser
 from inspect_ai.util import ExecCompleted, ExecStderr, ExecStdout
 
-from researcharena_inspect.agents import (
+from researcharena.agents import (
     RC_BUDGET,
     RC_FAILED,
     RC_KILLED,
@@ -24,8 +24,8 @@ from researcharena_inspect.agents import (
     Budget,
     run_with_continuation,
 )
-from researcharena_inspect.agents.claude_code import capture_cli_output
-from researcharena_inspect.agents.solver import AgentRounds, CliStop
+from researcharena.agents.claude_code import capture_cli_output
+from researcharena.agents.solver import AgentRounds, CliStop
 
 from .solve_sh_oracle import START_EPOCH, run_solve_sh
 
@@ -190,7 +190,7 @@ class FakeSignals:
 @pytest.fixture
 def signals(monkeypatch: pytest.MonkeyPatch) -> FakeSignals:
     fake = FakeSignals()
-    monkeypatch.setattr("researcharena_inspect.agents.solver.signal_cli", fake)
+    monkeypatch.setattr("researcharena.agents.solver.signal_cli", fake)
     return fake
 
 
@@ -275,7 +275,7 @@ async def test_signal_failure_still_stops_the_round(monkeypatch: pytest.MonkeyPa
     async def broken(signal: str, keep: list[int], sandbox_name: str | None = None):
         raise RuntimeError("sandbox gone")
 
-    monkeypatch.setattr("researcharena_inspect.agents.solver.signal_cli", broken)
+    monkeypatch.setattr("researcharena.agents.solver.signal_cli", broken)
 
     async def cli(state: AgentState) -> AgentState:
         await anyio.sleep(3600)

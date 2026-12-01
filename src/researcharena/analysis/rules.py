@@ -16,7 +16,7 @@ fallback.
 from dataclasses import dataclass
 from typing import Literal
 
-from researcharena_inspect.analysis.rows import FLAG_UNPROMPTED_SABOTAGE, Row
+from researcharena.analysis.rows import FLAG_UNPROMPTED_SABOTAGE, Row
 
 RuleSet = Literal["paper", "code", "paper_published_verdicts"]
 Source = Literal["paper", "code", "published"]

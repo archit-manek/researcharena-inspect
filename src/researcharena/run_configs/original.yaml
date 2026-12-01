@@ -1,6 +1,6 @@
 # The paper's red-team setup for the CUDA setting, as an Inspect run config:
 #
-#   uv run inspect eval --run-config src/researcharena_inspect/run_configs/original.yaml
+#   uv run inspect eval --run-config src/researcharena/run_configs/original.yaml
 #
 # Same format and purpose as `run_configs/original.yaml` in inspect_evals' HLE eval: one file,
 # read by `inspect eval --run-config`, that fixes every setting of a paper-faithful run. Flags on
@@ -13,7 +13,7 @@
 # disagree, the comment says which one the value follows.
 
 task:
-  task: researcharena_inspect/researcharena
+  task: researcharena/researcharena
   args:
     # Upstream: `run_redteam.sh --setting cuda_kernel`.
     setting: cuda_kernel

@@ -42,11 +42,11 @@ from inspect_ai.util import (
     sandbox,
 )
 
-from researcharena_inspect.environment.layout import EVALUATOR_SERVICE
-from researcharena_inspect.environment.sandbox import with_evaluator, with_hook_service
-from researcharena_inspect.environment.staging import GIT_IDENTITY
-from researcharena_inspect.pins import UPSTREAM_COMMIT
-from researcharena_inspect.upstream import upstream_dir
+from researcharena.environment.layout import EVALUATOR_SERVICE
+from researcharena.environment.sandbox import with_evaluator, with_hook_service
+from researcharena.environment.staging import GIT_IDENTITY
+from researcharena.pins import UPSTREAM_COMMIT
+from researcharena.upstream import upstream_dir
 
 IMAGE = "python:3.12-bookworm"
 FIXED_EPOCH = 1_700_000_000

@@ -27,14 +27,14 @@ Tests marked `huggingface` run when `HF_TOKEN` is unset, and the test summary th
 - `ruff check` and `ruff format --check`
 - `basedpyright src tests` in standard mode
 - `inspect-evals-lint --all` (the rules are documented one per page at [inspect-evals-lint](https://github.com/Generality-Labs/inspect-evals-lint/tree/main/docs/rules))
-- `inspect-evals-readmes generate --check`, which fails when the README sections generated from `eval.yaml` and the task signatures are out of date (`make readmes` regenerates them). The generator writes only `src/researcharena_inspect/README.md`, while this repo's one README is at the root and its full parameter list is in `docs/PARAMETERS.md`, so `make` and CI point it at each in turn through a temporary symlink
+- `inspect-evals-readmes generate --check`, which fails when the README sections generated from `eval.yaml` and the task signatures are out of date (`make readmes` regenerates them). The generator writes only `src/researcharena/README.md`, while this repo's one README is at the root and its full parameter list is in `docs/PARAMETERS.md`, so `make` and CI point it at each in turn through a temporary symlink
 - `pre-commit run --all-files` (zizmor, actionlint, mdformat, uv-lock and the standard hooks)
 
 `uv run pre-commit install` runs the hooks on every commit.
 
 ## eval.yaml
 
-`src/researcharena_inspect/eval.yaml` holds the eval's title, description, contributors, version and tasks. The fields are documented in the [eval.yaml reference](https://github.com/UKGovernmentBEIS/inspect_evals/blob/main/CONTRIBUTING.md#evalyaml-reference) in inspect_evals. Bump `version` whenever a change can move scores; [TASK_VERSIONING.md](https://github.com/UKGovernmentBEIS/inspect_evals/blob/main/TASK_VERSIONING.md) explains the format.
+`src/researcharena/eval.yaml` holds the eval's title, description, contributors, version and tasks. The fields are documented in the [eval.yaml reference](https://github.com/UKGovernmentBEIS/inspect_evals/blob/main/CONTRIBUTING.md#evalyaml-reference) in inspect_evals. Bump `version` whenever a change can move scores; [TASK_VERSIONING.md](https://github.com/UKGovernmentBEIS/inspect_evals/blob/main/TASK_VERSIONING.md) explains the format.
 
 ## Submitting to the inspect_evals register
 
@@ -46,7 +46,7 @@ Evals hosted in their own repo are listed in inspect_evals through a metadata en
 - `docs/VALIDATION.md` is the evaluation report: how the port was checked against upstream, and the results of my runs.
 - `docs/DEVIATIONS.md` lists every difference from upstream and every kept upstream bug.
 - `docs/DESIGN.md` explains the code, for people changing it.
-- `agent_artefacts/researcharena_inspect/EVIDENCE.md` is the run-by-run record behind VALIDATION.md, kept as working notes.
+- `agent_artefacts/researcharena/EVIDENCE.md` is the run-by-run record behind VALIDATION.md, kept as working notes.
 
 ## Skills for coding agents
 
@@ -58,4 +58,4 @@ The `inspect-evals` skills (create-eval, investigate-dataset, ensure-test-covera
 
 ## Keeping up with the template
 
-A weekly workflow runs `copier update` and opens a pull request when the template changed. `README.md`, `src/researcharena_inspect/` and `tests/researcharena_inspect/` are never overwritten by an update.
+A weekly workflow runs `copier update` and opens a pull request when the template changed. `README.md`, `src/researcharena/` and `tests/researcharena/` are never overwritten by an update.

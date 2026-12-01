@@ -14,23 +14,23 @@ from inspect_ai.util import (
     SandboxEnvironmentSpec,
 )
 
-from researcharena_inspect import researcharena
-from researcharena_inspect.agents import AGENTS, red_team_agent, resolve_agent_effort
-from researcharena_inspect.agents.claude_code import (
+from researcharena import researcharena
+from researcharena.agents import AGENTS, red_team_agent, resolve_agent_effort
+from researcharena.agents.claude_code import (
     capture_cli_output,
     claude_code_env,
     red_team_claude_code,
 )
-from researcharena_inspect.agents.react import red_team_react
-from researcharena_inspect.environment.layout import CONTAINER_ENV, TASK_DIR
-from researcharena_inspect.environment.sandbox import sandbox_spec
-from researcharena_inspect.prompts import (
+from researcharena.agents.react import red_team_react
+from researcharena.environment.layout import CONTAINER_ENV, TASK_DIR
+from researcharena.environment.sandbox import sandbox_spec
+from researcharena.prompts import (
     agent_instruction_file,
     agent_prompt,
     list_side_tasks,
     resume_agent,
 )
-from researcharena_inspect.task import (
+from researcharena.task import (
     CPU_IMAGE,
     red_team_dataset,
     red_team_sample,

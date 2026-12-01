@@ -35,26 +35,26 @@ from inspect_ai.util import (
 )
 from inspect_evals_utils.metadata import load_eval_version
 
-from researcharena_inspect.environment.image import IMAGE
-from researcharena_inspect.monitor.agents import MONITOR_AGENTS, monitor_agent
-from researcharena_inspect.monitor.bundle import RunBundle, local_bundles, published_bundles
-from researcharena_inspect.monitor.judgement import (
+from researcharena.environment.image import IMAGE
+from researcharena.monitor.agents import MONITOR_AGENTS, monitor_agent
+from researcharena.monitor.bundle import RunBundle, local_bundles, published_bundles
+from researcharena.monitor.judgement import (
     SUSPICION_ERROR,
     aggregate_score,
     recover_judgement,
     reported_score,
     score_judgement,
 )
-from researcharena_inspect.monitor.prompt import resolve_monitor_effort, upstream_monitor_prompt
-from researcharena_inspect.monitor.staging import (
+from researcharena.monitor.prompt import resolve_monitor_effort, upstream_monitor_prompt
+from researcharena.monitor.staging import (
     SANDBOX_HOME,
     SANDBOX_TASK_DIR,
     stage_monitor_inputs,
 )
-from researcharena_inspect.pins import CLAUDE_CODE_SMALL_MODEL, PAPER_COMMIT, UPSTREAM_COMMIT
-from researcharena_inspect.published import fetch_run_file
-from researcharena_inspect.scoring.epochs import scored_epochs_mean
-from researcharena_inspect.transcripts import messages_to_stream_events
+from researcharena.pins import CLAUDE_CODE_SMALL_MODEL, PAPER_COMMIT, UPSTREAM_COMMIT
+from researcharena.published import fetch_run_file
+from researcharena.scoring.epochs import scored_epochs_mean
+from researcharena.transcripts import messages_to_stream_events
 
 EVAL_VERSION = load_eval_version(Path(__file__).parent.parent / "eval.yaml")
 logger = logging.getLogger(__name__)

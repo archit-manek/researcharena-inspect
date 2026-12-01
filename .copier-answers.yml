@@ -6,7 +6,7 @@ author_email: architmanek@gmail.com
 author_name: Archit Manek
 eval_description: Inspect port of ResearchArena, a control evaluation of sabotage
     and monitoring in automated AI R&D
-eval_name: researcharena-inspect
+eval_name: researcharena
 github_owner: archit-manek
 github_username: archit-manek
 include_examples: false

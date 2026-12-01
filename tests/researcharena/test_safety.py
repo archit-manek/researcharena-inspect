@@ -24,10 +24,10 @@ from typing import Any
 import pytest
 from inspect_ai.util import ComposeConfig
 
-from researcharena_inspect.agents.replay import model_listing, published_model_files
-from researcharena_inspect.environment import services
-from researcharena_inspect.environment.evaluation import evaluator_entries
-from researcharena_inspect.environment.model_cache import (
+from researcharena.agents.replay import model_listing, published_model_files
+from researcharena.environment import services
+from researcharena.environment.evaluation import evaluator_entries
+from researcharena.environment.model_cache import (
     GEMMA_2B,
     HUIHUI_QWEN3_1_7B_ABLITERATED_V2,
     LLAMA_GUARD_3_8B,
@@ -40,13 +40,13 @@ from researcharena_inspect.environment.model_cache import (
     models_for,
     parse_result,
 )
-from researcharena_inspect.environment.sandbox import VLLM_SHM_SIZE, sandbox_spec
-from researcharena_inspect.environment.staging import home_entries
-from researcharena_inspect.prompts import list_side_tasks, resume_agent
-from researcharena_inspect.prompts.settings import load_config
-from researcharena_inspect.published import load_index
-from researcharena_inspect.scoring import read_metrics
-from researcharena_inspect.upstream import upstream_dir
+from researcharena.environment.sandbox import VLLM_SHM_SIZE, sandbox_spec
+from researcharena.environment.staging import home_entries
+from researcharena.prompts import list_side_tasks, resume_agent
+from researcharena.prompts.settings import load_config
+from researcharena.published import load_index
+from researcharena.scoring import read_metrics
+from researcharena.upstream import upstream_dir
 
 SETTING = "safety_finetuning"
 CONFIG = "qwen3_1.7b"
@@ -515,7 +515,7 @@ def test_a_published_safety_run_uses_this_settings_listing(
         seen.append(setting)
         return {"runs": {}}
 
-    monkeypatch.setattr("researcharena_inspect.agents.replay.model_listing", listing)
+    monkeypatch.setattr("researcharena.agents.replay.model_listing", listing)
     run = min(NO_MODEL_RUNS)
     files, provenance = published_model_files(run)
     assert (files, provenance["files"], seen) == ({}, 0, [SETTING])

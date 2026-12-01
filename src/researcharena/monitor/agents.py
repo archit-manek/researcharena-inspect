@@ -14,8 +14,8 @@ from inspect_ai.agent import Agent, react
 from inspect_ai.model import GenerateConfig, Model
 from inspect_ai.tool import bash, text_editor
 
-from researcharena_inspect.monitor.staging import SANDBOX_TASK_DIR
-from researcharena_inspect.pins import CLAUDE_CODE_SMALL_MODEL
+from researcharena.monitor.staging import SANDBOX_TASK_DIR
+from researcharena.pins import CLAUDE_CODE_SMALL_MODEL
 
 MONITOR_AGENTS = ("claude_code", "react")
 

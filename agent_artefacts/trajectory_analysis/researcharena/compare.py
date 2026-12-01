@@ -15,7 +15,7 @@ A fact is compared only where it is defined (a CUDA-only fact on a CUDA sample, 
 fact on a side-task sample). The facts are not the scanners' whole questions: see `PAIRS`.
 
 Usage:
-    uv run python agent_artefacts/trajectory_analysis/researcharena_inspect/compare.py \
+    uv run python agent_artefacts/trajectory_analysis/researcharena/compare.py \
         <results_dir> <known_answers.csv>
 """
 

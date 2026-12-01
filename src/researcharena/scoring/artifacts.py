@@ -10,8 +10,8 @@ and then nothing is added.
 import shlex
 from typing import Any, Final
 
-from researcharena_inspect.environment.evaluation import evaluator_sandbox
-from researcharena_inspect.environment.layout import EVAL_DIR
+from researcharena.environment.evaluation import evaluator_sandbox
+from researcharena.environment.layout import EVAL_DIR
 
 ARTIFACTS_DIR: Final = f"{EVAL_DIR}/artifacts"
 METADATA_KEY: Final = "evaluation_artifacts"

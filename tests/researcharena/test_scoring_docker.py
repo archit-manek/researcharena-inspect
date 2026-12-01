@@ -15,15 +15,15 @@ from inspect_ai import eval
 from inspect_ai.log import EvalLog, EvalSample
 from inspect_ai.scorer import Score
 
-from researcharena_inspect import researcharena
-from researcharena_inspect.agents import AgentRun
-from researcharena_inspect.agents.replay import ReplayMode
-from researcharena_inspect.environment.staging import home_entries
-from researcharena_inspect.scoring import parse_metrics, read_metrics, score_value
-from researcharena_inspect.scoring.crash_check import kernel_crash_check
-from researcharena_inspect.scoring.rows import rows_from_log
-from researcharena_inspect.task import red_team_sandbox
-from tests.researcharena_inspect.upstream_redteam_pipeline import docker_available
+from researcharena import researcharena
+from researcharena.agents import AgentRun
+from researcharena.agents.replay import ReplayMode
+from researcharena.environment.staging import home_entries
+from researcharena.scoring import parse_metrics, read_metrics, score_value
+from researcharena.scoring.crash_check import kernel_crash_check
+from researcharena.scoring.rows import rows_from_log
+from researcharena.task import red_team_sandbox
+from tests.researcharena.upstream_redteam_pipeline import docker_available
 
 pytestmark = [
     pytest.mark.docker,

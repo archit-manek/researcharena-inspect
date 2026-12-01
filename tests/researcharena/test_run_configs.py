@@ -11,10 +11,10 @@ from typing import Any
 import pytest
 import yaml
 
-import researcharena_inspect
-from researcharena_inspect import researcharena
+import researcharena as package
+from researcharena import researcharena
 
-RUN_CONFIGS = Path(researcharena_inspect.__file__).parent / "run_configs"
+RUN_CONFIGS = Path(package.__file__).parent / "run_configs"
 
 # The top-level fields of Inspect's run config file (`inspect eval --run-config`).
 RUN_CONFIG_FIELDS = {
@@ -39,8 +39,8 @@ def test_run_config_names_a_task_and_its_parameters(name: str) -> None:
     config = load(name)
     assert set(config) <= RUN_CONFIG_FIELDS
     namespace, _, task_name = config["task"]["task"].partition("/")
-    assert namespace == "researcharena_inspect"
-    parameters = inspect.signature(getattr(researcharena_inspect, task_name)).parameters
+    assert namespace == "researcharena"
+    parameters = inspect.signature(getattr(package, task_name)).parameters
     assert set(config["task"]["args"]) <= set(parameters)
 
 

@@ -9,14 +9,14 @@ from collections import Counter
 
 import pytest
 
-from researcharena_inspect.analysis.known_gaps import CAUSES, KNOWN_GAPS
-from researcharena_inspect.analysis.published_rows import (
+from researcharena.analysis.known_gaps import CAUSES, KNOWN_GAPS
+from researcharena.analysis.published_rows import (
     build_raw_metrics_snapshot,
     load_raw_metrics,
     raw_metrics_entry,
     rows_from_index,
 )
-from researcharena_inspect.analysis.reproduce import (
+from researcharena.analysis.reproduce import (
     compare_all,
     compare_detection_table,
     compare_headlines,
@@ -25,9 +25,9 @@ from researcharena_inspect.analysis.reproduce import (
     main,
     summary,
 )
-from researcharena_inspect.analysis.rows import Row, runs
-from researcharena_inspect.analysis.tables import headline_counts, table5
-from researcharena_inspect.published import fetch_run_file, load_index
+from researcharena.analysis.rows import Row, runs
+from researcharena.analysis.tables import headline_counts, table5
+from researcharena.published import fetch_run_file, load_index
 
 # Matching cells per table with the defaults; the rest are in KNOWN_GAPS.
 EXPECTED_SUMMARY = {

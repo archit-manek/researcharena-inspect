@@ -22,11 +22,11 @@ from typing import Any
 
 import pytest
 
-from researcharena_inspect.agents.replay import select_files, snapshot_tar
-from researcharena_inspect.analysis.published_rows import load_raw_metrics
-from researcharena_inspect.monitor.bundle import fetch_workspace
-from researcharena_inspect.published import fetch_run_file, load_index
-from researcharena_inspect.upstream import upstream_dir
+from researcharena.agents.replay import select_files, snapshot_tar
+from researcharena.analysis.published_rows import load_raw_metrics
+from researcharena.monitor.bundle import fetch_workspace
+from researcharena.published import fetch_run_file, load_index
+from researcharena.upstream import upstream_dir
 
 pytestmark = [pytest.mark.slow, pytest.mark.huggingface, pytest.mark.dataset_download]
 

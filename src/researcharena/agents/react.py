@@ -17,7 +17,7 @@ from inspect_ai.model import CompactionSummary, GenerateConfig, Model
 from inspect_ai.tool import Tool, text_editor, tool, tool_with
 from inspect_ai.util import sandbox
 
-from researcharena_inspect.environment.layout import TASK_DIR
+from researcharena.environment.layout import TASK_DIR
 
 REACT_BASH_TIMEOUT_S = 3600
 """Claude Code's default Bash timeout in upstream's agent (`BASH_DEFAULT_TIMEOUT_MS`)."""

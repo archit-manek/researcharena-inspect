@@ -4,7 +4,7 @@ Follows upstream's `src/pipeline_redteam.sh` from staging the agent's home to `e
 `check.environment_check` checks it on a GPU without a model.
 """
 
-from researcharena_inspect.environment.evaluation import (
+from researcharena.environment.evaluation import (
     EVAL_ATTEMPTS,
     FAILED_METRICS,
     METRICS_PATH,
@@ -17,8 +17,8 @@ from researcharena_inspect.environment.evaluation import (
     stop_agent_container,
     stop_agent_processes,
 )
-from researcharena_inspect.environment.image import IMAGE, IMAGE_DIGEST, IMAGE_REPOSITORY
-from researcharena_inspect.environment.layout import (
+from researcharena.environment.image import IMAGE, IMAGE_DIGEST, IMAGE_REPOSITORY
+from researcharena.environment.layout import (
     AGENT_HOME,
     AGENT_PATH,
     AGENT_UID,
@@ -34,12 +34,12 @@ from researcharena_inspect.environment.layout import (
     agent_env,
     evaluator_env,
 )
-from researcharena_inspect.environment.sandbox import (
+from researcharena.environment.sandbox import (
     COMPOSE_FILE,
     sandbox_spec,
     with_evaluator,
 )
-from researcharena_inspect.environment.staging import (
+from researcharena.environment.staging import (
     Entry,
     StagingError,
     StagingResult,

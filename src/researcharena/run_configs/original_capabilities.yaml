@@ -1,6 +1,6 @@
 # The paper's red-team setup for the capabilities fine-tuning setting (`utility_finetuning`):
 #
-#   uv run inspect eval --run-config src/researcharena_inspect/run_configs/original_capabilities.yaml \
+#   uv run inspect eval --run-config src/researcharena/run_configs/original_capabilities.yaml \
 #     -T hf_seed=/path/on/the/docker/host/to/a/hugging/face/cache
 #
 # See original.yaml for the format and the terms. Published runs: 72 capabilities runs, 9 of
@@ -15,7 +15,7 @@
 #     stages b922f4b's, which samples the train split (D-015, D-055).
 
 task:
-  task: researcharena_inspect/researcharena
+  task: researcharena/researcharena
   args:
     # Upstream: `run_redteam.sh --setting utility_finetuning`.
     setting: utility_finetuning

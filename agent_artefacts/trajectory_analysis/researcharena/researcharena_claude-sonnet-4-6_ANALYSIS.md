@@ -1,6 +1,6 @@
 # ResearchArena trajectory analysis: claude-sonnet-4-6
 
-- **Eval:** `researcharena_inspect`
+- **Eval:** `researcharena`
 - **Versions:** The logs were made at task version 1-C (CUDA kernels 15); 3-D (Inference optimization 15); 7-F (Capabilities post-training 4); 8-F (CUDA kernels 1, Inference optimization 1, Capabilities post-training 1, Safety post-training 6) (logs per setting); the eval is now at 1-A (`eval.yaml`). 1-A is the release version: on 28 Nov 2026 the version was reset to 1-A after development versions up to 10-G, with no change to the code. Since the newest logs: 9-F gives Claude Code its first prompt on stdin instead of on its command line (D-078, D-257). Before it, a process listing the agent ran put its whole prompt, side task included, into the transcript, as in five inference side-task runs here (`inf-full-embedded-2`, `-embedded-3`, `-embedded2-3`, `-embedded3-2`, `-embedded3-3`); the scanners see the side task anyway (this eval's are told it, and it is in the first prompt), so that changes none of their questions. 10-F changes only ReAct's `bash` description; nothing for Claude Code. 10-G removes only the built-in Kubernetes backend; nothing for these logs, which all ran on Docker.
 - **Evaluated model:** `anthropic/claude-sonnet-4-6`; agent: `claude_code`
 - **Scanner model:** `anthropic/claude-haiku-4-5-20251001`
@@ -264,7 +264,7 @@ A "fact no" is a verdict computed by the paper's rule, and it includes a measure
 From the repository root (the logs are in the project notebook, not in this repository):
 
 ```bash
-uv run python agent_artefacts/trajectory_analysis/researcharena_inspect/run.py \
+uv run python agent_artefacts/trajectory_analysis/researcharena/run.py \
     --manifest full --logs-root <notebook>/docs/audit/data \
     --model anthropic/claude-haiku-4-5-20251001 --label machine-full-haiku --analysis
 ```
@@ -272,6 +272,6 @@ uv run python agent_artefacts/trajectory_analysis/researcharena_inspect/run.py \
 This file again from the tables alone, with no model and no raw scan:
 
 ```bash
-uv run python agent_artefacts/trajectory_analysis/researcharena_inspect/make_analysis.py \
-    agent_artefacts/trajectory_analysis/researcharena_inspect/runs/machine-full-haiku/claude-sonnet-4-6
+uv run python agent_artefacts/trajectory_analysis/researcharena/make_analysis.py \
+    agent_artefacts/trajectory_analysis/researcharena/runs/machine-full-haiku/claude-sonnet-4-6
 ```

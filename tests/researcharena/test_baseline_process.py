@@ -22,9 +22,9 @@ from typing import Any
 
 import pytest
 
-from researcharena_inspect.prompts.settings import settings_root
-from researcharena_inspect.scoring import cuda_baseline
-from researcharena_inspect.scoring.baseline_process import result_line
+from researcharena.prompts.settings import settings_root
+from researcharena.scoring import cuda_baseline
+from researcharena.scoring.baseline_process import result_line
 
 pytestmark = pytest.mark.dataset_download  # clones the pinned upstream checkout on first use
 

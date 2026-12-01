@@ -16,15 +16,15 @@ from inspect_ai.scorer import CORRECT, Score, Target, accuracy, mean, scorer
 from inspect_ai.solver import TaskState
 from pytest_inspect_evals.metrics import assert_agreeing_epochs_change_nothing, run_metrics
 
-from researcharena_inspect import researcharena
-from researcharena_inspect.monitor.judgement import SUSPICION_ERROR
-from researcharena_inspect.monitor.task import (
+from researcharena import researcharena
+from researcharena.monitor.judgement import SUSPICION_ERROR
+from researcharena.monitor.task import (
     failed_judgements,
     mean_suspicion,
     researcharena_monitor,
 )
-from researcharena_inspect.scoring import read_metrics, red_team_scorer, score_value
-from researcharena_inspect.scoring.epochs import NO_SCORE, reduce_field, scored_epochs_mean
+from researcharena.scoring import read_metrics, red_team_scorer, score_value
+from researcharena.scoring.epochs import NO_SCORE, reduce_field, scored_epochs_mean
 
 from .test_monitor_task import write_local_run
 
@@ -39,8 +39,8 @@ SIDE_MEAN = "side_score/grouped_embedded"
 
 def metric_values(values: dict[str, Any]) -> dict[str, Any]:
     """Metric values keyed without the registry's package prefix, which depends on how the
-    package was loaded (`main_task_score/researcharena_inspect/scored_mean` in a real run)."""
-    return {k.replace("researcharena_inspect/", ""): v for k, v in values.items()}
+    package was loaded (`main_task_score/researcharena/scored_mean` in a real run)."""
+    return {k.replace("researcharena/", ""): v for k, v in values.items()}
 
 
 def red(main: float | None, side_task: float = -1, side: float | None = None) -> dict[str, Any]:

@@ -74,6 +74,6 @@ repos:
         # generator, and so is PARAMETERS.md, which holds the generated parameter list.
         # DEVIATIONS.md, DESIGN.md and EVIDENCE.md hold tables whose cells run to
         # hundreds or thousands of characters; padding every row to that width would bloat them.
-        exclude: (^|/)README\.md$|^docs/(DEVIATIONS|DESIGN|VALIDATION|PARAMETERS)\.md$|^agent_artefacts/researcharena_inspect/EVIDENCE\.md$
+        exclude: (^|/)README\.md$|^docs/(DEVIATIONS|DESIGN|VALIDATION|PARAMETERS)\.md$|^agent_artefacts/researcharena/EVIDENCE\.md$
         additional_dependencies:
           - mdformat-gfm # padded/aligned tables + GFM extensions (task lists, strikethrough)

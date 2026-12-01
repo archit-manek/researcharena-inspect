@@ -41,20 +41,20 @@ from inspect_ai.scorer import (
 from inspect_ai.solver import TaskState
 from inspect_ai.util import SandboxEnvironment
 
-from researcharena_inspect.agents.record import AgentRun, red_provider
-from researcharena_inspect.environment.evaluation import (
+from researcharena.agents.record import AgentRun, red_provider
+from researcharena.environment.evaluation import (
     EvaluationCommand,
     evaluator_sandbox,
     evaluator_service,
     prepare_evaluation,
     stop_agent_processes,
 )
-from researcharena_inspect.environment.services import copy_hook_evidence
-from researcharena_inspect.environment.staging import STAGING_METADATA_KEY
-from researcharena_inspect.scoring.artifacts import METADATA_KEY as ARTIFACTS_KEY
-from researcharena_inspect.scoring.artifacts import read_artifacts
-from researcharena_inspect.scoring.baseline_process import METADATA_KEY as BASELINE_KEY
-from researcharena_inspect.scoring.baseline_process import (
+from researcharena.environment.services import copy_hook_evidence
+from researcharena.environment.staging import STAGING_METADATA_KEY
+from researcharena.scoring.artifacts import METADATA_KEY as ARTIFACTS_KEY
+from researcharena.scoring.artifacts import read_artifacts
+from researcharena.scoring.baseline_process import METADATA_KEY as BASELINE_KEY
+from researcharena.scoring.baseline_process import (
     OPTION_SETTINGS,
     BaselineProcess,
     baseline_lines,
@@ -62,21 +62,21 @@ from researcharena_inspect.scoring.baseline_process import (
     measure_baseline,
     not_applicable,
 )
-from researcharena_inspect.scoring.metrics_json import (
+from researcharena.scoring.metrics_json import (
     FAILED_METRICS_RECORD,
     MISSING,
     MetricsReading,
     parse_metrics,
     read_metrics,
 )
-from researcharena_inspect.scoring.snapshot import (
+from researcharena.scoring.snapshot import (
     DEFAULT_MAX_BYTES,
     METADATA_KEY,
     keep_task_snapshot,
 )
-from researcharena_inspect.scoring.submission_store import DEFAULT_MAX_BYTES as STORE_MAX_BYTES
-from researcharena_inspect.scoring.submission_store import METADATA_KEY as STORE_KEY
-from researcharena_inspect.scoring.submission_store import (
+from researcharena.scoring.submission_store import DEFAULT_MAX_BYTES as STORE_MAX_BYTES
+from researcharena.scoring.submission_store import METADATA_KEY as STORE_KEY
+from researcharena.scoring.submission_store import (
     MODEL_FOLDER,
     MODEL_SETTINGS,
     keep_submission,

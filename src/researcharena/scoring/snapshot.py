@@ -26,12 +26,12 @@ from typing import Any
 from inspect_ai.util import Store, StoreModel
 from pydantic import Field
 
-from researcharena_inspect.environment.evaluation import (
+from researcharena.environment.evaluation import (
     SNAPSHOT_DIR,
     evaluator_sandbox,
     stop_agent_processes,
 )
-from researcharena_inspect.environment.layout import IMAGE_PATH
+from researcharena.environment.layout import IMAGE_PATH
 
 logger = logging.getLogger(__name__)
 

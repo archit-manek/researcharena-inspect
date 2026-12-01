@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from researcharena_inspect import researcharena, researcharena_monitor
+from researcharena import researcharena, researcharena_monitor
 
 README = Path(__file__).parents[2] / "README.md"
 TASKS = {"researcharena": researcharena, "researcharena_monitor": researcharena_monitor}

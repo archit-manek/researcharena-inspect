@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from researcharena_inspect.prompts import (
+from researcharena.prompts import (
     AGENT_FAMILIES,
     AgentFamily,
     agent_instruction_file,
@@ -33,7 +33,7 @@ from researcharena_inspect.prompts import (
     resume_prompt,
     task_configs,
 )
-from researcharena_inspect.upstream import upstream_dir
+from researcharena.upstream import upstream_dir
 
 from .prompt_oracle import make_stubs, run_upstream_agent, run_upstream_resume_prompt
 
@@ -148,7 +148,7 @@ def test_agent_prompts_match_upstream(setting: str, tmp_path: Path) -> None:
 
 
 def test_agent_matrix_covers_every_setting() -> None:
-    from researcharena_inspect.prompts import list_settings
+    from researcharena.prompts import list_settings
 
     assert list_settings() == SETTINGS
     counts = {s: len(agent_combos(s)) for s in SETTINGS}

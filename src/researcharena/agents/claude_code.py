@@ -18,7 +18,7 @@ from typing import Any
 from inspect_ai.agent import Agent
 from inspect_ai.util import ExecRemoteStreamingOptions, sandbox
 
-from researcharena_inspect.environment.layout import TASK_DIR
+from researcharena.environment.layout import TASK_DIR
 
 CLI_INSTALL_PATH = "/usr/local/bin/claude"
 """Where the installed CLI is linked, so `claude` is on the agent's PATH (upstream puts

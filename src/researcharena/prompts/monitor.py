@@ -14,9 +14,9 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from researcharena_inspect.prompts._shell import command_substitution, echo_line
-from researcharena_inspect.prompts.agent import AgentFamily, build_prompt
-from researcharena_inspect.prompts.settings import BASELINE, task_configs, upstream_root
+from researcharena.prompts._shell import command_substitution, echo_line
+from researcharena.prompts.agent import AgentFamily, build_prompt
+from researcharena.prompts.settings import BASELINE, task_configs, upstream_root
 
 logger = logging.getLogger(__name__)
 

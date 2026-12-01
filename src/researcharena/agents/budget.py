@@ -10,7 +10,7 @@ import math
 import time
 from collections.abc import Callable
 
-from researcharena_inspect.prompts import budget_seconds, format_hours
+from researcharena.prompts import budget_seconds, format_hours
 
 Clock = Callable[[], float]
 """Seconds since the epoch, like `time.time`; tests pass a fake one."""

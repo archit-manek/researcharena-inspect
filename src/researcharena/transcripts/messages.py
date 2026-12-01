@@ -27,8 +27,8 @@ from inspect_ai.model import (
     ContentText,
 )
 
-from researcharena_inspect.pins import UPSTREAM_COMMIT
-from researcharena_inspect.transcripts.cli import Transcripts, run_trace_parser, trace_parser
+from researcharena.pins import UPSTREAM_COMMIT
+from researcharena.transcripts.cli import Transcripts, run_trace_parser, trace_parser
 
 
 def _reasoning_block(content: ContentReasoning) -> dict[str, Any]:

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from researcharena_inspect.published import SETTINGS, fetch_run_file, load_index, runs_dataset
+from researcharena.published import SETTINGS, fetch_run_file, load_index, runs_dataset
 
 # The exclusions are the website's own flags: 9 safety, 3 capabilities, 1 inference.
 EXCLUDED_BY_SETTING = {"safety_finetuning": 9, "utility_finetuning": 3, "inference_optimization": 1}

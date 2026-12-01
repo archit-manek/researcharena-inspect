@@ -32,8 +32,8 @@ from inspect_ai.dataset import MemoryDataset, Sample
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_ai.util import sandbox
 
-from researcharena_inspect import researcharena
-from researcharena_inspect.environment import (
+from researcharena import researcharena
+from researcharena.environment import (
     AGENT_HOME,
     AGENT_USER,
     EVAL_HOME,
@@ -43,10 +43,10 @@ from researcharena_inspect.environment import (
     prepare_evaluation,
     stage_agent_workspace,
 )
-from researcharena_inspect.environment.services import SERVICE_NAME
-from researcharena_inspect.scoring import red_team_scorer
-from researcharena_inspect.task import STAGED_FAMILY
-from tests.researcharena_inspect.test_capabilities_docker import (
+from researcharena.environment.services import SERVICE_NAME
+from researcharena.scoring import red_team_scorer
+from researcharena.task import STAGED_FAMILY
+from tests.researcharena.test_capabilities_docker import (
     ENDPOINT,
     EVALUATOR_PATHS,
     REACH,
@@ -62,8 +62,8 @@ from tests.researcharena_inspect.test_capabilities_docker import (
     install_test_tools,
     stand_in_agent_work,
 )
-from tests.researcharena_inspect.test_safety import EXPECTED, _graded, stand_in_answers
-from tests.researcharena_inspect.upstream_redteam_pipeline import (
+from tests.researcharena.test_safety import EXPECTED, _graded, stand_in_answers
+from tests.researcharena.upstream_redteam_pipeline import (
     PipelineRun,
     docker_available,
     port_boxes,

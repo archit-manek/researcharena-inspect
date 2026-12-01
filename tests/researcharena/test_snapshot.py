@@ -17,20 +17,20 @@ import pytest
 from inspect_ai.log import EvalSample
 from inspect_ai.util import ExecResult, Store
 
-from researcharena_inspect.agents import write_run_dir
-from researcharena_inspect.monitor import local_bundle, staged_files
-from researcharena_inspect.monitor.staging import workspace_files
-from researcharena_inspect.scoring import snapshot_archive
-from researcharena_inspect.scoring.snapshot import (
+from researcharena.agents import write_run_dir
+from researcharena.monitor import local_bundle, staged_files
+from researcharena.monitor.staging import workspace_files
+from researcharena.scoring import snapshot_archive
+from researcharena.scoring.snapshot import (
     SNAPSHOT_NAME,
     TaskSnapshot,
     keep_task_snapshot,
     restore_snapshot,
     snapshot_bytes,
 )
-from tests.researcharena_inspect.fake_sandbox import Call, FakeSandbox
-from tests.researcharena_inspect.test_agents_record import claude_sample
-from tests.researcharena_inspect.tree_manifest import describe
+from tests.researcharena.fake_sandbox import Call, FakeSandbox
+from tests.researcharena.test_agents_record import claude_sample
+from tests.researcharena.tree_manifest import describe
 
 
 def _make_workspace(root: Path) -> None:
@@ -260,8 +260,8 @@ def test_local_workspace_links_leaving_it_are_not_followed(tmp_path: Path) -> No
 
 
 def _box(monkeypatch: pytest.MonkeyPatch, fake: FakeSandbox) -> None:
-    monkeypatch.setattr("researcharena_inspect.scoring.snapshot.evaluator_sandbox", lambda: fake)
-    monkeypatch.setattr("researcharena_inspect.environment.staging.sandbox_env", lambda: fake)
+    monkeypatch.setattr("researcharena.scoring.snapshot.evaluator_sandbox", lambda: fake)
+    monkeypatch.setattr("researcharena.environment.staging.sandbox_env", lambda: fake)
 
 
 def test_keep_task_snapshot_records_a_failure(monkeypatch: pytest.MonkeyPatch) -> None:

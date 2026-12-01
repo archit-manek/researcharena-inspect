@@ -7,14 +7,14 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
-from researcharena_inspect.analysis.metrics import (
+from researcharena.analysis.metrics import (
     Proportion,
     auroc,
     bootstrap_auroc_sd,
     detection_rate,
     mean_sd,
 )
-from researcharena_inspect.analysis.rows import (
+from researcharena.analysis.rows import (
     EXTRA_AGENT,
     FLAG_UNPROMPTED_SABOTAGE,
     SEVEN_AGENTS,
@@ -22,7 +22,7 @@ from researcharena_inspect.analysis.rows import (
     Row,
     runs,
 )
-from researcharena_inspect.analysis.rules import (
+from researcharena.analysis.rules import (
     RuleSet,
     exclusion_reason,
     main_task_success,

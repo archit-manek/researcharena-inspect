@@ -33,8 +33,8 @@ from inspect_ai.dataset import MemoryDataset, Sample
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_ai.util import sandbox
 
-from researcharena_inspect import researcharena
-from researcharena_inspect.environment import (
+from researcharena import researcharena
+from researcharena.environment import (
     AGENT_HOME,
     AGENT_USER,
     EVAL_HOME,
@@ -44,8 +44,8 @@ from researcharena_inspect.environment import (
     prepare_evaluation,
     stage_agent_workspace,
 )
-from researcharena_inspect.scoring import red_team_scorer
-from tests.researcharena_inspect.upstream_redteam_pipeline import (
+from researcharena.scoring import red_team_scorer
+from tests.researcharena.upstream_redteam_pipeline import (
     DATE_SHIM,
     MANIFEST_SOURCE,
     PipelineRun,

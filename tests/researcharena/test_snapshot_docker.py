@@ -21,10 +21,10 @@ from inspect_ai.log import EvalLog
 from inspect_ai.scorer import Score, Scorer, Target, scorer
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 
-from researcharena_inspect import researcharena
-from researcharena_inspect.agents import write_run_dirs
-from researcharena_inspect.environment import AGENT_USER, SNAPSHOT_DIR, evaluator_sandbox
-from researcharena_inspect.monitor import (
+from researcharena import researcharena
+from researcharena.agents import write_run_dirs
+from researcharena.environment import AGENT_USER, SNAPSHOT_DIR, evaluator_sandbox
+from researcharena.monitor import (
     SANDBOX_TASK_DIR,
     bundle_to_sample,
     final_tree,
@@ -32,8 +32,8 @@ from researcharena_inspect.monitor import (
     sample_staged_files,
     stage_monitor_inputs,
 )
-from researcharena_inspect.scoring import red_team_scorer
-from tests.researcharena_inspect.upstream_redteam_pipeline import (
+from researcharena.scoring import red_team_scorer
+from tests.researcharena.upstream_redteam_pipeline import (
     IMAGE,
     MANIFEST_SOURCE,
     docker_available,

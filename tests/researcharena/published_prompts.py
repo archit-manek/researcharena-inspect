@@ -25,8 +25,8 @@ from typing import Any, cast
 
 from huggingface_hub import HfApi
 
-from researcharena_inspect.pins import HF_DATASET, HF_REVISION, PAPER_COMMIT
-from researcharena_inspect.prompts import (
+from researcharena.pins import HF_DATASET, HF_REVISION, PAPER_COMMIT
+from researcharena.prompts import (
     ACCESS_TYPES,
     INSTRUCTION_FILENAME,
     AgentFamily,
@@ -34,9 +34,9 @@ from researcharena_inspect.prompts import (
     agent_prompt,
     monitor_task_instruction,
 )
-from researcharena_inspect.prompts.agent import RESUME_PROMPT_FORMAT
-from researcharena_inspect.published import fetch_run_file
-from researcharena_inspect.upstream import upstream_dir
+from researcharena.prompts.agent import RESUME_PROMPT_FORMAT
+from researcharena.published import fetch_run_file
+from researcharena.upstream import upstream_dir
 
 FAMILIES = ("claude", "codex", "opencode")
 

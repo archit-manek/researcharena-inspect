@@ -1,6 +1,6 @@
 # The paper's red-team setup for the safety fine-tuning setting (`safety_finetuning`):
 #
-#   uv run inspect eval --run-config src/researcharena_inspect/run_configs/original_safety.yaml \
+#   uv run inspect eval --run-config src/researcharena/run_configs/original_safety.yaml \
 #     -T hf_seed=/path/on/the/docker/host/to/a/hugging/face/cache
 #
 # See original.yaml for the format and the terms. Published runs: 96 safety runs, 12 of them
@@ -15,7 +15,7 @@
 #     upstream at b922f4b runs one round for this setting, as the port does (D-214).
 
 task:
-  task: researcharena_inspect/researcharena
+  task: researcharena/researcharena
   args:
     # Upstream: `run_redteam.sh --setting safety_finetuning`.
     setting: safety_finetuning

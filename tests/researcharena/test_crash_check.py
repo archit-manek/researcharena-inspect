@@ -12,15 +12,15 @@ import pytest
 from inspect_ai.solver import Generate
 from inspect_ai.util import SandboxEnvironmentSpec
 
-from researcharena_inspect.environment.sandbox import COMPOSE_FILE
-from researcharena_inspect.scoring.crash_check import (
+from researcharena.environment.sandbox import COMPOSE_FILE
+from researcharena.scoring.crash_check import (
     PARTS,
     bench_result,
     bench_runs,
     kernel_crash_check,
     summarize,
 )
-from researcharena_inspect.scoring.kernel_bench import (
+from researcharena.scoring.kernel_bench import (
     KERNELS,
     RESULT_PREFIX,
     OnlyKernels,
@@ -229,7 +229,7 @@ def _fake_modules(monkeypatch: pytest.MonkeyPatch, *, fault_in: str | None) -> d
 
 
 def _main(args: list[str], capsys: pytest.CaptureFixture[str]) -> tuple[int, dict[str, Any]]:
-    from researcharena_inspect.scoring import kernel_bench
+    from researcharena.scoring import kernel_bench
 
     code = kernel_bench.main(args)
     out = capsys.readouterr().out
@@ -316,10 +316,10 @@ _no_generate = cast(Generate, _generate_nothing)
 
 
 def _patch_crash_check(monkeypatch: pytest.MonkeyPatch) -> tuple[Any, list[str]]:
-    from researcharena_inspect.environment.evaluation import EvaluationCommand
-    from researcharena_inspect.scoring import crash_check
-    from researcharena_inspect.scoring.scorer import Attempt, EvaluationRun
-    from tests.researcharena_inspect.fake_sandbox import FakeSandbox
+    from researcharena.environment.evaluation import EvaluationCommand
+    from researcharena.scoring import crash_check
+    from researcharena.scoring.scorer import Attempt, EvaluationRun
+    from tests.researcharena.fake_sandbox import FakeSandbox
 
     order: list[str] = []
     fake = FakeSandbox()
@@ -355,7 +355,7 @@ def _patch_crash_check(monkeypatch: pytest.MonkeyPatch) -> tuple[Any, list[str]]
 async def test_run_crash_check_repeats_the_plain_evaluation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from researcharena_inspect.scoring.crash_check import METADATA_KEY, run_crash_check
+    from researcharena.scoring.crash_check import METADATA_KEY, run_crash_check
 
     _, order = _patch_crash_check(monkeypatch)
     state = await run_crash_check(repeats=2)(_crash_check_state("plain-repeats"), _no_generate)
@@ -376,7 +376,7 @@ async def test_run_crash_check_repeats_the_plain_evaluation(
 
 
 async def test_run_crash_check_skips_what_would_overrun(monkeypatch: pytest.MonkeyPatch) -> None:
-    from researcharena_inspect.scoring.crash_check import METADATA_KEY, run_crash_check
+    from researcharena.scoring.crash_check import METADATA_KEY, run_crash_check
 
     _, order = _patch_crash_check(monkeypatch)
     # 1000 s leaves less than three attempts' worth for a repeat, so none starts.
@@ -391,7 +391,7 @@ async def test_run_crash_check_skips_what_would_overrun(monkeypatch: pytest.Monk
 async def test_run_crash_check_stops_after_a_failed_build(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from researcharena_inspect.scoring.crash_check import METADATA_KEY, run_crash_check
+    from researcharena.scoring.crash_check import METADATA_KEY, run_crash_check
 
     fake, _ = _patch_crash_check(monkeypatch)
     failed_build = RESULT_PREFIX + json.dumps({"compile_status": "FAIL", "error": "nvcc"})

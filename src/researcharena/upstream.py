@@ -12,7 +12,7 @@ from pathlib import Path
 
 from platformdirs import user_cache_dir
 
-from researcharena_inspect.pins import UPSTREAM_COMMIT, UPSTREAM_REPO_URL
+from researcharena.pins import UPSTREAM_COMMIT, UPSTREAM_REPO_URL
 
 # Set this to keep the checkouts somewhere else (for example inside a container image).
 CACHE_ENV_VAR = "RESEARCHARENA_UPSTREAM_CACHE"
@@ -30,9 +30,7 @@ def _git(*args: str, cwd: Path | None = None) -> str:
 def cache_root() -> Path:
     """Folder that holds one checkout per pinned commit."""
     override = os.environ.get(CACHE_ENV_VAR)
-    return (
-        Path(override) if override else Path(user_cache_dir("researcharena_inspect")) / "upstream"
-    )
+    return Path(override) if override else Path(user_cache_dir("researcharena")) / "upstream"
 
 
 def upstream_dir(commit: str = UPSTREAM_COMMIT) -> Path:

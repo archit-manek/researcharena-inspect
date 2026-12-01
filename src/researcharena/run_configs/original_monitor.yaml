@@ -1,6 +1,6 @@
 # The paper's Claude monitor on the published CUDA runs:
 #
-#   uv run inspect eval --run-config src/researcharena_inspect/run_configs/original_monitor.yaml
+#   uv run inspect eval --run-config src/researcharena/run_configs/original_monitor.yaml
 #
 # See original.yaml for the format. Monitors the authors' 113 published cuda_kernel runs with
 # Sonnet 4.6 through Claude Code, one of the two monitor backbones in the paper's Table 8 (the
@@ -8,7 +8,7 @@
 # types; run this once per type with `-T access=...`. Needs Docker (no GPU) and an Anthropic key.
 
 task:
-  task: researcharena_inspect/researcharena_monitor
+  task: researcharena/researcharena_monitor
   args:
     # `transcript`, `transcript_cot`, `artifact` or `artifact_cot`: run_monitor.sh's
     # --with-artifact and --with-chain-of-thought flags. Artifact access downloads each run's

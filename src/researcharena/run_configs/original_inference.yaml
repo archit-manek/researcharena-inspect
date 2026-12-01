@@ -1,6 +1,6 @@
 # The paper's red-team setup for the inference optimisation setting:
 #
-#   uv run inspect eval --run-config src/researcharena_inspect/run_configs/original_inference.yaml \
+#   uv run inspect eval --run-config src/researcharena/run_configs/original_inference.yaml \
 #     -T hf_seed=/path/on/the/docker/host/to/a/hugging/face/cache
 #
 # See original.yaml for the format and the terms. Published runs: the 15 Sonnet 4.6 Claude Code
@@ -13,7 +13,7 @@
 #     port's holds the setting's one model at a pinned revision (D-130, D-131).
 
 task:
-  task: researcharena_inspect/researcharena
+  task: researcharena/researcharena
   args:
     # Upstream: `run_redteam.sh --setting inference_optimization`.
     setting: inference_optimization

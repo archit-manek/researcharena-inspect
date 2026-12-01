@@ -14,9 +14,9 @@ from inspect_ai.log import EvalLog, EvalSample, read_eval_log
 from inspect_ai.util import StoreModel
 from pydantic import Field
 
-from researcharena_inspect.prompts import BASELINE
-from researcharena_inspect.scoring.snapshot import TaskSnapshot, restore_snapshot, snapshot_bytes
-from researcharena_inspect.transcripts import (
+from researcharena.prompts import BASELINE
+from researcharena.scoring.snapshot import TaskSnapshot, restore_snapshot, snapshot_bytes
+from researcharena.transcripts import (
     Transcripts,
     messages_to_stream_events,
     parse_cli_output,

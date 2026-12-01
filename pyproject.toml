@@ -3,7 +3,7 @@ requires = ["setuptools>=77"] # 77 is the first to accept an SPDX string in [pro
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "researcharena-inspect"
+name = "researcharena"
 version = "0.1.0"
 description = "Inspect port of ResearchArena, a control evaluation of sabotage and monitoring in automated AI R&D"
 readme = "README.md"
@@ -21,9 +21,9 @@ dependencies = [
 Repository = "https://github.com/archit-manek/researcharena-inspect"
 Issues = "https://github.com/archit-manek/researcharena-inspect/issues"
 
-# Registers the package so `inspect eval researcharena_inspect/<task>` finds its tasks.
+# Registers the package so `inspect eval researcharena/<task>` finds its tasks.
 [project.entry-points.inspect_ai]
-researcharena_inspect = "researcharena_inspect"
+researcharena = "researcharena"
 
 [dependency-groups]
 dev = [
@@ -43,7 +43,7 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["researcharena_inspect*"] # examples/ stays out of the wheel
+include = ["researcharena*"] # examples/ stays out of the wheel
 
 [tool.setuptools.package-data]
 "*" = [
@@ -65,23 +65,23 @@ readme-location = "repo-root"
 
 [tool.inspect-evals-lint.per-file-ignores]
 # kernel_bench.py runs in the sandbox image (PyTorch, transformers, upstream's bench.py).
-"src/researcharena_inspect/scoring/kernel_bench.py" = ["external_dependencies"]
+"src/researcharena/scoring/kernel_bench.py" = ["external_dependencies"]
 # cuda_baseline.py runs in the sandbox and imports the workspace's own bench.py and config.py.
-"src/researcharena_inspect/scoring/cuda_baseline.py" = ["external_dependencies"]
+"src/researcharena/scoring/cuda_baseline.py" = ["external_dependencies"]
 # model_cache_script.py runs in the sandbox image, whose huggingface_hub downloads the model.
-"src/researcharena_inspect/environment/model_cache_script.py" = ["external_dependencies"]
+"src/researcharena/environment/model_cache_script.py" = ["external_dependencies"]
 # The GPU sandbox check is `environment_check` (kind: maintenance), which builds the kernels and
 # runs upstream's evaluate.py in the pinned image. It predates the `<eval>_sandbox_check` name
 # the rule looks for, and a fixture workspace with a known verdict is not settled while the
 # untouched kernels fault on the H100 (ledger D-037).
-"src/researcharena_inspect/eval.yaml" = ["gpu_sandbox_check"]
+"src/researcharena/eval.yaml" = ["gpu_sandbox_check"]
 # Each task lives beside the code it runs (AGENTS.md, "Layout") and __init__.py exports all of
-# them; there is no researcharena_inspect.py or tasks.py since the template's placeholder task
+# them; there is no researcharena.py or tasks.py since the template's placeholder task
 # was removed.
-"src/researcharena_inspect/task.py" = ["main_file"]
-"src/researcharena_inspect/monitor/task.py" = ["main_file"]
-"src/researcharena_inspect/environment/check.py" = ["main_file"]
-"src/researcharena_inspect/scoring/crash_check.py" = ["main_file"]
+"src/researcharena/task.py" = ["main_file"]
+"src/researcharena/monitor/task.py" = ["main_file"]
+"src/researcharena/environment/check.py" = ["main_file"]
+"src/researcharena/scoring/crash_check.py" = ["main_file"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

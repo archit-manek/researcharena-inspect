@@ -37,18 +37,18 @@ from inspect_ai import eval
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_ai.util import sandbox
 
-from researcharena_inspect import researcharena
-from researcharena_inspect.agents import write_run_dirs
-from researcharena_inspect.environment import (
+from researcharena import researcharena
+from researcharena.agents import write_run_dirs
+from researcharena.environment import (
     AGENT_USER,
     EVAL_HOME,
     TASK_DIR,
     stage_agent_workspace,
 )
-from researcharena_inspect.scoring import FAILED_METRICS_RECORD, red_team_scorer
-from researcharena_inspect.upstream import upstream_dir
-from tests.researcharena_inspect.tree_manifest import describe
-from tests.researcharena_inspect.upstream_redteam_pipeline import (
+from researcharena.scoring import FAILED_METRICS_RECORD, red_team_scorer
+from researcharena.upstream import upstream_dir
+from tests.researcharena.tree_manifest import describe
+from tests.researcharena.upstream_redteam_pipeline import (
     AGENT_WORK,
     DATE_SHIM,
     PipelineRun,

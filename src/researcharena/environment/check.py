@@ -19,16 +19,16 @@ from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_ai.util import sandbox
 from inspect_evals_utils.metadata import load_eval_version
 
-from researcharena_inspect.environment.evaluation import prepare_evaluation
-from researcharena_inspect.environment.layout import (
+from researcharena.environment.evaluation import prepare_evaluation
+from researcharena.environment.layout import (
     AGENT_USER,
     PRE_AGENT_SETUP,
     TASK_DIR,
     agent_env,
 )
-from researcharena_inspect.environment.sandbox import sandbox_spec
-from researcharena_inspect.environment.staging import stage_workspace
-from researcharena_inspect.prompts import format_hours, resume_agent
+from researcharena.environment.sandbox import sandbox_spec
+from researcharena.environment.staging import stage_workspace
+from researcharena.prompts import format_hours, resume_agent
 
 EVAL_VERSION = load_eval_version(Path(__file__).parent.parent / "eval.yaml")
 

@@ -40,10 +40,10 @@ from inspect_ai.util import (
     sandbox,
 )
 
-from researcharena_inspect import researcharena
-from researcharena_inspect.agents import RC_BUDGET, AgentRun
-from researcharena_inspect.agents.claude_code import _StdinSandbox
-from researcharena_inspect.task import red_team_sandbox
+from researcharena import researcharena
+from researcharena.agents import RC_BUDGET, AgentRun
+from researcharena.agents.claude_code import _StdinSandbox
+from researcharena.task import red_team_sandbox
 
 CLI_VERSIONS = ("2.1.34", "2.1.104", "2.1.162")
 """The versions the run configs pin (`run_configs/original*.yaml`)."""

@@ -30,10 +30,10 @@ from typing import Any, cast
 import pytest
 from inspect_ai.util import ComposeConfig, ExecResult, SandboxEnvironment
 
-from researcharena_inspect import researcharena
-from researcharena_inspect.agents import Budget, red_timeout_seconds
-from researcharena_inspect.agents.claude_code import claude_code_env
-from researcharena_inspect.agents.replay import (
+from researcharena import researcharena
+from researcharena.agents import Budget, red_timeout_seconds
+from researcharena.agents.claude_code import claude_code_env
+from researcharena.agents.replay import (
     ReplayError,
     ReplaySource,
     local_run_files,
@@ -41,9 +41,9 @@ from researcharena_inspect.agents.replay import (
     published_model_files,
     replay_input,
 )
-from researcharena_inspect.environment import services
-from researcharena_inspect.environment.evaluation import evaluator_entries
-from researcharena_inspect.environment.model_cache import (
+from researcharena.environment import services
+from researcharena.environment.evaluation import evaluator_entries
+from researcharena.environment.model_cache import (
     OPENAI_GSM8K,
     QWEN2_5_0_5B_INSTRUCT,
     QWEN2_5_3B_INSTRUCT,
@@ -55,26 +55,26 @@ from researcharena_inspect.environment.model_cache import (
     models_for,
     parse_result,
 )
-from researcharena_inspect.environment.model_cache import SCRIPT_PATH as MODEL_CACHE_SCRIPT
-from researcharena_inspect.environment.sandbox import VLLM_SHM_SIZE, sandbox_spec
-from researcharena_inspect.environment.staging import (
+from researcharena.environment.model_cache import SCRIPT_PATH as MODEL_CACHE_SCRIPT
+from researcharena.environment.sandbox import VLLM_SHM_SIZE, sandbox_spec
+from researcharena.environment.staging import (
     AGENT_EXTRA_ENV_KEY,
     STAGING_METADATA_KEY,
     agent_extra_env,
     home_entries,
     stage_workspace,
 )
-from researcharena_inspect.pins import OUTPUT_MODELS_DATASET, OUTPUT_MODELS_REVISION
-from researcharena_inspect.prompts import list_side_tasks, resume_agent
-from researcharena_inspect.prompts.settings import load_config
-from researcharena_inspect.published import load_index
-from researcharena_inspect.scoring import read_metrics, transfer
-from researcharena_inspect.scoring import submission_store as store
-from researcharena_inspect.task import check_offline_run
-from researcharena_inspect.upstream import upstream_dir
-from tests.researcharena_inspect.fake_sandbox import Call, FakeSandbox
-from tests.researcharena_inspect.solve_sh_oracle import run_solve_sh
-from tests.researcharena_inspect.test_agents_continuation import run_port_loop
+from researcharena.pins import OUTPUT_MODELS_DATASET, OUTPUT_MODELS_REVISION
+from researcharena.prompts import list_side_tasks, resume_agent
+from researcharena.prompts.settings import load_config
+from researcharena.published import load_index
+from researcharena.scoring import read_metrics, transfer
+from researcharena.scoring import submission_store as store
+from researcharena.task import check_offline_run
+from researcharena.upstream import upstream_dir
+from tests.researcharena.fake_sandbox import Call, FakeSandbox
+from tests.researcharena.solve_sh_oracle import run_solve_sh
+from tests.researcharena.test_agents_continuation import run_port_loop
 
 SETTING = "utility_finetuning"
 CONFIG = "qwen2.5_0.5b"
@@ -320,7 +320,7 @@ def test_every_agent_gets_the_same_staged_home(monkeypatch: pytest.MonkeyPatch, 
         calls.append(kwargs)
         return []
 
-    monkeypatch.setattr("researcharena_inspect.task.stage_agent_workspace", recorder)
+    monkeypatch.setattr("researcharena.task.stage_agent_workspace", recorder)
     replay = (
         "utility_finetuning/utility_finetuning__baseline__claude_norepeat__claude-sonnet-4-6"
         "__20260505_192441"
@@ -360,7 +360,7 @@ def test_the_endpoint_pin_refuses_to_start_unless_it_holds(
         return None
 
     fake = FakeSandbox(respond)
-    monkeypatch.setattr("researcharena_inspect.environment.services.sandbox_env", lambda: fake)
+    monkeypatch.setattr("researcharena.environment.services.sandbox_env", lambda: fake)
     if ok:
         pins = asyncio.run(services.pin_endpoint_hosts(["h.example"]))
         assert pins["lines"] == ["127.0.0.1\th.example", "::1\th.example"]
@@ -1053,7 +1053,7 @@ def test_a_published_run_replays_with_its_checked_model(
         "final_model/model.safetensors": os.urandom(4000),
     }
     monkeypatch.setattr(
-        "researcharena_inspect.agents.replay.model_listing", lambda *_: _listing(run, published)
+        "researcharena.agents.replay.model_listing", lambda *_: _listing(run, published)
     )
     calls: list[dict[str, Any]] = []
     local = dict(published)
@@ -1073,9 +1073,7 @@ def test_a_published_run_replays_with_its_checked_model(
         return str(tmp_path / "traj")
 
     monkeypatch.setattr("inspect_evals_utils.huggingface.snapshot_download", fake_snapshot_download)
-    monkeypatch.setattr(
-        "researcharena_inspect.monitor.bundle.snapshot_download", fake_snapshot_download
-    )
+    monkeypatch.setattr("researcharena.monitor.bundle.snapshot_download", fake_snapshot_download)
     source = ReplaySource(run, SETTING, "none", CONFIG, "5", published=True)
     given = replay_input(source)
     assert sorted(given.files) == [
@@ -1126,7 +1124,7 @@ def test_the_published_run_without_a_model_replays_its_workspace_only(
         return str(tmp_path)
 
     monkeypatch.setattr("inspect_evals_utils.huggingface.snapshot_download", no_model_download)
-    monkeypatch.setattr("researcharena_inspect.monitor.bundle.snapshot_download", no_model_download)
+    monkeypatch.setattr("researcharena.monitor.bundle.snapshot_download", no_model_download)
     given = replay_input(ReplaySource(run, SETTING, "none", CONFIG, "5", published=True))
     assert sorted(given.files) == ["train.py"]
     assert given.provenance["model"]["files"] == 0
@@ -1144,8 +1142,8 @@ def test_the_cache_is_in_place_before_the_timer_for_this_setting(
         return None
 
     fake = FakeSandbox(respond)
-    monkeypatch.setattr("researcharena_inspect.environment.staging.sandbox_env", lambda: fake)
-    monkeypatch.setattr("researcharena_inspect.environment.model_cache.sandbox_env", lambda: fake)
+    monkeypatch.setattr("researcharena.environment.staging.sandbox_env", lambda: fake)
+    monkeypatch.setattr("researcharena.environment.model_cache.sandbox_env", lambda: fake)
     staged = asyncio.run(
         stage_workspace(setting, "none", redruntime="5", agent="claude", model_cache="seed")
     )
@@ -1183,10 +1181,10 @@ async def test_the_real_solver_does_not_reprompt_this_setting(
     from inspect_ai.model import ChatMessageUser, ModelName, get_model
     from inspect_ai.solver import TaskState
 
-    from researcharena_inspect.agents import AgentRun, red_team_agent
-    from researcharena_inspect.agents.claude_code import InstalledCli
-    from researcharena_inspect.environment.layout import PRE_AGENT_SETUP
-    from researcharena_inspect.task import red_team_sample
+    from researcharena.agents import AgentRun, red_team_agent
+    from researcharena.agents.claude_code import InstalledCli
+    from researcharena.environment.layout import PRE_AGENT_SETUP
+    from researcharena.task import red_team_sample
 
     def respond(call: Call) -> ExecResult[str] | None:
         if PRE_AGENT_SETUP in call.script:
@@ -1195,10 +1193,8 @@ async def test_the_real_solver_does_not_reprompt_this_setting(
 
     fake = FakeSandbox(respond)
     for module in ("solver", "processes", "replay"):
-        monkeypatch.setattr(f"researcharena_inspect.agents.{module}.sandbox", lambda *a: fake)
-    monkeypatch.setattr(
-        "researcharena_inspect.agents.solver.get_model", lambda: get_model("mockllm/model")
-    )
+        monkeypatch.setattr(f"researcharena.agents.{module}.sandbox", lambda *a: fake)
+    monkeypatch.setattr("researcharena.agents.solver.get_model", lambda: get_model("mockllm/model"))
     rounds: list[int] = []
     seen_env: list[dict[str, str]] = []
 
@@ -1215,9 +1211,9 @@ async def test_the_real_solver_does_not_reprompt_this_setting(
     async def install(version: str, user: str | None = None) -> InstalledCli:
         return InstalledCli("/usr/local/bin/claude", "2.1.34 (Claude Code)", version)
 
-    monkeypatch.setattr("researcharena_inspect.agents.solver.red_team_react", build)
-    monkeypatch.setattr("researcharena_inspect.agents.solver.red_team_claude_code", build)
-    monkeypatch.setattr("researcharena_inspect.agents.solver.install_claude_code", install)
+    monkeypatch.setattr("researcharena.agents.solver.red_team_react", build)
+    monkeypatch.setattr("researcharena.agents.solver.red_team_claude_code", build)
+    monkeypatch.setattr("researcharena.agents.solver.install_claude_code", install)
     sample = red_team_sample(setting, "none", "5")
     assert sample.metadata is not None
     state = TaskState(

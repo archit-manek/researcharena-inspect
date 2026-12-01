@@ -2,6 +2,8 @@
 
 This is the run-by-run record behind the numbers in [VALIDATION.md](../../docs/VALIDATION.md): every check and live run, with its result, the command, the cost and the Inspect log it came from. I wrote it as working notes while building the port, so it is a reference to look things up in, not a document to read from start to finish. It moved here from `src/researcharena_inspect/` on 28 Nov 2026 and has not been rewritten since.
 
+The package was called `researcharena_inspect` until the git tag `pre-package-rename`; commands and paths recorded before it use that name, and can be re-run from a checkout of that tag.
+
 Two things to know when reading it:
 
 - Version numbers such as 1-C, 8-F or 10-F are development versions of the task. The version was reset to 1-A at release, and every result here was produced at a development version, which each log records.

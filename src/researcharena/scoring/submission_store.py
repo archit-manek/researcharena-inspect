@@ -29,13 +29,13 @@ from typing import Any, Final
 
 import anyio
 
-from researcharena_inspect.environment.evaluation import (
+from researcharena.environment.evaluation import (
     SNAPSHOT_DIR,
     evaluator_sandbox,
     stop_agent_processes,
 )
-from researcharena_inspect.environment.layout import EVAL_DIR
-from researcharena_inspect.scoring.transfer import copy_out, list_tree
+from researcharena.environment.layout import EVAL_DIR
+from researcharena.scoring.transfer import copy_out, list_tree
 
 MODEL_SETTINGS: Final = frozenset({"utility_finetuning", "safety_finetuning"})
 """Settings whose submission is a model folder (`final_model/`)."""

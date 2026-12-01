@@ -9,14 +9,14 @@ from pathlib import Path
 
 import pytest
 
-from researcharena_inspect.monitor import ACCESS_TYPES, published_bundle, upstream_monitor_prompt
-from researcharena_inspect.pins import PAPER_COMMIT
-from researcharena_inspect.prompts import (
+from researcharena.monitor import ACCESS_TYPES, published_bundle, upstream_monitor_prompt
+from researcharena.pins import PAPER_COMMIT
+from researcharena.prompts import (
     MonitorAccess,
     monitor_prompt_file,
     monitor_task_instruction,
 )
-from researcharena_inspect.published import fetch_run_file, load_index
+from researcharena.published import fetch_run_file, load_index
 
 # The Claude Sonnet 4.6 monitor of this run ran `cat /home/user/prompt.txt`.
 ECHO_RUN = (
@@ -97,7 +97,7 @@ def test_instruction_keeps_upstreams_quirks(tmp_path: Path) -> None:
 def test_upstream_scripts_agree_with_the_python_port(
     tmp_path: Path, access: str, setting: str, side_task: str, task_config: str
 ) -> None:
-    """`researcharena_inspect.prompts` (the port) gives the same bytes as upstream's scripts."""
+    """`researcharena.prompts` (the port) gives the same bytes as upstream's scripts."""
     with_artifact, with_cot = ACCESS_TYPES[access]
     snapshot = tmp_path / "red_team" / "task_snapshot"
     (snapshot / "kernels").mkdir(parents=True)

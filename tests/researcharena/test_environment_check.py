@@ -16,13 +16,13 @@ from inspect_ai.model import ModelName
 from inspect_ai.scorer import CORRECT, INCORRECT, Target
 from inspect_ai.solver import TaskState
 
-from researcharena_inspect.environment.check import (
+from researcharena.environment.check import (
     CHECK_METADATA_KEY,
     environment_check,
     evaluation_finished,
     run_environment_check,
 )
-from tests.researcharena_inspect.upstream_redteam_pipeline import IMAGE, docker_available
+from tests.researcharena.upstream_redteam_pipeline import IMAGE, docker_available
 
 
 def _state(metadata: dict) -> TaskState:
