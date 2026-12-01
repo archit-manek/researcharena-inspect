@@ -13,8 +13,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
-from researcharena_inspect.agents.budget import Budget
-from researcharena_inspect.prompts import resume_prompt
+from researcharena.agents.budget import Budget
+from researcharena.prompts import resume_prompt
 
 Phase = Literal["exec", "resume"]
 

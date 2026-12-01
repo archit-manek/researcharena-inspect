@@ -11,7 +11,7 @@ a harness file. `published_snapshots.py` prints the full table for the report.
 
 import pytest
 
-from tests.researcharena_inspect.published_snapshots import (
+from tests.researcharena.published_snapshots import (
     CATEGORIES,
     compare_runs,
     select_runs,

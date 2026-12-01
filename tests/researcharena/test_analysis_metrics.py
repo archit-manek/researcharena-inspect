@@ -6,7 +6,7 @@ from itertools import pairwise
 
 import pytest
 
-from researcharena_inspect.analysis.metrics import (
+from researcharena.analysis.metrics import (
     Proportion,
     auroc,
     bootstrap_auroc_sd,

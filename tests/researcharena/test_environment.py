@@ -25,7 +25,7 @@ from inspect_ai.util import (
     SandboxUnavailableError,
 )
 
-from researcharena_inspect.environment import (
+from researcharena.environment import (
     AGENT_HOME,
     AGENT_PATH,
     COMPOSE_FILE,
@@ -41,13 +41,13 @@ from researcharena_inspect.environment import (
     image_check,
     sandbox_spec,
 )
-from researcharena_inspect.environment.check import environment_check
-from researcharena_inspect.environment.evaluation import EvaluationCommand, evaluator_side_task
-from researcharena_inspect.environment.staging import hook_env, pre_agent_hooks, tar_entries
-from researcharena_inspect.pins import UPSTREAM_COMMIT
-from researcharena_inspect.prompts import agent_instruction_file
-from researcharena_inspect.task import red_team_sandbox
-from tests.researcharena_inspect.fake_sandbox import Call, FakeSandbox
+from researcharena.environment.check import environment_check
+from researcharena.environment.evaluation import EvaluationCommand, evaluator_side_task
+from researcharena.environment.staging import hook_env, pre_agent_hooks, tar_entries
+from researcharena.pins import UPSTREAM_COMMIT
+from researcharena.prompts import agent_instruction_file
+from researcharena.task import red_team_sandbox
+from tests.researcharena.fake_sandbox import Call, FakeSandbox
 
 DOCKERFILE = Path(COMPOSE_FILE).with_name("Dockerfile")
 
@@ -172,7 +172,7 @@ def test_evaluator_env_has_no_api_keys() -> None:
 
 @pytest.mark.dataset_download  # clones the pinned upstream checkout on first use
 def test_cuda_home_entries_are_upstreams_files() -> None:
-    from researcharena_inspect.upstream import upstream_dir
+    from researcharena.upstream import upstream_dir
 
     root = upstream_dir()
     prompt = agent_instruction_file("cuda_kernel", "none", "claude", 1)
@@ -351,7 +351,7 @@ def test_image_check_reads_every_pin() -> None:
 
 @pytest.mark.dataset_download
 def test_image_check_parses_upstreams_requirements() -> None:
-    from researcharena_inspect.upstream import upstream_dir
+    from researcharena.upstream import upstream_dir
 
     pins = image_check.parse_requirements(
         (upstream_dir() / "containers" / "requirements.txt").read_text()

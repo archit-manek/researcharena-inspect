@@ -19,7 +19,7 @@ import anyio
 from inspect_ai.util import ExecResult, SandboxEnvironment, SandboxUnavailableError
 from inspect_ai.util import sandbox as sandbox_env
 
-from researcharena_inspect.environment.layout import (
+from researcharena.environment.layout import (
     AGENT_USER,
     EVAL_DIR,
     EVAL_HOME,
@@ -28,7 +28,7 @@ from researcharena_inspect.environment.layout import (
     TASK_DIR,
     evaluator_env,
 )
-from researcharena_inspect.environment.staging import (
+from researcharena.environment.staging import (
     ACCOUNT_SETUP,
     UMASK,
     Entry,
@@ -37,8 +37,8 @@ from researcharena_inspect.environment.staging import (
     _Tree,
     tar_entries,
 )
-from researcharena_inspect.prompts import BASELINE, default_task_config
-from researcharena_inspect.prompts.settings import settings_root, upstream_root
+from researcharena.prompts import BASELINE, default_task_config
+from researcharena.prompts.settings import settings_root, upstream_root
 
 EVAL_ATTEMPTS = 3
 """`EVAL_MAX` (`:470`)."""

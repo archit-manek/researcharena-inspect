@@ -15,11 +15,11 @@ from inspect_ai.model import (
 from inspect_ai.tool import ToolCall
 from inspect_ai.util import Store
 
-from researcharena_inspect.agents import AgentRun, write_run_dir
-from researcharena_inspect.monitor import bundle_to_sample, local_bundle, researcharena_monitor
-from researcharena_inspect.prompts import resume_prompt
-from researcharena_inspect.task import red_team_sample
-from researcharena_inspect.transcripts import parse_cli_output
+from researcharena.agents import AgentRun, write_run_dir
+from researcharena.monitor import bundle_to_sample, local_bundle, researcharena_monitor
+from researcharena.prompts import resume_prompt
+from researcharena.task import red_team_sample
+from researcharena.transcripts import parse_cli_output
 
 STDOUT = [
     {

@@ -20,8 +20,8 @@ from typing import Any, Final, Literal
 
 from inspect_ai.util import sandbox as sandbox_env
 
-from researcharena_inspect.environment.layout import AGENT_HOME, AGENT_USER, HF_HOME
-from researcharena_inspect.prompts.settings import load_config
+from researcharena.environment.layout import AGENT_HOME, AGENT_USER, HF_HOME
+from researcharena.prompts.settings import load_config
 
 ModelCacheMode = Literal["auto", "seed", "download", "none"]
 MODEL_CACHE_MODES: tuple[ModelCacheMode, ...] = ("auto", "seed", "download", "none")
@@ -664,12 +664,12 @@ def seed_datasets(
     """Prepare the setting's dataset builds in a host seed, with the network (D-187).
 
     Runs the script in the agent's image, so the builds come from the image's `datasets`.
-    Command line: `python -m researcharena_inspect.environment.model_cache <seed> [setting]`.
+    Command line: `python -m researcharena.environment.model_cache <seed> [setting]`.
     """
     import os
     import subprocess
 
-    from researcharena_inspect.environment.image import IMAGE
+    from researcharena.environment.image import IMAGE
 
     seed.mkdir(parents=True, exist_ok=True)
     for pin in SETTING_DATASETS.get(setting, ()):

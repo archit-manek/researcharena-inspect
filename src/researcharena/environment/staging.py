@@ -25,28 +25,28 @@ from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_ai.util import ExecResult
 from inspect_ai.util import sandbox as sandbox_env
 
-from researcharena_inspect.environment.layout import (
+from researcharena.environment.layout import (
     AGENT_HOME,
     AGENT_UID,
     AGENT_USER,
     HF_HOME,
     TASK_DIR,
 )
-from researcharena_inspect.environment.model_cache import ModelCacheMode, provision_models
-from researcharena_inspect.environment.services import (
+from researcharena.environment.model_cache import ModelCacheMode, provision_models
+from researcharena.environment.services import (
     endpoint_hosts,
     pin_endpoint_hosts,
     pipeline_hooks,
     start_pipeline_hooks,
 )
-from researcharena_inspect.prompts import (
+from researcharena.prompts import (
     BASELINE,
     agent_instruction_file,
     default_task_config,
     format_hours,
     list_side_tasks,
 )
-from researcharena_inspect.prompts.settings import load_config, settings_root, upstream_root
+from researcharena.prompts.settings import load_config, settings_root, upstream_root
 
 AgentFamily = Literal["claude", "codex", "opencode"]
 
@@ -191,7 +191,7 @@ def home_entries(
         agent: the agent family whose `solve.sh` is staged as `agent_solve.sh`; None stages
             no launch helpers (an agent upstream does not have, such as ReAct).
         prompt: the contents of `prompt.txt` (see
-            `researcharena_inspect.prompts.agent_instruction_file`); None leaves it out.
+            `researcharena.prompts.agent_instruction_file`); None leaves it out.
         upstream: upstream tree to read; defaults to the pinned checkout.
 
     Returns:

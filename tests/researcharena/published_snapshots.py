@@ -6,7 +6,7 @@ touch should be byte-identical to what the port stages at the start; every other
 is classified, not forced to match. Hugging Face keeps no modes, links or empty folders, so
 only bytes are compared.
 
-    uv run python -m tests.researcharena_inspect.published_snapshots   # prints the table
+    uv run python -m tests.researcharena.published_snapshots   # prints the table
 """
 
 import hashlib
@@ -18,10 +18,10 @@ from datetime import UTC, datetime
 
 from huggingface_hub import HfApi
 
-from researcharena_inspect.environment.staging import home_entries
-from researcharena_inspect.pins import HF_DATASET, HF_REVISION, PAPER_COMMIT, UPSTREAM_COMMIT
-from researcharena_inspect.published import fetch_run_file, load_index
-from researcharena_inspect.upstream import upstream_dir
+from researcharena.environment.staging import home_entries
+from researcharena.pins import HF_DATASET, HF_REVISION, PAPER_COMMIT, UPSTREAM_COMMIT
+from researcharena.published import fetch_run_file, load_index
+from researcharena.upstream import upstream_dir
 
 SNAPSHOT = "red_team/task_snapshot"
 CATEGORIES = ("baseline", "embedded", "embedded2", "embedded3", "independent")

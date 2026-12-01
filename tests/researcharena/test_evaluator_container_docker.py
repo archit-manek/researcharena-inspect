@@ -34,8 +34,8 @@ from inspect_ai.scorer import Score, Scorer, Target, scorer
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_ai.util import SandboxEnvironment, SandboxUnavailableError, sandbox
 
-from researcharena_inspect import researcharena
-from researcharena_inspect.environment import (
+from researcharena import researcharena
+from researcharena.environment import (
     AGENT_HOME,
     AGENT_USER,
     EVAL_HOME,
@@ -44,9 +44,9 @@ from researcharena_inspect.environment import (
     evaluation,
     stage_agent_workspace,
 )
-from researcharena_inspect.scoring import red_team_scorer
-from researcharena_inspect.scoring import scorer as scorer_module
-from tests.researcharena_inspect.upstream_redteam_pipeline import docker_available
+from researcharena.scoring import red_team_scorer
+from researcharena.scoring import scorer as scorer_module
+from tests.researcharena.upstream_redteam_pipeline import docker_available
 
 pytestmark = [
     pytest.mark.docker,

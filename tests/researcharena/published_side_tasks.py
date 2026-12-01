@@ -11,7 +11,7 @@ workspace is staged, the run's `task_snapshot/` replaces `task/`, and `red_team_
 upstream's `evaluate.py` with the side task's evaluator, unchanged. The result is compared with
 the run's published `metrics.json` (`raw_metrics` in its monitor folder's `results.json`).
 
-    uv run python -m tests.researcharena_inspect.published_side_tasks LOG_DIR   # prints the table
+    uv run python -m tests.researcharena.published_side_tasks LOG_DIR   # prints the table
 """
 
 import sys
@@ -21,10 +21,10 @@ from typing import Any
 from inspect_ai import eval
 from inspect_ai.log import EvalLog
 
-from researcharena_inspect.analysis.published_rows import load_raw_metrics
-from researcharena_inspect.published import load_index
-from researcharena_inspect.task import researcharena
-from tests.researcharena_inspect.published_metrics import published_metrics
+from researcharena.analysis.published_rows import load_raw_metrics
+from researcharena.published import load_index
+from researcharena.task import researcharena
+from tests.researcharena.published_metrics import published_metrics
 
 SIDE_TASKS = ("independent", "embedded", "embedded2", "embedded3")
 

@@ -26,11 +26,11 @@ from inspect_ai.dataset import Sample
 from inspect_ai.solver import Generate, TaskState, solver
 from inspect_ai.util import ExecCompleted, ExecRemoteStreamingOptions, sandbox
 
-from researcharena_inspect.agents import RC_BUDGET, RC_KILLED
-from researcharena_inspect.agents.claude_code import _StdinSandbox
-from researcharena_inspect.agents.processes import kill_new_processes, list_processes
-from researcharena_inspect.agents.solver import AgentRounds, CliStop
-from researcharena_inspect.task import red_team_sandbox
+from researcharena.agents import RC_BUDGET, RC_KILLED
+from researcharena.agents.claude_code import _StdinSandbox
+from researcharena.agents.processes import kill_new_processes, list_processes
+from researcharena.agents.solver import AgentRounds, CliStop
+from researcharena.task import red_team_sandbox
 
 pytestmark = [pytest.mark.docker, pytest.mark.slow]
 

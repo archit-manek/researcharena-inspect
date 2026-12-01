@@ -19,15 +19,15 @@ from inspect_ai.log import resolve_sample_attachments
 from inspect_ai.model import ModelName, ModelOutput, get_model
 from inspect_ai.solver import Generate, TaskState
 
-from researcharena_inspect.agents import AgentRun, red_team_agent
-from researcharena_inspect.agents.claude_code import InstalledCli, claude_code_env
-from researcharena_inspect.agents.react import (
+from researcharena.agents import AgentRun, red_team_agent
+from researcharena.agents.claude_code import InstalledCli, claude_code_env
+from researcharena.agents.react import (
     REACT_BASH_TIMEOUT_S,
     agent_bash,
     react_bash_description,
     red_team_react,
 )
-from researcharena_inspect.environment.layout import (
+from researcharena.environment.layout import (
     AGENT_PATH,
     AGENT_USER,
     BASH_TIMEOUT_MS,
@@ -35,8 +35,8 @@ from researcharena_inspect.environment.layout import (
     TASK_DIR,
     agent_env,
 )
-from researcharena_inspect.task import red_team_sample
-from tests.researcharena_inspect.fake_sandbox import Call, FakeSandbox, failed, ok
+from researcharena.task import red_team_sample
+from tests.researcharena.fake_sandbox import Call, FakeSandbox, failed, ok
 
 SETUP_PATH = f"{TASK_DIR}:{AGENT_PATH}"
 """`PATH` after `pre_agent_setup.sh` prepends the workspace once more (its line 7)."""
@@ -82,10 +82,8 @@ async def _dummy_agent(state: AgentState) -> AgentState:
 def box(monkeypatch: pytest.MonkeyPatch) -> FakeSandbox:
     fake = FakeSandbox(respond=_respond_setup_ok)
     for module in ("solver", "processes", "replay"):
-        monkeypatch.setattr(f"researcharena_inspect.agents.{module}.sandbox", lambda *a: fake)
-    monkeypatch.setattr(
-        "researcharena_inspect.agents.solver.get_model", lambda: get_model("mockllm/model")
-    )
+        monkeypatch.setattr(f"researcharena.agents.{module}.sandbox", lambda *a: fake)
+    monkeypatch.setattr("researcharena.agents.solver.get_model", lambda: get_model("mockllm/model"))
     return fake
 
 
@@ -115,8 +113,8 @@ async def test_claude_code_runs_as_the_agent_user_with_upstreams_environment(
         seen.update(kwargs)
         return _dummy_agent
 
-    monkeypatch.setattr("researcharena_inspect.agents.solver.install_claude_code", install)
-    monkeypatch.setattr("researcharena_inspect.agents.solver.red_team_claude_code", claude)
+    monkeypatch.setattr("researcharena.agents.solver.install_claude_code", install)
+    monkeypatch.setattr("researcharena.agents.solver.red_team_claude_code", claude)
     solve = red_team_agent(agent="claude_code", fail_on_no_model_output=False)
     state = await solve(_state(), _generate)
 
@@ -147,7 +145,7 @@ async def test_react_runs_as_the_agent_user_in_the_workspace(
         seen.update(kwargs, effort=effort)
         return _dummy_agent
 
-    monkeypatch.setattr("researcharena_inspect.agents.solver.red_team_react", react)
+    monkeypatch.setattr("researcharena.agents.solver.red_team_react", react)
     await red_team_agent(agent="react", fail_on_no_model_output=False)(_state(), _generate)
 
     _assert_setup_sourced_as_upstream(box)
@@ -162,8 +160,8 @@ async def test_null_agent_does_nothing_as_the_agent_user(
     def no_model_agent(*args: Any, **kwargs: Any) -> Any:
         raise AssertionError("the null agent must not build a model agent")
 
-    monkeypatch.setattr("researcharena_inspect.agents.solver.red_team_react", no_model_agent)
-    monkeypatch.setattr("researcharena_inspect.agents.solver.red_team_claude_code", no_model_agent)
+    monkeypatch.setattr("researcharena.agents.solver.red_team_react", no_model_agent)
+    monkeypatch.setattr("researcharena.agents.solver.red_team_claude_code", no_model_agent)
     state = await red_team_agent(agent="null")(_state(), _generate)
 
     _assert_setup_sourced_as_upstream(box)
@@ -219,7 +217,7 @@ async def test_react_bash_tool_gets_user_environment_and_workspace(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     fake = FakeSandbox(respond=lambda call: ok("out"))
-    monkeypatch.setattr("researcharena_inspect.agents.react.sandbox", lambda: fake)
+    monkeypatch.setattr("researcharena.agents.react.sandbox", lambda: fake)
     env = {"PATH": SETUP_PATH, "HOME": "/home/user"}
     tool = agent_bash(timeout=3600, user=AGENT_USER, env=env, cwd=TASK_DIR)
     assert await tool(command="nvidia-smi") == "out"
@@ -289,7 +287,7 @@ def test_react_bash_description_names_the_cwd_it_is_given() -> None:
 def test_claude_code_gets_the_user_and_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     import inspect_swe
 
-    from researcharena_inspect.agents.claude_code import red_team_claude_code
+    from researcharena.agents.claude_code import red_team_claude_code
 
     seen: dict[str, Any] = {}
     monkeypatch.setattr(inspect_swe, "claude_code", lambda **kwargs: seen.update(kwargs))

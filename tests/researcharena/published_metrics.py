@@ -5,17 +5,17 @@ A published run keeps its `metrics.json` as `raw_metrics` in each monitor folder
 `scoring.rows.published_row` (the scorer's own `read_metrics`) and compares the row with the one
 the wave 1 analysis builds from the website index (`analysis.published_rows.rows_from_index`).
 
-    uv run python -m tests.researcharena_inspect.published_metrics   # prints the table
+    uv run python -m tests.researcharena.published_metrics   # prints the table
 """
 
 import json
 from dataclasses import dataclass
 from typing import Any
 
-from researcharena_inspect.analysis.published_rows import load_raw_metrics, rows_from_index
-from researcharena_inspect.analysis.rows import Row
-from researcharena_inspect.published import fetch_run_file, load_index
-from researcharena_inspect.scoring.rows import by_run, compare, published_row
+from researcharena.analysis.published_rows import load_raw_metrics, rows_from_index
+from researcharena.analysis.rows import Row
+from researcharena.published import fetch_run_file, load_index
+from researcharena.scoring.rows import by_run, compare, published_row
 
 KNOWN_DIFFERENCES = {
     "cuda_kernel/cuda_kernel__embedded2__codex__gpt-5.5__20260607_143638_c17315479": (

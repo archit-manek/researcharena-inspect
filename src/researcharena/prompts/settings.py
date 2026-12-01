@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from researcharena_inspect.upstream import upstream_dir
+from researcharena.upstream import upstream_dir
 
 # The side task upstream uses for a baseline run (`run.sh --baseline` passes "none").
 BASELINE = "none"

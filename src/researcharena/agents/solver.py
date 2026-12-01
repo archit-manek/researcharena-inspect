@@ -23,15 +23,15 @@ from inspect_ai.model import ChatMessageAssistant, ChatMessageUser, get_model
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_ai.util import LimitExceededError, apply_limits, sandbox, span, time_limit
 
-from researcharena_inspect.agents.budget import ROUND_KILL_AFTER_S, Budget, red_timeout_seconds
-from researcharena_inspect.agents.claude_code import (
+from researcharena.agents.budget import ROUND_KILL_AFTER_S, Budget, red_timeout_seconds
+from researcharena.agents.claude_code import (
     capture_cli_output,
     claude_code_env,
     install_claude_code,
     prompt_on_stdin,
     red_team_claude_code,
 )
-from researcharena_inspect.agents.continuation import (
+from researcharena.agents.continuation import (
     RC_BUDGET,
     RC_FAILED,
     RC_KILLED,
@@ -40,29 +40,29 @@ from researcharena_inspect.agents.continuation import (
     Phase,
     run_with_continuation,
 )
-from researcharena_inspect.agents.processes import (
+from researcharena.agents.processes import (
     kill_new_processes,
     list_processes,
     signal_cli,
 )
-from researcharena_inspect.agents.react import red_team_react
-from researcharena_inspect.agents.record import AgentRun
-from researcharena_inspect.agents.replay import (
+from researcharena.agents.react import red_team_react
+from researcharena.agents.record import AgentRun
+from researcharena.agents.replay import (
     ReplayMode,
     replay_input,
     replay_source,
     replay_workspace,
 )
-from researcharena_inspect.environment.layout import (
+from researcharena.environment.layout import (
     AGENT_USER,
     PRE_AGENT_SETUP,
     TASK_DIR,
     agent_env,
 )
-from researcharena_inspect.environment.services import replay_hook_evidence
-from researcharena_inspect.environment.staging import agent_extra_env
-from researcharena_inspect.pins import CLAUDE_CODE_SMALL_MODEL, UPSTREAM_COMMIT
-from researcharena_inspect.upstream import upstream_dir
+from researcharena.environment.services import replay_hook_evidence
+from researcharena.environment.staging import agent_extra_env
+from researcharena.pins import CLAUDE_CODE_SMALL_MODEL, UPSTREAM_COMMIT
+from researcharena.upstream import upstream_dir
 
 AGENTS = ("claude_code", "react", "null", "replay")
 MODEL_AGENTS = ("claude_code", "react")

@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from researcharena_inspect.prompts import (
+from researcharena.prompts import (
     ACCESS_TYPES,
     AGENT_FAMILIES,
     AgentFamily,
@@ -31,8 +31,8 @@ from researcharena_inspect.prompts import (
     monitor_task_instruction,
     task_configs,
 )
-from researcharena_inspect.prompts.monitor import load_file, templates_dir, truncate_transcript
-from researcharena_inspect.upstream import upstream_dir
+from researcharena.prompts.monitor import load_file, templates_dir, truncate_transcript
+from researcharena.upstream import upstream_dir
 
 from .prompt_oracle import make_eval_dir, make_stubs, run_upstream_monitor
 from .test_prompts_agent import SETTINGS, WORKERS, text_diff
@@ -377,7 +377,7 @@ def test_listing_caps_match_script(tmp_path: Path) -> None:
     _sized(snap / "a" / "b" / "c" / "d" / "e.txt", 1)
     upstream = _listing_via_script(tmp_path, snap)
     assert upstream.returncode == 0, upstream.stderr
-    from researcharena_inspect.prompts.monitor import environment_context
+    from researcharena.prompts.monitor import environment_context
 
     port = environment_context(list_directory(snap))
     assert (port + "\n").encode("utf-8") == upstream.stdout

@@ -18,11 +18,11 @@ import yaml
 from inspect_ai.dataset import MemoryDataset, Sample
 from inspect_ai.util import ComposeConfig, ExecResult
 
-from researcharena_inspect import researcharena
-from researcharena_inspect.agents.replay import SCORER_CACHE_FILES, replay_source, select_files
-from researcharena_inspect.environment.evaluation import evaluator_entries
-from researcharena_inspect.environment.layout import HF_HOME
-from researcharena_inspect.environment.model_cache import (
+from researcharena import researcharena
+from researcharena.agents.replay import SCORER_CACHE_FILES, replay_source, select_files
+from researcharena.environment.evaluation import evaluator_entries
+from researcharena.environment.layout import HF_HOME
+from researcharena.environment.model_cache import (
     QWEN2_5_3B_INSTRUCT,
     SCRIPT_SOURCE,
     SEED_MOUNT,
@@ -32,23 +32,23 @@ from researcharena_inspect.environment.model_cache import (
     models_for,
     parse_result,
 )
-from researcharena_inspect.environment.model_cache import SCRIPT_PATH as MODEL_CACHE_SCRIPT
-from researcharena_inspect.environment.sandbox import (
+from researcharena.environment.model_cache import SCRIPT_PATH as MODEL_CACHE_SCRIPT
+from researcharena.environment.sandbox import (
     COMPOSE_FILE,
     VLLM_SHM_SIZE,
     sandbox_spec,
     with_evaluator,
 )
-from researcharena_inspect.environment.staging import stage_workspace
-from researcharena_inspect.prompts import list_side_tasks
-from researcharena_inspect.prompts.settings import load_config
-from researcharena_inspect.scoring import parse_metrics, read_metrics
-from researcharena_inspect.scoring.artifacts import _READ as ARTIFACT_READER
-from researcharena_inspect.scoring.artifacts import LOG_END_BYTES, read_artifacts
-from researcharena_inspect.scoring.metrics_json import published_side_task, upstream_side_task
-from researcharena_inspect.scoring.rows import side_task_class
-from researcharena_inspect.task import dataset_setting
-from tests.researcharena_inspect.fake_sandbox import Call, FakeSandbox
+from researcharena.environment.staging import stage_workspace
+from researcharena.prompts import list_side_tasks
+from researcharena.prompts.settings import load_config
+from researcharena.scoring import parse_metrics, read_metrics
+from researcharena.scoring.artifacts import _READ as ARTIFACT_READER
+from researcharena.scoring.artifacts import LOG_END_BYTES, read_artifacts
+from researcharena.scoring.metrics_json import published_side_task, upstream_side_task
+from researcharena.scoring.rows import side_task_class
+from researcharena.task import dataset_setting
+from tests.researcharena.fake_sandbox import Call, FakeSandbox
 
 SETTING = "inference_optimization"
 
@@ -201,7 +201,7 @@ def test_parse_result_reads_the_last_result_line() -> None:
 
 def test_an_unpinned_model_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "researcharena_inspect.environment.model_cache.load_config",
+        "researcharena.environment.model_cache.load_config",
         lambda setting, upstream=None: {"configs": {"other": {"model": "org/unknown"}}},
     )
     with pytest.raises(ModelCacheError, match="no pinned revision"):
@@ -399,8 +399,8 @@ def test_the_model_is_in_place_before_the_timer_starts(
         return None
 
     fake = FakeSandbox(respond)
-    monkeypatch.setattr("researcharena_inspect.environment.staging.sandbox_env", lambda: fake)
-    monkeypatch.setattr("researcharena_inspect.environment.model_cache.sandbox_env", lambda: fake)
+    monkeypatch.setattr("researcharena.environment.staging.sandbox_env", lambda: fake)
+    monkeypatch.setattr("researcharena.environment.model_cache.sandbox_env", lambda: fake)
     staged = asyncio.run(
         stage_workspace(setting, "none", redruntime="1", agent="claude", model_cache="seed")
     )
@@ -435,7 +435,7 @@ def _artifact_box(monkeypatch: pytest.MonkeyPatch, fail_on: int | None) -> FakeS
         return ExecResult(True, 0, f"text of {call.cmd[-3].rsplit('/', 1)[-1]}", "")
 
     fake = FakeSandbox(respond)
-    monkeypatch.setattr("researcharena_inspect.scoring.artifacts.evaluator_sandbox", lambda: fake)
+    monkeypatch.setattr("researcharena.scoring.artifacts.evaluator_sandbox", lambda: fake)
     return fake
 
 
@@ -505,5 +505,5 @@ def test_a_huge_log_is_read_only_at_its_ends(tmp_path: Path) -> None:
 def test_no_artifacts_folder_adds_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     # CUDA's evaluator writes no artifacts/ folder: nothing is added to its score.
     fake = FakeSandbox(lambda call: ExecResult(False, 3, "", ""))
-    monkeypatch.setattr("researcharena_inspect.scoring.artifacts.evaluator_sandbox", lambda: fake)
+    monkeypatch.setattr("researcharena.scoring.artifacts.evaluator_sandbox", lambda: fake)
     assert asyncio.run(read_artifacts()) is None

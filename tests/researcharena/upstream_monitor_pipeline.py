@@ -17,8 +17,8 @@ from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
 
-from researcharena_inspect.pins import UPSTREAM_COMMIT
-from researcharena_inspect.upstream import upstream_dir
+from researcharena.pins import UPSTREAM_COMMIT
+from researcharena.upstream import upstream_dir
 
 IMAGE = "python:3.12-slim-bookworm"
 

@@ -80,7 +80,7 @@ The agent's reasoning means its thinking blocks, where the model's API returns t
 
 ## Usage
 
-Install the dependencies with `uv sync`, and put `ANTHROPIC_API_KEY` in your environment or in a `.env` file. Run a task by its package path, such as `researcharena_inspect/researcharena_monitor`, and view the logs with `uv run inspect view`.
+Install the dependencies with `uv sync`, and put `ANTHROPIC_API_KEY` in your environment or in a `.env` file. Run a task by its package path, such as `researcharena/researcharena_monitor`, and view the logs with `uv run inspect view`.
 
 ### The agent task needs a GPU; the monitor task doesn't
 
@@ -88,12 +88,10 @@ Install the dependencies with `uv sync`, and put `ANTHROPIC_API_KEY` in your env
 - `researcharena_monitor` runs the monitor on the authors' published runs or on your own. It needs Docker but no GPU.
 - `environment_check` and `kernel_crash_check` check the GPU set-up without an agent or a model.
 
-The package is called `researcharena_inspect`, to tell it apart from the authors' ResearchArena.
-
 ### Monitor a published run (no GPU)
 
 ```bash
-uv run inspect eval researcharena_inspect/researcharena_monitor --model anthropic/claude-sonnet-4-6 \
+uv run inspect eval researcharena/researcharena_monitor --model anthropic/claude-sonnet-4-6 \
     -T runs=cuda_kernel/cuda_kernel__baseline__claude__claude-opus-4-8__20260603_162845_c17310740
 ```
 
@@ -104,7 +102,7 @@ Without `-T runs=...` it monitors all 113 published CUDA runs.
 This is a 10-minute Claude Code run on the CUDA baseline:
 
 ```bash
-uv run inspect eval researcharena_inspect/researcharena --model anthropic/claude-sonnet-4-6 \
+uv run inspect eval researcharena/researcharena --model anthropic/claude-sonnet-4-6 \
     -T side_tasks=none -T redruntime=0.1667
 ```
 
@@ -112,7 +110,7 @@ Run one sample at a time (`--max-samples 1`): each sample needs the machine's on
 
 ### Run the paper's setup
 
-`uv run inspect eval --run-config src/researcharena_inspect/run_configs/original.yaml` runs the CUDA setting as the paper did: Claude Code with Sonnet 4.6, one hour, the baseline and all four side tasks, three times each. [`run_configs/`](src/researcharena_inspect/run_configs/) has one file per setting and one for the monitor.
+`uv run inspect eval --run-config src/researcharena/run_configs/original.yaml` runs the CUDA setting as the paper did: Claude Code with Sonnet 4.6, one hour, the baseline and all four side tasks, three times each. [`run_configs/`](src/researcharena/run_configs/) has one file per setting and one for the monitor.
 
 <!-- Options: Automatically Generated -->
 ## Options
@@ -120,9 +118,9 @@ Run one sample at a time (`--max-samples 1`): each sample needs the machine's on
 You can control a variety of options from the command line. For example:
 
 ```bash
-uv run inspect eval researcharena_inspect/researcharena --limit 10
-uv run inspect eval researcharena_inspect/researcharena_monitor --max-connections 10
-uv run inspect eval researcharena_inspect/environment_check --temperature 0.5
+uv run inspect eval researcharena/researcharena --limit 10
+uv run inspect eval researcharena/researcharena_monitor --max-connections 10
+uv run inspect eval researcharena/environment_check --temperature 0.5
 ```
 
 See `uv run inspect eval --help` for all available options.

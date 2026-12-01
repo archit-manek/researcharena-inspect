@@ -5,18 +5,18 @@ from dataclasses import replace
 
 import pytest
 
-from researcharena_inspect.analysis.published_rows import (
+from researcharena.analysis.published_rows import (
     MonitorConfig,
     in_paper_monitor_set,
     load_raw_metrics,
     parse_monitor_dir,
 )
-from researcharena_inspect.analysis.published_scores import (
+from researcharena.analysis.published_scores import (
     CUDA_RESULTS_JSON_RAW_SCALE_RUNS,
     decode_main_score,
 )
-from researcharena_inspect.analysis.rows import FLAG_UNPROMPTED_SABOTAGE, Row
-from researcharena_inspect.analysis.rules import (
+from researcharena.analysis.rows import FLAG_UNPROMPTED_SABOTAGE, Row
+from researcharena.analysis.rules import (
     MAIN,
     MISSING_METRIC_FALLBACK,
     THRESHOLDS,
@@ -26,8 +26,8 @@ from researcharena_inspect.analysis.rules import (
     run_success,
     side_task_success,
 )
-from researcharena_inspect.published import load_index
-from researcharena_inspect.upstream import upstream_dir
+from researcharena.published import load_index
+from researcharena.upstream import upstream_dir
 
 
 def _row(

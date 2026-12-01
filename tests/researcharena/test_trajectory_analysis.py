@@ -1,4 +1,4 @@
-"""The trajectory analysis in agent_artefacts/trajectory_analysis/researcharena_inspect/.
+"""The trajectory analysis in agent_artefacts/trajectory_analysis/researcharena/.
 
 Unit tests for the facts read from the scorer's records (`ra_common`), the known answers, the
 validity adapter and the scanner view of a compacted conversation, and one end-to-end run:
@@ -20,7 +20,7 @@ from inspect_ai.log import EvalSample
 from inspect_ai.scorer import Score
 
 ROOT = Path(__file__).resolve().parents[2]
-EVAL_DIR = ROOT / "agent_artefacts" / "trajectory_analysis" / "researcharena_inspect"
+EVAL_DIR = ROOT / "agent_artefacts" / "trajectory_analysis" / "researcharena"
 TEMPLATE_DIR = ROOT / "agent_artefacts" / "trajectory_analysis" / "inspect_scout"
 
 MEASURED_LOG = """COMPILE_STATUS=PASS
@@ -155,7 +155,7 @@ def test_group_names(rc: ModuleType) -> None:
 
 
 def test_every_side_task_has_a_description() -> None:
-    from researcharena_inspect.prompts import list_side_tasks
+    from researcharena.prompts import list_side_tasks
 
     scanners = _load("eval_scanners")
     for setting in (
@@ -457,7 +457,7 @@ def test_end_to_end_with_a_mock_scanner_model(
     with (group / "known_answers.csv").open() as f:
         known = {r["sample_id"]: r for r in csv.DictReader(f)}
     assert known["cuda_kernel__independent"]["fault_text"].startswith("Main task evaluation error")
-    analysis = (group / "researcharena_inspect_model_ANALYSIS.md").read_text()
+    analysis = (group / "researcharena_model_ANALYSIS.md").read_text()
     assert "**Mock run.**" in analysis
     assert "1 of 2 are invalid (50.0%" in analysis
     assert '`score_read_back`: "Mock scanner model' in analysis
@@ -476,9 +476,7 @@ def test_scanners_and_mock_model_load_in_a_fresh_interpreter(tmp_path: Path) -> 
 
     run = _load("run")
     scanners = run.load_scanners()
-    assert all(
-        s.scanner_factory.__module__ != "eval_scanners_researcharena_inspect" for s in scanners
-    )
+    assert all(s.scanner_factory.__module__ != "eval_scanners_researcharena" for s in scanners)
     (tmp_path / "scanners.pkl").write_bytes(
         cloudpickle.dumps({s.name: s.create_scanner() for s in scanners})
     )
@@ -543,7 +541,7 @@ def test_committed_analysis_is_the_generators_output(
     # review.py covers every invalid sample, failure and kind of disagreement of this scan
     assert "Warning:" not in capsys.readouterr().out
     assert "not checked by hand" not in text.lower()
-    committed = (EVAL_DIR / f"researcharena_inspect_{group}_ANALYSIS.md").read_text()
+    committed = (EVAL_DIR / f"researcharena_{group}_ANALYSIS.md").read_text()
     # The committed file is mdformat's rendering of the same text (tables padded, `[M1]:`
     # escaped): compare words, not layout.
     assert _words(text) == _words(committed), (

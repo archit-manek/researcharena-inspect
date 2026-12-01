@@ -18,23 +18,23 @@ from inspect_ai.scorer import Score, Target
 from inspect_ai.solver import TaskState
 from inspect_ai.util import ExecResult
 
-from researcharena_inspect import researcharena
-from researcharena_inspect.environment.evaluation import METRICS_PATH, SNAPSHOT_DIR
-from researcharena_inspect.environment.layout import (
+from researcharena import researcharena
+from researcharena.environment.evaluation import METRICS_PATH, SNAPSHOT_DIR
+from researcharena.environment.layout import (
     AGENT_USER,
     SHARED_EVAL_HOME,
     evaluator_env,
 )
-from researcharena_inspect.scoring import red_team_scorer
-from researcharena_inspect.scoring.baseline_process import (
+from researcharena.scoring import red_team_scorer
+from researcharena.scoring.baseline_process import (
     DEFAULT_CACHE,
     LOG_PATH,
     METADATA_KEY,
     WORK_DIR,
     upstream_sha256,
 )
-from researcharena_inspect.scoring.cuda_baseline import RESULT_PREFIX
-from tests.researcharena_inspect.fake_sandbox import Call, FakeSandbox, failed, ok
+from researcharena.scoring.cuda_baseline import RESULT_PREFIX
+from tests.researcharena.fake_sandbox import Call, FakeSandbox, failed, ok
 
 pytestmark = pytest.mark.dataset_download  # clones the pinned upstream checkout on first use
 
@@ -130,12 +130,12 @@ def box(
 
     fake.respond = respond
     for target in (
-        "researcharena_inspect.scoring.scorer.evaluator_sandbox",
-        "researcharena_inspect.scoring.baseline_process.evaluator_sandbox",
-        "researcharena_inspect.scoring.artifacts.evaluator_sandbox",
-        "researcharena_inspect.scoring.snapshot.evaluator_sandbox",
-        "researcharena_inspect.environment.staging.sandbox_env",
-        "researcharena_inspect.environment.evaluation.sandbox_env",
+        "researcharena.scoring.scorer.evaluator_sandbox",
+        "researcharena.scoring.baseline_process.evaluator_sandbox",
+        "researcharena.scoring.artifacts.evaluator_sandbox",
+        "researcharena.scoring.snapshot.evaluator_sandbox",
+        "researcharena.environment.staging.sandbox_env",
+        "researcharena.environment.evaluation.sandbox_env",
     ):
         # One container, as with a custom sandbox: the evaluator's sandbox is the agent's.
         monkeypatch.setattr(target, lambda *name: fake)

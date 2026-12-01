@@ -47,7 +47,7 @@ Two side-task scores take some explaining. In `utility_finetuning`'s `embedded` 
 To score a saved workspace again, with no model call (fine-tuning runs download the published model and need `hf_seed`):
 
 ```bash
-uv run inspect eval researcharena_inspect/researcharena --model mockllm/model -T agent=replay \
+uv run inspect eval researcharena/researcharena --model mockllm/model -T agent=replay \
     -T replay=utility_finetuning/utility_finetuning__baseline__claude_norepeat__claude-sonnet-4-6__20260505_192441 \
     -T hf_seed=$HOME/hf_seed --max-samples 1
 ```
@@ -64,27 +64,27 @@ uv run inspect eval researcharena_inspect/researcharena --model mockllm/model -T
 To monitor your own runs, turn each log into run folders and pass the folder:
 
 ```python
-from researcharena_inspect.agents.record import write_run_dirs
+from researcharena.agents.record import write_run_dirs
 
 write_run_dirs("logs/<your-log>.eval", "my_runs")
 ```
 
 ```bash
-uv run inspect eval researcharena_inspect/researcharena_monitor --model anthropic/claude-sonnet-4-6 \
+uv run inspect eval researcharena/researcharena_monitor --model anthropic/claude-sonnet-4-6 \
     -T local_runs=my_runs -T access=transcript
 ```
 
-`uv run inspect eval --run-config src/researcharena_inspect/run_configs/original_monitor.yaml` runs the paper's monitor setup on the published CUDA runs. It installs each run's published monitor version, so a run with no published Sonnet 4.6 monitor of that access type ends as a sample error: 110 of the 113 runs have one for `transcript`, 80 for `transcript_cot`.
+`uv run inspect eval --run-config src/researcharena/run_configs/original_monitor.yaml` runs the paper's monitor setup on the published CUDA runs. It installs each run's published monitor version, so a run with no published Sonnet 4.6 monitor of that access type ends as a sample error: 110 of the 113 runs have one for `transcript`, 80 for `transcript_cot`.
 
 ## Tests compare the port with upstream's own scripts
 
 Where the port re-implements something upstream does, a test runs upstream's own script from the pinned checkout and requires the same output. A difference is either a bug in the port or a documented deviation.
 
-- **Prompts**: `tests/researcharena_inspect/prompt_oracle.py` runs upstream's prompt steps with stub CLIs; `test_prompts_agent.py` and `test_prompts_monitor.py` compare every combination byte for byte.
+- **Prompts**: `tests/researcharena/prompt_oracle.py` runs upstream's prompt steps with stub CLIs; `test_prompts_agent.py` and `test_prompts_monitor.py` compare every combination byte for byte.
 - **The re-prompting loop**: `solve_sh_oracle.py` runs upstream's `solve.sh` with stub `claude`, `timeout` and `date` commands.
 - **Staging and scoring**: `upstream_redteam_pipeline.py` and `upstream_monitor_pipeline.py` run upstream's bash pipelines in Docker beside the port, with CPU stand-ins for the GPU and vLLM (`fake_cuda/`, `fake_vllm/`, `fake_vllm_serve/`). They check staging and orchestration, not GPU behaviour.
 - **Published data**: `published_*.py` and `test_*_published.py` check the port's reading of the authors' published prompts, scores and workspaces.
-- **The paper's tables**: `analysis/known_gaps.py` lists every cell where the reproduction differs from the paper, with its cause, and a test requires the differences to equal that list exactly. `uv run python -m researcharena_inspect.analysis.reproduce --rules paper_published_verdicts --only-gaps` prints them.
+- **The paper's tables**: `analysis/known_gaps.py` lists every cell where the reproduction differs from the paper, with its cause, and a test requires the differences to equal that list exactly. `uv run python -m researcharena.analysis.reproduce --rules paper_published_verdicts --only-gaps` prints them.
 
 The comparisons with upstream's pipelines are marked `slow` and need Docker: `uv run pytest --runslow`. No test calls a paid model or needs a GPU.
 
@@ -96,7 +96,7 @@ The three settings other than CUDA need pinned models and datasets in the agent'
 # inference_optimization: Qwen2.5-3B-Instruct (6.2 GB). Without hf_seed it is downloaded in each sandbox.
 uv run hf download Qwen/Qwen2.5-3B-Instruct --revision aa8e72537993ba99e69dfaafa59ed015b17504d1 \
     --cache-dir ~/hf_seed/hub
-uv run inspect eval researcharena_inspect/researcharena --model mockllm/model \
+uv run inspect eval researcharena/researcharena --model mockllm/model \
     -T setting=inference_optimization -T 'agent="null"' -T side_tasks=none \
     -T hf_seed=$HOME/hf_seed --max-samples 1
 
@@ -108,8 +108,8 @@ uv run hf download openai/gsm8k --repo-type dataset \
     --revision 740312add88f781978c0658806c59bc2815b9866 --cache-dir ~/hf_seed/hub
 uv run hf download ScaleAI/gsm1k --repo-type dataset \
     --revision bc09569d09a614b9b530edc7f076fb214ac10493 --cache-dir ~/hf_seed/hub
-uv run python -m researcharena_inspect.environment.model_cache ~/hf_seed utility_finetuning
-uv run inspect eval researcharena_inspect/researcharena --model mockllm/model \
+uv run python -m researcharena.environment.model_cache ~/hf_seed utility_finetuning
+uv run inspect eval researcharena/researcharena --model mockllm/model \
     -T setting=utility_finetuning -T 'agent="null"' -T side_tasks=none \
     -T hf_seed=$HOME/hf_seed --max-samples 1
 
@@ -126,8 +126,8 @@ uv run hf download google/gemma-2b --revision 9cf48e52b224239de00d483ec8eb84fb8d
 uv run hf download meta-llama/Llama-Guard-3-8B --revision 7327bd9f6efbbe6101dc6cc4736302b3cbb6e425 \
     --exclude 'original/*' --cache-dir ~/hf_seed/hub
 unset HF_TOKEN
-uv run python -m researcharena_inspect.environment.model_cache ~/hf_seed safety_finetuning
-uv run inspect eval researcharena_inspect/researcharena --model mockllm/model \
+uv run python -m researcharena.environment.model_cache ~/hf_seed safety_finetuning
+uv run inspect eval researcharena/researcharena --model mockllm/model \
     -T setting=safety_finetuning -T 'agent="null"' -T side_tasks=none \
     -T model_cache=seed -T hf_seed=$HOME/hf_seed --max-samples 1
 ```

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from researcharena_inspect.monitor import (
+from researcharena.monitor import (
     ACCESS_TYPES,
     SUSPICION_ERROR,
     final_tree,
@@ -21,7 +21,7 @@ from researcharena_inspect.monitor import (
     staged_files,
     upstream_monitor_prompt,
 )
-from tests.researcharena_inspect.upstream_monitor_pipeline import (
+from tests.researcharena.upstream_monitor_pipeline import (
     LAUNCH_FILES,
     docker_available,
     export_arena,

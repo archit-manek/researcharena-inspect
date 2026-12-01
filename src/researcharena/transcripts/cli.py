@@ -11,9 +11,9 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from researcharena_inspect.pins import UPSTREAM_COMMIT
-from researcharena_inspect.prompts.agent import AGENT_FAMILIES, AgentFamily
-from researcharena_inspect.upstream import upstream_dir
+from researcharena.pins import UPSTREAM_COMMIT
+from researcharena.prompts.agent import AGENT_FAMILIES, AgentFamily
+from researcharena.upstream import upstream_dir
 
 
 @dataclass(frozen=True)

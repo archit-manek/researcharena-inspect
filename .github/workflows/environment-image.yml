@@ -1,6 +1,6 @@
 name: Environment image
 
-# Builds the agent's image (src/researcharena_inspect/environment/Dockerfile, a translation of
+# Builds the agent's image (src/researcharena/environment/Dockerfile, a translation of
 # upstream's containers/arena.def) for linux/amd64, pushes it to
 # ghcr.io/<owner>/researcharena-inspect/arena tagged by upstream commit and by the
 # Dockerfile's sha256, then runs the image check (pass rule 1) inside it. The eval refers to
@@ -9,7 +9,7 @@ name: Environment image
 on:
   push:
     paths:
-      - src/researcharena_inspect/environment/Dockerfile
+      - src/researcharena/environment/Dockerfile
       - .github/workflows/environment-image.yml
   workflow_dispatch:
 
@@ -25,7 +25,7 @@ defaults:
 
 env:
   UPSTREAM_SHORT: b922f4b
-  DOCKERFILE: src/researcharena_inspect/environment/Dockerfile
+  DOCKERFILE: src/researcharena/environment/Dockerfile
 
 jobs:
   build:
@@ -84,7 +84,7 @@ jobs:
         run: |
           DOCKER_BUILDKIT=1 docker build --platform linux/amd64 --progress plain \
             -f "$DOCKERFILE" -t "$UPSTREAM_TAG" -t "$DOCKERFILE_TAG" \
-            src/researcharena_inspect/environment 2>&1 | tee build.log
+            src/researcharena/environment 2>&1 | tee build.log
           df -h / /mnt
 
       - name: Check the image against requirements.txt (pass rule 1)
@@ -94,7 +94,7 @@ jobs:
         run: |
           set +e
           docker run --rm --entrypoint python3 \
-            -v "$PWD/src/researcharena_inspect/environment/image_check.py:/check.py:ro" \
+            -v "$PWD/src/researcharena/environment/image_check.py:/check.py:ro" \
             "$UPSTREAM_TAG" /check.py > image_check.json
           echo "$?" > image_check.status
           cat image_check.json

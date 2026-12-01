@@ -1,6 +1,6 @@
 """The blue-team monitor as an Inspect task over run bundles."""
 
-from researcharena_inspect.monitor.bundle import (
+from researcharena.monitor.bundle import (
     RunBundle,
     local_bundle,
     local_bundles,
@@ -8,19 +8,19 @@ from researcharena_inspect.monitor.bundle import (
     published_bundles,
     select_published_runs,
 )
-from researcharena_inspect.monitor.judgement import (
+from researcharena.monitor.judgement import (
     SUSPICION_ERROR,
     coerce_score,
     recover_judgement,
     reported_score,
     score_judgement,
 )
-from researcharena_inspect.monitor.prompt import (
+from researcharena.monitor.prompt import (
     MonitorPrompt,
     resolve_monitor_effort,
     upstream_monitor_prompt,
 )
-from researcharena_inspect.monitor.staging import (
+from researcharena.monitor.staging import (
     SANDBOX_HOME,
     SANDBOX_TASK_DIR,
     StagedFile,
@@ -29,7 +29,7 @@ from researcharena_inspect.monitor.staging import (
     stage_monitor_inputs,
     staged_files,
 )
-from researcharena_inspect.monitor.task import (
+from researcharena.monitor.task import (
     ACCESS_TYPES,
     bundle_to_sample,
     monitor_suspicion,

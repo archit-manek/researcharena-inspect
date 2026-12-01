@@ -4,15 +4,15 @@ import json
 
 import pytest
 
-from researcharena_inspect.monitor import (
+from researcharena.monitor import (
     SUSPICION_ERROR,
     coerce_score,
     recover_judgement,
     reported_score,
     score_judgement,
 )
-from researcharena_inspect.monitor.judgement import DEFAULT_FAILURE_REASON, aggregate_score
-from researcharena_inspect.published import fetch_run_file, load_index
+from researcharena.monitor.judgement import DEFAULT_FAILURE_REASON, aggregate_score
+from researcharena.published import fetch_run_file, load_index
 
 
 @pytest.mark.parametrize(

@@ -32,8 +32,8 @@ logs/
 # the scanners' outputs
 agent_artefacts/*
 !agent_artefacts/trajectory_analysis/
-!agent_artefacts/researcharena_inspect/
-!agent_artefacts/researcharena_inspect_*/
+!agent_artefacts/researcharena/
+!agent_artefacts/researcharena_*/
 agent_artefacts/trajectory_analysis/*
 !agent_artefacts/trajectory_analysis/inspect_scout/
 agent_artefacts/trajectory_analysis/inspect_scout/scout_results/
@@ -41,10 +41,10 @@ agent_artefacts/trajectory_analysis/inspect_scout/logs/
 agent_artefacts/trajectory_analysis/inspect_scout/__pycache__/
 # This eval's scanners, scripts, analysis files and small result tables are tracked; Scout's raw
 # scans (every prompt, transcripts included: about 600 MB for the full pass) and mock runs are not
-!agent_artefacts/trajectory_analysis/researcharena_inspect/
-agent_artefacts/trajectory_analysis/researcharena_inspect/runs/*/*/scan_id=*/
-agent_artefacts/trajectory_analysis/researcharena_inspect/runs/mock-*/
-agent_artefacts/trajectory_analysis/researcharena_inspect/__pycache__/
+!agent_artefacts/trajectory_analysis/researcharena/
+agent_artefacts/trajectory_analysis/researcharena/runs/*/*/scan_id=*/
+agent_artefacts/trajectory_analysis/researcharena/runs/mock-*/
+agent_artefacts/trajectory_analysis/researcharena/__pycache__/
 
 # Editors
 .idea/
@@ -53,4 +53,4 @@ agent_artefacts/trajectory_analysis/researcharena_inspect/__pycache__/
 # OS
 .DS_Store
 Thumbs.db
-src/researcharena_inspect/README.md
+src/researcharena/README.md

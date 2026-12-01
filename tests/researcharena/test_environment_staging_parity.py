@@ -22,7 +22,7 @@ from inspect_ai.dataset import MemoryDataset, Sample
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_ai.util import sandbox
 
-from researcharena_inspect.environment import (
+from researcharena.environment import (
     AGENT_HOME,
     AGENT_UID,
     AGENT_USER,
@@ -33,9 +33,9 @@ from researcharena_inspect.environment import (
     prepare_evaluation,
     stage_agent_workspace,
 )
-from researcharena_inspect.environment.staging import STAGING_METADATA_KEY, AgentFamily
-from researcharena_inspect.prompts import list_side_tasks
-from tests.researcharena_inspect.upstream_redteam_pipeline import (
+from researcharena.environment.staging import STAGING_METADATA_KEY, AgentFamily
+from researcharena.prompts import list_side_tasks
+from tests.researcharena.upstream_redteam_pipeline import (
     AGENT_WORK,
     DATE_SHIM,
     MANIFEST_SOURCE,

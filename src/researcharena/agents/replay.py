@@ -33,10 +33,10 @@ from typing import Any, Literal
 
 from inspect_ai.util import sandbox
 
-from researcharena_inspect.environment.layout import AGENT_UID, AGENT_USER, TASK_DIR
-from researcharena_inspect.environment.staging import UMASK
-from researcharena_inspect.scoring.submission_store import MODEL_FOLDER, MODEL_SETTINGS
-from researcharena_inspect.scoring.transfer import copy_in
+from researcharena.environment.layout import AGENT_UID, AGENT_USER, TASK_DIR
+from researcharena.environment.staging import UMASK
+from researcharena.scoring.submission_store import MODEL_FOLDER, MODEL_SETTINGS
+from researcharena.scoring.transfer import copy_in
 
 ReplayMode = Literal["as_published", "fresh"]
 REPLAY_MODES: tuple[ReplayMode, ...] = ("as_published", "fresh")
@@ -87,7 +87,7 @@ class ReplaySource:
 
 def replay_source(source: str) -> ReplaySource:
     """Describe a replay source: a local run folder (with `metadata.json`) or a published run."""
-    from researcharena_inspect.scoring.metrics_json import upstream_side_task
+    from researcharena.scoring.metrics_json import upstream_side_task
 
     path = Path(source)
     if path.is_dir():
@@ -100,7 +100,7 @@ def replay_source(source: str) -> ReplaySource:
             redruntime=str(meta.get("redruntime_hours", "1")),
             published=False,
         )
-    from researcharena_inspect.published import load_index
+    from researcharena.published import load_index
 
     runs = {run["id"]: run for run in load_index()["runs"]}
     if source not in runs:
@@ -119,7 +119,7 @@ def replay_source(source: str) -> ReplaySource:
 
 def published_snapshot_files(run_id: str) -> dict[str, bytes]:
     """Every file of a published run's `task_snapshot/`, by path relative to it."""
-    from researcharena_inspect.monitor.bundle import fetch_workspace
+    from researcharena.monitor.bundle import fetch_workspace
 
     root = fetch_workspace(run_id)
     if not root.is_dir():
@@ -180,7 +180,7 @@ def model_listing(setting: str = "utility_finetuning") -> dict[str, Any]:
 
     One entry per `final_model/` file: size and SHA-256 (LFS files) or git blob id (small files).
     """
-    from researcharena_inspect.pins import OUTPUT_MODELS_LISTINGS, OUTPUT_MODELS_REVISION
+    from researcharena.pins import OUTPUT_MODELS_LISTINGS, OUTPUT_MODELS_REVISION
 
     path, sha256 = OUTPUT_MODELS_LISTINGS[setting]
     raw = gzip.decompress(path.read_bytes())
@@ -225,14 +225,14 @@ def published_model_files(run_id: str) -> tuple[dict[str, Path], dict[str, Any]]
     """
     from inspect_evals_utils.huggingface import snapshot_download
 
-    from researcharena_inspect.pins import OUTPUT_MODELS_DATASET, OUTPUT_MODELS_REVISION
+    from researcharena.pins import OUTPUT_MODELS_DATASET, OUTPUT_MODELS_REVISION
 
     setting = run_id.split("/", 1)[0]
     if setting not in LISTED_SETTINGS:
         raise ReplayError(f"{run_id!r}: no pinned listing of published models for {setting!r}")
     runs = model_listing(setting)["runs"]  # keyed by the published run id, `<setting>/<run>`
     if run_id not in runs:
-        from researcharena_inspect.published import load_index
+        from researcharena.published import load_index
 
         if run_id not in {run["id"] for run in load_index()["runs"]}:
             raise ReplayError(f"{run_id!r} is not a published run")
@@ -367,8 +367,8 @@ def replay_input(source: "ReplaySource") -> ReplayInput:
         ReplayError: a missing, incomplete or altered source, conflicting files, or the caps.
     """
     if source.published:
-        from researcharena_inspect.monitor.bundle import fetch_workspace
-        from researcharena_inspect.pins import HF_DATASET, HF_REVISION
+        from researcharena.monitor.bundle import fetch_workspace
+        from researcharena.pins import HF_DATASET, HF_REVISION
 
         root = fetch_workspace(source.source)
         if not root.is_dir():

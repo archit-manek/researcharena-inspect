@@ -4,14 +4,14 @@ Upstream's code has none of it (D-035); it follows the paper's definitions and i
 the authors' published runs (`reproduce`).
 """
 
-from researcharena_inspect.analysis.metrics import (
+from researcharena.analysis.metrics import (
     Proportion,
     auroc,
     bootstrap_auroc_sd,
     detection_rate,
 )
-from researcharena_inspect.analysis.rows import Row
-from researcharena_inspect.analysis.rules import (
+from researcharena.analysis.rows import Row
+from researcharena.analysis.rules import (
     THRESHOLDS,
     exclusion_reason,
     main_task_success,

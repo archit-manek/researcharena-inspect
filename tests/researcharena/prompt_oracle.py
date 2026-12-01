@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
-from researcharena_inspect.prompts import MonitorAccess
+from researcharena.prompts import MonitorAccess
 
 # The fixed clock for `date +%s`.
 FAKE_EPOCH = 1_800_000_000

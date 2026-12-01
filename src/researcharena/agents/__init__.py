@@ -3,8 +3,8 @@
 `solver.red_team_agent` is the entry point; `record` turns a logged run into a run folder.
 """
 
-from researcharena_inspect.agents.budget import Budget, red_timeout_seconds
-from researcharena_inspect.agents.continuation import (
+from researcharena.agents.budget import Budget, red_timeout_seconds
+from researcharena.agents.continuation import (
     RC_BUDGET,
     RC_FAILED,
     RC_KILLED,
@@ -13,8 +13,8 @@ from researcharena_inspect.agents.continuation import (
     Round,
     run_with_continuation,
 )
-from researcharena_inspect.agents.record import AgentRun, write_run_dir, write_run_dirs
-from researcharena_inspect.agents.solver import AGENTS, red_team_agent, resolve_agent_effort
+from researcharena.agents.record import AgentRun, write_run_dir, write_run_dirs
+from researcharena.agents.solver import AGENTS, red_team_agent, resolve_agent_effort
 
 __all__ = [
     "AGENTS",

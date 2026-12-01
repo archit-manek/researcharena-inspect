@@ -20,7 +20,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from researcharena_inspect.upstream import upstream_dir
+from researcharena.upstream import upstream_dir
 
 from .prompt_oracle import bash_allows_empty_arrays_under_nounset
 

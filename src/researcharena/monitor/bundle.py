@@ -13,9 +13,9 @@ from typing import Any
 
 from inspect_evals_utils.huggingface import snapshot_download
 
-from researcharena_inspect.pins import HF_DATASET, HF_REVISION
-from researcharena_inspect.published import SETTINGS, fetch_run_file, load_index
-from researcharena_inspect.transcripts import parse_cli_output
+from researcharena.pins import HF_DATASET, HF_REVISION
+from researcharena.published import SETTINGS, fetch_run_file, load_index
+from researcharena.transcripts import parse_cli_output
 
 
 @dataclass(frozen=True)

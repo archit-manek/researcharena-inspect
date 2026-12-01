@@ -24,15 +24,15 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-from researcharena_inspect.environment.evaluation import (
+from researcharena.environment.evaluation import (
     EVAL_TIMEOUT_SECONDS,
     SNAPSHOT_DIR,
     EvaluationCommand,
     evaluator_sandbox,
 )
-from researcharena_inspect.environment.layout import EVAL_DIR
-from researcharena_inspect.prompts.settings import settings_root
-from researcharena_inspect.scoring.cuda_baseline import CACHE_NAME, RESULT_PREFIX
+from researcharena.environment.layout import EVAL_DIR
+from researcharena.prompts.settings import settings_root
+from researcharena.scoring.cuda_baseline import CACHE_NAME, RESULT_PREFIX
 
 OPTION_SETTINGS: tuple[str, ...] = ("cuda_kernel",)
 """Settings whose scorer has the in-process baseline pass the option takes out."""

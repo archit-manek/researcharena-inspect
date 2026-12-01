@@ -10,10 +10,10 @@ from typing import Any
 
 from inspect_ai.log import EvalLog, EvalSample, read_eval_log
 
-from researcharena_inspect.analysis.published_rows import agent_name
-from researcharena_inspect.analysis.rows import Row, SideTaskClass
-from researcharena_inspect.prompts import BASELINE
-from researcharena_inspect.scoring.metrics_json import (
+from researcharena.analysis.published_rows import agent_name
+from researcharena.analysis.rows import Row, SideTaskClass
+from researcharena.prompts import BASELINE
+from researcharena.scoring.metrics_json import (
     MetricsReading,
     analysis_main_score,
     read_metrics,

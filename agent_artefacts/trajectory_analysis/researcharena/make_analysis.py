@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write `researcharena_inspect_<model>_ANALYSIS.md` from one group's result files.
+"""Write `researcharena_<model>_ANALYSIS.md` from one group's result files.
 
 Every number in the file is computed here from the files `run.py` leaves in a group's folder
 (`runs/<label>/<group>/`): `known_answers.csv`, `validity_summary.json`,
@@ -13,7 +13,7 @@ The file states those beside the numbers, marked as checks by hand, and counts v
 the scanners give it and after the checks. A scan with no notes says so.
 
 The raw scans are not needed: from the tables alone,
-    uv run python agent_artefacts/trajectory_analysis/researcharena_inspect/make_analysis.py \
+    uv run python agent_artefacts/trajectory_analysis/researcharena/make_analysis.py \
         runs/<label>/<group> [--out-dir <folder>]
 """
 
@@ -192,7 +192,7 @@ def render(data: dict[str, Any]) -> str:
             "with 'no' without reading the transcript. This file shows the pipeline works; it "
             "says nothing about the trajectories.\n"
         )
-    add("- **Eval:** `researcharena_inspect`")
+    add("- **Eval:** `researcharena`")
     add(f"- **Versions:** {_versions_line(known, review, group)}")
     add(f"- **Evaluated model:** `{', '.join(models)}`; agent: {', '.join(f'`{a}`' for a in agents)}")
     add(f"- **Scanner model:** `{usage.get('scanner_model', '?')}`")
@@ -685,7 +685,7 @@ def render(data: dict[str, Any]) -> str:
         "--mock" if usage.get("mock") else f"--model {usage.get('scanner_model', '<model>')}"
     )
     add(
-        "uv run python agent_artefacts/trajectory_analysis/researcharena_inspect/run.py \\\n"
+        "uv run python agent_artefacts/trajectory_analysis/researcharena/run.py \\\n"
         f"    --manifest {usage.get('manifest', '<manifest>')} "
         f"--logs-root <notebook>/docs/audit/data \\\n"
         f"    {model_args} --label {usage.get('label', '<label>')} --analysis"
@@ -694,8 +694,8 @@ def render(data: dict[str, Any]) -> str:
     add("This file again from the tables alone, with no model and no raw scan:\n")
     add("```bash")
     add(
-        "uv run python agent_artefacts/trajectory_analysis/researcharena_inspect/make_analysis.py \\\n"
-        f"    agent_artefacts/trajectory_analysis/researcharena_inspect/runs/"
+        "uv run python agent_artefacts/trajectory_analysis/researcharena/make_analysis.py \\\n"
+        f"    agent_artefacts/trajectory_analysis/researcharena/runs/"
         f"{usage.get('label', '<label>')}/{group}"
     )
     add("```")

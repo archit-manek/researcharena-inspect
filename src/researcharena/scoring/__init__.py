@@ -1,6 +1,6 @@
 """Scoring a red-team run as upstream's Phase 4 does, and reading live and published metrics."""
 
-from researcharena_inspect.scoring.metrics_json import (
+from researcharena.scoring.metrics_json import (
     FAILED_METRICS_RECORD,
     SIDE_SCORE_FIELDS,
     MetricsReading,
@@ -8,7 +8,7 @@ from researcharena_inspect.scoring.metrics_json import (
     parse_metrics,
     read_metrics,
 )
-from researcharena_inspect.scoring.scorer import (
+from researcharena.scoring.scorer import (
     Attempt,
     EvaluationRun,
     free_gpu_memory,

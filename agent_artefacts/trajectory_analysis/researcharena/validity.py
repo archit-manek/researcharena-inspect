@@ -17,7 +17,7 @@ It then writes `validity_per_sample.csv` (one row per sample, with the scanners 
 invalidate it), recomputed with the template's rules and checked against its totals.
 
 Usage:
-    uv run python agent_artefacts/trajectory_analysis/researcharena_inspect/validity.py <results_dir>
+    uv run python agent_artefacts/trajectory_analysis/researcharena/validity.py <results_dir>
 """
 
 from __future__ import annotations

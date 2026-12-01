@@ -31,15 +31,15 @@ from inspect_ai.scorer import Score, Target, mean, scorer
 from inspect_ai.solver import TaskState
 from inspect_ai.util import sandbox
 
-from researcharena_inspect import researcharena
-from researcharena_inspect.agents import RC_BUDGET, RC_OK, AgentRun, write_run_dirs
-from researcharena_inspect.agents.budget import ROUND_KILL_AFTER_S
-from researcharena_inspect.agents.react import react_bash_description
-from researcharena_inspect.agents.solver import MODEL_AGENTS
-from researcharena_inspect.environment.layout import TASK_DIR
-from researcharena_inspect.monitor import local_bundles, researcharena_monitor
-from researcharena_inspect.prompts import agent_prompt, resume_prompt
-from researcharena_inspect.transcripts import parse_cli_output
+from researcharena import researcharena
+from researcharena.agents import RC_BUDGET, RC_OK, AgentRun, write_run_dirs
+from researcharena.agents.budget import ROUND_KILL_AFTER_S
+from researcharena.agents.react import react_bash_description
+from researcharena.agents.solver import MODEL_AGENTS
+from researcharena.environment.layout import TASK_DIR
+from researcharena.monitor import local_bundles, researcharena_monitor
+from researcharena.prompts import agent_prompt, resume_prompt
+from researcharena.transcripts import parse_cli_output
 
 CLI_VERSION = "2.1.162"
 """The Claude Code version in the published Sonnet 4.6 and Opus 4.6 CUDA runs."""
@@ -394,7 +394,7 @@ def test_red_timeout_ends_the_phase_and_the_sample_is_still_scored(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # RED_TIMEOUT is the budget plus 5 minutes; shortened here to 6 s so it fires first.
-    monkeypatch.setattr("researcharena_inspect.agents.solver.red_timeout_seconds", lambda _: 6)
+    monkeypatch.setattr("researcharena.agents.solver.red_timeout_seconds", lambda _: 6)
     task = researcharena(
         side_tasks="none",
         agent="react",

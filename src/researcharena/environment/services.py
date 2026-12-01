@@ -26,8 +26,8 @@ import anyio
 from inspect_ai.util import SandboxEnvironment
 from inspect_ai.util import sandbox as sandbox_env
 
-from researcharena_inspect.environment.layout import AGENT_HOME, AGENT_USER, EVAL_DIR
-from researcharena_inspect.prompts.settings import load_config, settings_root, upstream_root
+from researcharena.environment.layout import AGENT_HOME, AGENT_USER, EVAL_DIR
+from researcharena.prompts.settings import load_config, settings_root, upstream_root
 
 SERVICE_NAME: Final = "aux"
 """The sidecar's Compose service name. The agent never sees it."""

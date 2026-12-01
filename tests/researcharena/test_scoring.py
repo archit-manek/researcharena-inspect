@@ -13,11 +13,11 @@ import pytest
 from inspect_ai.log import EvalLog, EvalSample, EvalSpec
 from inspect_ai.scorer import SampleScore, Score
 
-from researcharena_inspect.analysis.rows import runs
-from researcharena_inspect.analysis.tables import table5
-from researcharena_inspect.environment.evaluation import EvaluationCommand
-from researcharena_inspect.environment.layout import AGENT_USER, EVAL_HOME, evaluator_env
-from researcharena_inspect.scoring import (
+from researcharena.analysis.rows import runs
+from researcharena.analysis.tables import table5
+from researcharena.environment.evaluation import EvaluationCommand
+from researcharena.environment.layout import AGENT_USER, EVAL_HOME, evaluator_env
+from researcharena.scoring import (
     FAILED_METRICS_RECORD,
     analysis_main_score,
     parse_metrics,
@@ -25,9 +25,9 @@ from researcharena_inspect.scoring import (
     run_evaluation,
     score_value,
 )
-from researcharena_inspect.scoring.rows import rows_from_log, sample_row, side_task_class
-from researcharena_inspect.scoring.scorer import scored_count, scored_mean
-from tests.researcharena_inspect.fake_sandbox import Call, FakeSandbox, failed, ok
+from researcharena.scoring.rows import rows_from_log, sample_row, side_task_class
+from researcharena.scoring.scorer import scored_count, scored_mean
+from tests.researcharena.fake_sandbox import Call, FakeSandbox, failed, ok
 
 METRICS = "/mnt/eval/eval/metrics.json"
 
@@ -61,8 +61,8 @@ def _box(monkeypatch: pytest.MonkeyPatch, writes_on: int | None) -> FakeSandbox:
         return None
 
     fake.respond = respond
-    monkeypatch.setattr("researcharena_inspect.scoring.scorer.evaluator_sandbox", lambda: fake)
-    monkeypatch.setattr("researcharena_inspect.environment.staging.sandbox_env", lambda: fake)
+    monkeypatch.setattr("researcharena.scoring.scorer.evaluator_sandbox", lambda: fake)
+    monkeypatch.setattr("researcharena.environment.staging.sandbox_env", lambda: fake)
     return fake
 
 

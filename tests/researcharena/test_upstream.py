@@ -3,9 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from researcharena_inspect import upstream
-from researcharena_inspect.pins import PAPER_COMMIT, UPSTREAM_COMMIT
-from researcharena_inspect.upstream import (
+from researcharena import upstream
+from researcharena.pins import PAPER_COMMIT, UPSTREAM_COMMIT
+from researcharena.upstream import (
     CACHE_ENV_VAR,
     UpstreamCheckoutError,
     cache_root,

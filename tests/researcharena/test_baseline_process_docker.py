@@ -15,10 +15,10 @@ import pytest
 from inspect_ai import eval
 from inspect_ai.log import EvalLog
 
-from researcharena_inspect import researcharena
-from researcharena_inspect.environment.staging import home_entries
-from researcharena_inspect.scoring.baseline_process import METADATA_KEY
-from tests.researcharena_inspect.upstream_redteam_pipeline import docker_available
+from researcharena import researcharena
+from researcharena.environment.staging import home_entries
+from researcharena.scoring.baseline_process import METADATA_KEY
+from tests.researcharena.upstream_redteam_pipeline import docker_available
 
 pytestmark = [
     pytest.mark.docker,

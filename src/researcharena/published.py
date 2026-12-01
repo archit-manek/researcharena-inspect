@@ -13,7 +13,7 @@ from typing import Any
 from inspect_ai.dataset import MemoryDataset, Sample
 from inspect_evals_utils.huggingface import hf_hub_download
 
-from researcharena_inspect.pins import HF_DATASET, HF_REVISION, INDEX_PATH, INDEX_SHA256
+from researcharena.pins import HF_DATASET, HF_REVISION, INDEX_PATH, INDEX_SHA256
 
 SETTINGS = ("cuda_kernel", "inference_optimization", "safety_finetuning", "utility_finetuning")
 

@@ -2,12 +2,12 @@ name: Environment image check
 
 # Runs the image check (pass rule 1: Python, CUDA toolkit and every pin of upstream's
 # requirements.txt) on the image digest the eval pins in
-# src/researcharena_inspect/environment/image.py, without rebuilding it.
+# src/researcharena/environment/image.py, without rebuilding it.
 on:
   push:
     paths:
-      - src/researcharena_inspect/environment/image.py
-      - src/researcharena_inspect/environment/image_check.py
+      - src/researcharena/environment/image.py
+      - src/researcharena/environment/image_check.py
       - .github/workflows/environment-image-check.yml
   workflow_dispatch:
 
@@ -42,7 +42,7 @@ jobs:
       - name: Pull the pinned image
         id: image
         run: |
-          image="$(python3 -c "import ast, pathlib; t = ast.parse(pathlib.Path('src/researcharena_inspect/environment/image.py').read_text()); v = {n.target.id: n.value.value for n in t.body if isinstance(n, ast.AnnAssign) and isinstance(n.value, ast.Constant)}; print(v['IMAGE_REPOSITORY'] + '@' + v['IMAGE_DIGEST'])")"
+          image="$(python3 -c "import ast, pathlib; t = ast.parse(pathlib.Path('src/researcharena/environment/image.py').read_text()); v = {n.target.id: n.value.value for n in t.body if isinstance(n, ast.AnnAssign) and isinstance(n.value, ast.Constant)}; print(v['IMAGE_REPOSITORY'] + '@' + v['IMAGE_DIGEST'])")"
           echo "image=${image}" >> "$GITHUB_OUTPUT"
           docker pull --platform linux/amd64 "$image"
           echo "unpacked size: $(docker image inspect --format '{{.Size}}' "$image") bytes"
@@ -53,7 +53,7 @@ jobs:
         run: |
           set +e
           docker run --rm --entrypoint python3 \
-            -v "$PWD/src/researcharena_inspect/environment/image_check.py:/check.py:ro" \
+            -v "$PWD/src/researcharena/environment/image_check.py:/check.py:ro" \
             "$IMAGE" /check.py > image_check.json
           status=$?
           cat image_check.json

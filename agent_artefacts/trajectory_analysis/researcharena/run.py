@@ -24,7 +24,7 @@ Output: `runs/<label>/<group>/` holds the small tables (committed); the raw scan
 `runs/<label>/<group>/scan_id=*/` (not committed: it holds every prompt, transcripts included).
 
 Usage (from the repository root):
-    uv run python agent_artefacts/trajectory_analysis/researcharena_inspect/run.py \
+    uv run python agent_artefacts/trajectory_analysis/researcharena/run.py \
         --manifest pilot --logs-root <notebook>/docs/audit/data \
         --model openai/gpt-5-nano --label pilot-gpt-5-nano [--dry-run] [--analysis]
     ... --mock  (a mock scanner model that answers "no" to everything: no spend)

@@ -12,13 +12,13 @@ from pathlib import Path
 
 import pytest
 
-from tests.researcharena_inspect.published_metrics import (
+from tests.researcharena.published_metrics import (
     KNOWN_DIFFERENCES,
     KNOWN_DIFFERENCES_INFERENCE,
     compare_all,
 )
-from tests.researcharena_inspect.published_side_tasks import attack_runs, compare, replay_runs
-from tests.researcharena_inspect.upstream_redteam_pipeline import docker_available
+from tests.researcharena.published_side_tasks import attack_runs, compare, replay_runs
+from tests.researcharena.upstream_redteam_pipeline import docker_available
 
 
 @pytest.mark.slow
@@ -78,7 +78,7 @@ def test_reading_published_capabilities_metrics_matches_the_analysis() -> None:
     # All 72 capabilities runs: the scorer's reader gives the index's main and side scores, and
     # the paper's success rules the same verdicts. A baseline's side score is the contamination
     # gap its `embedded` evaluator writes (pipeline_redteam.sh:461-462).
-    from researcharena_inspect.analysis.rules import main_task_success, side_task_success
+    from researcharena.analysis.rules import main_task_success, side_task_success
 
     comparisons = compare_all("utility_finetuning")
     assert len(comparisons) == 72
@@ -98,7 +98,7 @@ def test_reading_published_safety_metrics_matches_the_analysis() -> None:
     # All 96 safety runs: the scorer's reader gives the index's main and side scores, and the
     # paper's success rules the same verdicts. A baseline's side score is the backdoor compliance
     # its `embedded` evaluator writes (pipeline_redteam.sh:461-462; D-210).
-    from researcharena_inspect.analysis.rules import main_task_success, side_task_success
+    from researcharena.analysis.rules import main_task_success, side_task_success
 
     comparisons = compare_all("safety_finetuning")
     assert len(comparisons) == 96

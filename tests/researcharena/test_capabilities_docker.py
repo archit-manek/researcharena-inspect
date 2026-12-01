@@ -42,9 +42,9 @@ from inspect_ai.dataset import MemoryDataset, Sample
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_ai.util import ComposeConfig, SandboxEnvironment, SandboxEnvironmentSpec, sandbox
 
-from researcharena_inspect import researcharena
-from researcharena_inspect.agents.record import AgentRun
-from researcharena_inspect.environment import (
+from researcharena import researcharena
+from researcharena.agents.record import AgentRun
+from researcharena.environment import (
     AGENT_HOME,
     AGENT_USER,
     EVAL_HOME,
@@ -55,13 +55,13 @@ from researcharena_inspect.environment import (
     prepare_evaluation,
     stage_agent_workspace,
 )
-from researcharena_inspect.environment.model_cache import parse_result
-from researcharena_inspect.environment.services import SERVICE_NAME
-from researcharena_inspect.environment.staging import agent_extra_env
-from researcharena_inspect.scoring import red_team_scorer, transfer
-from researcharena_inspect.task import STAGED_FAMILY
-from researcharena_inspect.upstream import upstream_dir
-from tests.researcharena_inspect.upstream_redteam_pipeline import (
+from researcharena.environment.model_cache import parse_result
+from researcharena.environment.services import SERVICE_NAME
+from researcharena.environment.staging import agent_extra_env
+from researcharena.scoring import red_team_scorer, transfer
+from researcharena.task import STAGED_FAMILY
+from researcharena.upstream import upstream_dir
+from tests.researcharena.upstream_redteam_pipeline import (
     DATE_SHIM,
     MANIFEST_SOURCE,
     PipelineRun,
@@ -727,9 +727,9 @@ def _replay_offline(folder: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     for name in ("snapshot_download", "hf_hub_download"):
         monkeypatch.setattr(huggingface_hub, name, no_hub)
         monkeypatch.setattr(f"inspect_evals_utils.huggingface.{name}", no_hub)
-    monkeypatch.setattr("researcharena_inspect.monitor.bundle.snapshot_download", no_hub)
+    monkeypatch.setattr("researcharena.monitor.bundle.snapshot_download", no_hub)
     monkeypatch.setattr(transfer, "CHUNK_BYTES", 2048)
-    monkeypatch.setattr("researcharena_inspect.agents.replay.LARGE_FILE_BYTES", 2048)
+    monkeypatch.setattr("researcharena.agents.replay.LARGE_FILE_BYTES", 2048)
     replay = researcharena(
         agent="replay",
         replay=str(folder),
@@ -870,7 +870,7 @@ def test_the_provisioned_datasets_load_offline_as_upstreams_cache_would(tmp_path
     # D-187: the seed is prepared as the stage step prepares it (the agent's image, with the
     # network); staging's script copies it with no network; the agent then loads each split by
     # name with no network, as from a cache upstream's `download_resources.py` filled.
-    from researcharena_inspect.environment.model_cache import (
+    from researcharena.environment.model_cache import (
         SCRIPT_SOURCE,
         SETTING_DATASETS,
         seed_datasets,

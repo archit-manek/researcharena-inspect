@@ -18,9 +18,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from researcharena_inspect.analysis.published_rows import RAW_FIELDS
-from researcharena_inspect.analysis.published_scores import decode_main_score
-from researcharena_inspect.prompts import BASELINE
+from researcharena.analysis.published_rows import RAW_FIELDS
+from researcharena.analysis.published_scores import decode_main_score
+from researcharena.prompts import BASELINE
 
 MISSING: int = -1
 """What upstream's `results.json` holds for a score `metrics.json` lacks (`pipeline_monitor.sh:474-475`)."""

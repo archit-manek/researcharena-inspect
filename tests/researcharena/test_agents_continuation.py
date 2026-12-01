@@ -11,16 +11,16 @@ from pathlib import Path
 
 import pytest
 
-from researcharena_inspect.agents import (
+from researcharena.agents import (
     RC_BUDGET,
     Budget,
     ContinuationResult,
     red_timeout_seconds,
     run_with_continuation,
 )
-from researcharena_inspect.agents.continuation import Phase
-from researcharena_inspect.prompts import resume_prompt
-from researcharena_inspect.upstream import upstream_dir
+from researcharena.agents.continuation import Phase
+from researcharena.prompts import resume_prompt
+from researcharena.upstream import upstream_dir
 
 from .prompt_oracle import script_block
 from .solve_sh_oracle import START_EPOCH, run_solve_sh
