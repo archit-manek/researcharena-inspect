@@ -80,7 +80,7 @@ The agent's reasoning means its thinking blocks, where the model's API returns t
 
 ## Usage
 
-Install the dependencies with `uv sync`, and put `ANTHROPIC_API_KEY` in your environment or in a `.env` file. Run a task by its package path, such as `researcharena/researcharena_monitor`, and view the logs with `uv run inspect view`.
+Install the dependencies with `uv sync`, and put `ANTHROPIC_API_KEY` in your environment or in a `.env` file. Run a task as `researcharena/<task>`, such as `researcharena/researcharena_monitor`, and view the logs with `uv run inspect view`. The agent task has the same name as the package, so it is `researcharena/researcharena`.
 
 ### The agent task needs a GPU; the monitor task doesn't
 
