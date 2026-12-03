@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This repo holds one Inspect AI evaluation, `researcharena-inspect`, as the Python package `researcharena` under `src/`. These notes are for coding agents working in it.
+This repo, `researcharena-inspect`, holds one Inspect AI evaluation as the Python package `researcharena` under `src/`. These notes are for coding agents working in it.
 
 ## Commands
 
