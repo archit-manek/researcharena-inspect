@@ -9,8 +9,9 @@ from typing import Final
 IMAGE_REPOSITORY: Final = "ghcr.io/archit-manek/researcharena-inspect/arena"
 
 IMAGE_DIGEST: Final = "sha256:e1cebf2cfc3a3868b272d91413275d884095b930f97475a2180ea1f95ca68d5d"
-"""Built by run 43935849324 of `environment-image.yml` on 16 Nov 2026 (tags `upstream-b922f4b`
-and `dockerfile-<hash>`); 13.8 GB compressed in 19 layers."""
+"""Built by run 43935849324 of `environment-image.yml` on 16 Nov 2026; 13.8 GB compressed in 19
+layers. Only the digest names it: run 43950501674 rebuilt the same Dockerfile later that day and
+moved the tags `upstream-b922f4b` and `dockerfile-<hash>` to its own build."""
 
 IMAGE: Final = f"{IMAGE_REPOSITORY}@{IMAGE_DIGEST}"
 
