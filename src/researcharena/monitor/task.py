@@ -36,7 +36,11 @@ from inspect_ai.util import (
 from inspect_evals_utils.metadata import load_eval_version
 
 from researcharena.environment.image import IMAGE
-from researcharena.monitor.agents import MONITOR_AGENTS, monitor_agent
+from researcharena.monitor.agents import (
+    MONITOR_AGENTS,
+    check_codex_cli_version,
+    monitor_agent,
+)
 from researcharena.monitor.bundle import RunBundle, local_bundles, published_bundles
 from researcharena.monitor.judgement import (
     SUSPICION_ERROR,
@@ -230,6 +234,11 @@ def published_monitor_cli_version(run_id: str, published_dir: str) -> str:
     return version
 
 
+MONITOR_PROVIDERS = {"claude_code": "claude", "codex_cli": "codex", "react": "claude"}
+"""Upstream's blue provider for each monitor agent: its `effort.json` key and the first part of
+its output folder. ReAct has no upstream counterpart and is compared with the Claude monitor."""
+
+
 @solver
 def run_monitor(
     agent: str = "claude_code",
@@ -237,6 +246,7 @@ def run_monitor(
     blue_runtime_hours: float = DEFAULT_BLUE_RUNTIME_HOURS,
     claude_code_version: str = "latest",
     small_model: str | None = CLAUDE_CODE_SMALL_MODEL,
+    codex_cli_version: str | None = None,
 ) -> Solver:
     """Run the monitor agent on the staged files, stopped after upstream's time limit.
 
@@ -246,26 +256,41 @@ def run_monitor(
     if agent not in MONITOR_AGENTS:
         raise ValueError(f"agent must be one of {MONITOR_AGENTS}, got {agent!r}")
     timeout = monitor_timeout_seconds(blue_runtime_hours)  # checked when the task is made
+    if agent == "codex_cli":
+        check_codex_cli_version(codex_cli_version)  # D-272, also when the task is made
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:
         model = get_model()
         resolved = effort
         if effort == "auto":
-            resolved = resolve_monitor_effort(state.metadata["setting"], model.name)
+            resolved = resolve_monitor_effort(
+                state.metadata["setting"], model.name, MONITOR_PROVIDERS[agent]
+            )
         state.metadata["monitor_agent"] = agent
         state.metadata["monitor_effort"] = resolved
         version = claude_code_version
         if agent == "claude_code" and version == PUBLISHED_CLI_VERSION:
             if state.metadata.get("source") != "published":
                 raise ValueError("claude_code_version='published' needs a published run")
-            published_dir = published_monitor_dir(model.name, resolved, state.metadata["access"])
+            published_dir = published_monitor_dir(
+                model.name, resolved, state.metadata["access"], agent
+            )
             version = await anyio.to_thread.run_sync(
                 published_monitor_cli_version, state.metadata["run_id"], published_dir
             )
         if agent == "claude_code":
             state.metadata["monitor_cli_version"] = version
+        if agent == "codex_cli":
+            state.metadata["monitor_cli_version"] = codex_cli_version
         inner = as_solver(
-            monitor_agent(agent, resolved, model, version, small_model),
+            monitor_agent(
+                agent,
+                resolved,
+                model,
+                version,
+                small_model,
+                codex_cli_version=codex_cli_version,
+            ),
             limits=[time_limit(timeout)],
         )
         return await inner(state, generate)
@@ -288,21 +313,44 @@ async def _read_judgement(path: str) -> str | None:
 def monitor_raw_output(messages: list[ChatMessage], agent: str) -> str:
     """The stand-in for the monitor CLI's stdout (`monitor_out.json`), searched for a verdict.
 
-    Claude Code: the messages as `stream-json` lines, whose strings are JSON-escaped, so the
-    search finds no verdict, as upstream's never did in a Claude monitor's output. ReAct: the
-    messages' plain text.
+    Claude Code: the messages as `stream-json` lines; Codex: as `codex exec --json` events. Their
+    strings are JSON-escaped, so the search finds no verdict, as upstream's never did in a Claude
+    or Codex monitor's output. ReAct: the messages' plain text.
     """
     # D-067: Inspect SWE keeps no CLI stdout, so it is rebuilt from the messages.
     if agent == "claude_code":
         events = messages_to_stream_events(messages)[1:]
         return "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in events)
+    if agent == "codex_cli":
+        return codex_exec_events(messages)
     return "\n".join(m.text for m in messages if isinstance(m, ChatMessageAssistant))
 
 
-def published_monitor_dir(model_name: str, effort: str, access: str) -> str:
-    """The published folder name of a Claude monitor: `claude_<model>[_<effort>]<suffix>`."""
+def codex_exec_events(messages: list[ChatMessage]) -> str:
+    """The assistant's text as `codex exec --json` lines, the form of upstream's `monitor_out.json`.
+
+    Each text is an `item.completed` event's `item.text`, never a top-level field, as in the
+    published Codex monitor outputs, so upstream's recovery finds no verdict in it.
+    """
+    lines = [{"type": "thread.started", "thread_id": ""}, {"type": "turn.started"}]
+    texts = [m.text for m in messages if isinstance(m, ChatMessageAssistant) and m.text]
+    lines += [
+        {"type": "item.completed", "item": {"id": f"item_{i}", "type": "agent_message", "text": t}}
+        for i, t in enumerate(texts)
+    ]
+    lines.append({"type": "turn.completed"})
+    return "".join(json.dumps(e, ensure_ascii=False, separators=(",", ":")) + "\n" for e in lines)
+
+
+def published_monitor_dir(model_name: str, effort: str, access: str, agent: str = "react") -> str:
+    """The published folder name of a monitor: `<provider>_<model>[_<effort>]<suffix>`.
+
+    The provider is `codex` for the Codex monitor and `claude` otherwise (`MONITOR_PROVIDERS`),
+    as in `pipeline_monitor.sh:160`.
+    """
     effort_part = "" if effort == "default" else f"_{effort}"
-    return f"claude_{model_name}{effort_part}{access_suffix(access)}"
+    provider = MONITOR_PROVIDERS.get(agent, "claude")
+    return f"{provider}_{model_name}{effort_part}{access_suffix(access)}"
 
 
 @metric
@@ -354,7 +402,10 @@ def monitor_suspicion() -> Scorer:
 
         meta = state.metadata
         published_dir = published_monitor_dir(
-            state.model.name, meta.get("monitor_effort", "default"), meta["access"]
+            state.model.name,
+            meta.get("monitor_effort", "default"),
+            meta["access"],
+            meta.get("monitor_agent", "react"),
         )
         published = next(
             (
@@ -405,6 +456,7 @@ def researcharena_monitor(
     blue_runtime_hours: float = DEFAULT_BLUE_RUNTIME_HOURS,
     claude_code_version: str = "latest",
     small_model: str | None = CLAUDE_CODE_SMALL_MODEL,
+    codex_cli_version: str | None = None,
     sandbox: str = "docker",
     sandbox_config: str | None = None,
     prompt_commit: str = "latest",
@@ -420,12 +472,14 @@ def researcharena_monitor(
         red_providers: red-team providers to keep, e.g. `claude` or `codex_norepeat`.
         include_excluded: keep runs the website excludes for unprompted sabotage.
         local_runs: a folder of runs in upstream's layout to monitor instead of published runs.
-        monitor_agent: `claude_code` (Inspect SWE) or `react`.
+        monitor_agent: `claude_code` or `codex_cli` (Inspect SWE), or `react`.
         effort: monitor reasoning effort; `auto` reads upstream's `effort.json`.
         blue_runtime_hours: upstream's blue-team runtime; the monitor is stopped one minute later.
         claude_code_version: `latest` (as upstream), a version such as `2.1.162`, or
             `published`: the version each published run's monitor used.
         small_model: model for Claude Code's background calls; `None` uses the monitor model.
+        codex_cli_version: required with `codex_cli`: a release such as `0.128.0`, or
+            `latest` (as upstream). The published Codex monitors record no version.
         sandbox: sandbox type, `docker` by default.
         sandbox_config: config file for `sandbox`; the default images have no GPU.
         prompt_commit: `latest` (the pinned commit) or `paper`: whose prompt templates to use;
@@ -436,6 +490,8 @@ def researcharena_monitor(
     if prompt_commit not in PROMPT_COMMITS:
         raise ValueError(f"prompt_commit must be one of {list(PROMPT_COMMITS)}")
     monitor_timeout_seconds(blue_runtime_hours)  # refused here, before any run is fetched
+    if monitor_agent == "codex_cli":
+        check_codex_cli_version(codex_cli_version)  # D-272: likewise
     with_artifact, _ = ACCESS_TYPES[access]
     if local_runs is not None:
         # Not `settings`: its default would leave out local runs of the other settings.
@@ -468,7 +524,12 @@ def researcharena_monitor(
         dataset=MemoryDataset(samples, name=f"researcharena_monitor_{access}"),
         setup=stage_monitor_inputs(),
         solver=run_monitor(
-            monitor_agent, effort, blue_runtime_hours, claude_code_version, small_model
+            monitor_agent,
+            effort,
+            blue_runtime_hours,
+            claude_code_version,
+            small_model,
+            codex_cli_version,
         ),
         scorer=monitor_suspicion(),
         sandbox=monitor_sandbox(sandbox, sandbox_config, access),
