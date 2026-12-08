@@ -39,5 +39,4 @@ def test_published_snapshots_differ_only_in_explained_ways() -> None:
                 continue
             assert d.kind in ALLOWED_FOR_STAGED, (run["id"], d)
             if d.kind == "harness file: an earlier public upstream version":
-                # The published config.py reads ARENA_SEED; upstream's 2f6523f renamed it.
                 assert d.path == "config.py", (run["id"], d)

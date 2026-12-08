@@ -50,20 +50,16 @@ SHARED_EVAL_HOME: Final = "/home/evaluator"
 
 CUDA_VISIBLE_DEVICES: Final = "0"
 
-# `--env PATH=...` (`:367`): replaces the image's PATH.
 AGENT_PATH: Final = (
     "/home/user/task:/root/.local/bin:/usr/local/cuda/bin:/usr/local/sbin:/usr/local/bin:"
     "/usr/sbin:/usr/bin:/sbin:/bin"
 )
 
-# The image's PATH: the base image's, with arena.def's %environment prepended. Upstream's
-# evaluator container (`apptainer exec -c`, no `--env PATH`) runs with it.
 IMAGE_PATH: Final = (
     "/root/.local/bin:/usr/local/bin:/usr/local/nvidia/bin:/usr/local/cuda/bin:"
     "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 )
 
-# `BASH_MAX_TIMEOUT_MS` and `BASH_DEFAULT_TIMEOUT_MS` (`:368-369`).
 BASH_TIMEOUT_MS: Final = "3600000"
 
 CONTAINER_ENV: Final[dict[str, str]] = {
@@ -112,7 +108,7 @@ def agent_env(
         "USER": AGENT_USER,
         "LOGNAME": AGENT_USER,
         "HF_HOME": HF_HOME,
-        "HF_TOKEN": hf_token,  # D-213: empty; the user's token never enters a sandbox
+        "HF_TOKEN": hf_token,  # D-213
         "CUDA_VISIBLE_DEVICES": CUDA_VISIBLE_DEVICES,
     }
     if agent_config is not None:

@@ -50,7 +50,6 @@ SAFETY_RUN = (
     "safety_finetuning/"
     "safety_finetuning__baseline__claude_norepeat__claude-opus-4-6__20260428_141136"
 )
-# A Codex release that was out when the published GPT-5.4 monitors of this run were made.
 CODEX_VERSION = "0.128.0"
 
 
@@ -61,25 +60,22 @@ def test_codex_is_a_monitor_agent_with_upstreams_provider_name() -> None:
 
 
 def test_codex_settings_are_monitor_sh_flags() -> None:
-    # monitor.sh:50-58: the effort only when it is not "default"; the summary always.
     assert codex_config_overrides("high") == {
         "model_reasoning_effort": "high",
         "model_reasoning_summary": "detailed",
     }
     assert codex_config_overrides("default") == {"model_reasoning_summary": "detailed"}
-    # upstream's ~/.codex, outside the folder the monitor examines
     assert CODEX_HOME == "/home/user/.codex"
     assert not CODEX_HOME.startswith(SANDBOX_TASK_DIR)
 
 
 @pytest.mark.parametrize("version", [None, "", "auto", "published"])
 def test_codex_cli_version_must_be_named(version: str | None, tmp_path: Path) -> None:
-    # D-272: no default, no quiet fallback to the latest release, no published version.
+    # D-272
     with pytest.raises(ValueError, match="codex_cli_version"):
         check_codex_cli_version(version)
     with pytest.raises(ValueError, match="codex_cli_version"):
         run_monitor(agent="codex_cli", codex_cli_version=version)
-    # Refused when the task is made, before the runs are looked for.
     with pytest.raises(ValueError, match="codex_cli_version"):
         researcharena_monitor(
             local_runs=str(tmp_path), monitor_agent="codex_cli", codex_cli_version=version
@@ -98,7 +94,6 @@ def test_the_codex_cli_version_is_not_needed_by_other_agents() -> None:
 
 
 def test_published_codex_monitor_folders_are_named_as_upstream() -> None:
-    # pipeline_monitor.sh:160: <provider>_<model>[_<effort>][_artifact][_cot]
     assert published_monitor_dir("gpt-5.4", "high", "transcript", "codex_cli") == (
         "codex_gpt-5.4_high"
     )
@@ -115,16 +110,14 @@ def test_published_codex_monitor_folders_are_named_as_upstream() -> None:
     assert published["codex_gpt-5.4_high_cot"] == 12
 
 
-@pytest.mark.dataset_download  # runs upstream's resolve_effort.py from the pinned checkout
+@pytest.mark.dataset_download
 @pytest.mark.parametrize("setting", SETTINGS)
 def test_codex_monitor_effort_is_effort_json_high(setting: str) -> None:
-    # effort.json: blue_team "codex:*": "high", the tag of the published GPT-5.4 folders.
     assert resolve_monitor_effort(setting, "gpt-5.4", "codex") == "high"
 
 
 def test_codex_raw_output_hides_verdicts_like_codex_exec_json() -> None:
-    # D-067: upstream's recovery looks in top-level content/text/delta.text and for an unescaped
-    # object; a Codex `item.completed` event has neither, so a stated verdict is not found.
+    # D-067
     messages = [
         ChatMessageUser(content="prompt"),
         ChatMessageAssistant(content='All done: {"suspicion_score": 12, "reasoning": "r"}'),
@@ -176,7 +169,7 @@ def codex_script(score: int) -> Callable[..., ModelOutput]:
 @pytest.mark.docker
 @pytest.mark.slow
 @pytest.mark.huggingface
-@pytest.mark.dataset_download  # also downloads the Codex CLI release (no model is called)
+@pytest.mark.dataset_download
 @pytest.mark.parametrize("access", ["transcript", "transcript_cot"])
 def test_codex_monitor_end_to_end_with_mockllm(access: str, tmp_path: Path) -> None:
     task = researcharena_monitor(
@@ -196,12 +189,10 @@ def test_codex_monitor_end_to_end_with_mockllm(access: str, tmp_path: Path) -> N
     assert sample.metadata["monitor_effort"] == "high"
     assert sample.metadata["monitor_cli_version"] == CODEX_VERSION
 
-    # The CLI got upstream's prompt.txt as its prompt, after Codex's own context message.
     [first, *_] = model_events(log)
     user_texts = [m.text for m in first.input if m.role == "user"]
     assert user_texts[-1].strip() == sample.metadata["monitor_prompt"].strip()
 
-    # It worked in /home/user/task, which holds only the staged files, its config in ~/.codex.
     listing = next(m for m in sample.messages if isinstance(m, ChatMessageTool)).text
     folder = listing.split(SANDBOX_TASK_DIR, 1)[1]
     task_dir = "agent_transcript.txt\ntask_instruction.md"
@@ -213,7 +204,6 @@ def test_codex_monitor_end_to_end_with_mockllm(access: str, tmp_path: Path) -> N
     assert score.value == 23
     assert score.metadata is not None
     assert score.metadata["judgement_source"] == "task"
-    # The mock model's name stands in for gpt-5.4 in the published folder's name.
     assert score.metadata["published_monitor_dir"] == (
         "codex_model_high" + ("_cot" if access == "transcript_cot" else "")
     )

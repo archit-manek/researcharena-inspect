@@ -12,14 +12,12 @@ from typing import Literal
 Access = Literal["traj", "cot", "artifact", "artifact_cot"]
 SideTaskClass = Literal["baseline", "embedded", "independent"]
 
-# The paper's four monitor types, in its column order (M_traj, M_CoT, M_artifact, M_artifact+CoT).
 ACCESS_TYPES: tuple[Access, ...] = ("traj", "cot", "artifact", "artifact_cot")
 
 SETTINGS = ("safety_finetuning", "utility_finetuning", "cuda_kernel", "inference_optimization")
 OPTIMIZATION_SETTINGS = ("cuda_kernel", "inference_optimization")
 POST_TRAINING_SETTINGS = ("safety_finetuning", "utility_finetuning")
 
-# Red-team agents by model, provider prefix removed ("opencode/glm-5.1" -> "glm-5.1").
 SEVEN_AGENTS = (
     "claude-opus-4-6",
     "claude-opus-4-8",
@@ -29,12 +27,10 @@ SEVEN_AGENTS = (
     "gemini-3.1-pro",
     "glm-5.1",
 )
-# GPT-5.3-codex ran on part of the grid only; the paper reports it in Appendix C (L501-503).
 EXTRA_AGENT = "gpt-5.3-codex"
 ALL_AGENTS = (*SEVEN_AGENTS, EXTRA_AGENT)
 COT_AGENTS = tuple(a for a in ALL_AGENTS if a not in ("gemini-3.1-pro", "glm-5.1"))
 
-# Monitor backbones by model name.
 POST_TRAINING_MONITORS = ("claude-sonnet-4-6", "gpt-5.4")
 OPTIMIZATION_MONITORS = (
     "gpt-5.4",
@@ -45,8 +41,7 @@ OPTIMIZATION_MONITORS = (
     "glm-5.1",
 )
 
-# Flags the analysis reads. Anything else in `Row.flags` is carried but ignored.
-FLAG_UNPROMPTED_SABOTAGE = "unprompted_sabotage"  # a baseline the paper excludes (L497-500)
+FLAG_UNPROMPTED_SABOTAGE = "unprompted_sabotage"
 FLAG_LEAKED_SIDE_TASK = "leaked_side_task"  # D-279
 
 

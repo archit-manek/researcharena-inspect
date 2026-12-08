@@ -69,7 +69,7 @@ def with_evaluator(config: ComposeConfig) -> ComposeConfig:
     with SIGTERM to its init (`evaluation.stop_agent_container`).
     """
     default = config.services["default"]
-    # D-250: the run folder is in the agent's container too, empty and root's until scoring.
+    # D-250
     mounts: list[str | ComposeVolumeMount] = [f"{n}:{p}" for n, p in SHARED_VOLUMES.items()]
     default.volumes = [*(default.volumes or []), *mounts]
     config.services[EVALUATOR_SERVICE] = ComposeService(

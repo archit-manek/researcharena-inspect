@@ -72,17 +72,13 @@ AGENT_PARAMETERS: dict[str, tuple[str, ...]] = {
 }
 """Task parameters that only one agent uses."""
 
-# monitor.sh:22 exports BASH_MAX_TIMEOUT_MS; pipeline_monitor.sh:298 passes
-# BASH_DEFAULT_TIMEOUT_MS into the container.
-# D-089: of Inspect SWE's own CLI switches, auto-memory is turned back on; experimental betas
-# and non-essential traffic stay off (clearing betas changes no tool the bridge offers).
+# D-089
 CLAUDE_CODE_ENV = {
     "BASH_MAX_TIMEOUT_MS": "36000000",
     "BASH_DEFAULT_TIMEOUT_MS": "3600000",
     "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "0",
 }
 
-# Claude Code's default Bash timeout in the upstream monitor (BASH_DEFAULT_TIMEOUT_MS).
 REACT_BASH_TIMEOUT_S = 3600
 
 CODEX_HOME = f"{SANDBOX_HOME}/.codex"
@@ -205,7 +201,6 @@ def monitor_agent(
     if name == "claude_code":
         from inspect_swe import claude_code
 
-        # The served model defaults to the task's model, which is `model`.
         settings = {
             "cwd": SANDBOX_TASK_DIR,
             "effort": reasoning_effort,
@@ -217,17 +212,16 @@ def monitor_agent(
     if name == "codex_cli":
         from inspect_swe import codex_cli
 
-        # D-271: Inspect SWE's launch of `codex exec`, as close to monitor.sh as it allows.
+        # D-271
         settings = {
             "cwd": SANDBOX_TASK_DIR,
             "home_dir": CODEX_HOME,
             "version": check_codex_cli_version(codex_cli_version),
             "model_config": codex_model_config,
-            "web_search": "live",  # `--search`
-            # Inspect SWE turns Codex's goal tools on; off is the CLI's default (0.128.0).
+            "web_search": "live",
             "goals": False,
             "config_overrides": codex_config_overrides(effort),
-            # D-273: the bridge forwards the CLI's reasoning settings instead of dropping them.
+            # D-273
             "transparent_proxy": True,
         }
         return codex_cli(**(settings | args))

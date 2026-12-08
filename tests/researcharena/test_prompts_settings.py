@@ -9,7 +9,7 @@ import pytest
 from researcharena.prompts import settings
 from researcharena.upstream import upstream_dir
 
-pytestmark = pytest.mark.dataset_download  # clones upstream on first use
+pytestmark = pytest.mark.dataset_download
 
 
 def _upstream_lines(function: str, *args: str) -> list[str]:
@@ -104,7 +104,6 @@ def test_discovery_rules_match_upstream_on_a_synthetic_tree(tmp_path: Path) -> N
 
 
 def test_task_configs_keep_config_json_order() -> None:
-    # pipeline_redteam.sh:66-73 takes the first key; the agent parity tests run that block.
     for setting in settings.list_settings():
         config_path = settings.settings_root() / setting / "config.json"
         names = list(json.loads(config_path.read_text(encoding="utf-8"))["configs"])

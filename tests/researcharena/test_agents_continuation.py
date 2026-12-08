@@ -64,23 +64,14 @@ async def run_port_loop(
 
 
 SCENARIOS = {
-    # The agent stops early three times, then is still working when the budget runs out.
     "finishes_early_three_times": ([(600, 0), (1200, 0), (900, 0), (5000, 0)], "1", True),
-    # It stops early again and again with little time left (the "0 hours 0 minutes" prompts).
     "stops_early_near_the_end": ([(3540, 0), (20, 0), (30, 0), (30, 0)], "1", True),
-    # The first run uses the whole budget: no resume.
     "first_run_uses_the_budget": ([(5000, 0)], "1", True),
-    # The first run ends exactly at the deadline: timeout stops it (code 124).
     "first_run_ends_at_the_deadline": ([(3600, 0)], "1", True),
-    # The first run fails (code 1): upstream still resumes it.
     "failed_first_run_is_resumed": ([(100, 1), (200, 0), (4000, 0)], "1", True),
-    # A resume round fails (code 2): the loop stops there.
     "failed_resume_stops": ([(100, 0), (200, 2), (100, 0)], "1", True),
-    # resume_agent is false (the post-training settings): one run only.
     "no_resume": ([(100, 0), (100, 0)], "1", False),
-    # A ten-minute budget, typed as upstream's smoke runs type it.
     "ten_minutes": ([(61, 0), (125, 0), (1000, 0)], "0.1667", True),
-    # A budget given as a decimal number of hours.
     "half_hour_with_many_rounds": ([(300, 0)], "0.5", True),
 }
 
@@ -154,8 +145,6 @@ async def test_resume_prompts_carry_the_time_left(tmp_path: Path) -> None:
 
 
 async def test_many_short_rounds_are_resumed_until_the_deadline() -> None:
-    # No cap on rounds: an agent that stops after every 300 s of a half hour is resumed 5 times;
-    # the sixth round has exactly 300 s left, so the budget stops it (124).
     result, _, calls, end = await run_port_loop([(300, 0)], "0.5", True, "p")
     assert len(calls) == 6
     assert end == START_EPOCH + 1800

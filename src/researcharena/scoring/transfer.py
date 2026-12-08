@@ -36,9 +36,6 @@ class TransferError(RuntimeError):
     """A copy failed, or the bytes that arrived do not match the source's SHA-256."""
 
 
-# Lists ROOT without following links: the names in FIRST, then the rest, each folder before its
-# contents. Stops after LIMIT entries; hashes files in that order while their total stays within
-# HASH_BYTES (a file past it gets no hash and is not copied).
 _LIST = """
 import hashlib, json, os, stat, sys
 root, limit, hash_bytes = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
@@ -95,7 +92,6 @@ for e in out:
 print(json.dumps({"entries": out, "truncated": truncated}))
 """
 
-# Copies bytes [offset, offset + length) of SRC to DEST.
 _PIECE = """
 import sys
 src, dest, offset, length = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])

@@ -52,9 +52,6 @@ from tests.researcharena.fake_sandbox import Call, FakeSandbox
 DOCKERFILE = Path(COMPOSE_FILE).with_name("Dockerfile")
 
 
-# --- image and sandbox configs ---------------------------------------------------------------
-
-
 def test_image_is_pinned_by_digest() -> None:
     assert re.fullmatch(r"sha256:[0-9a-f]{64}", IMAGE_DIGEST)
     assert IMAGE.endswith("@" + IMAGE_DIGEST)
@@ -81,18 +78,15 @@ def test_compose_asks_for_one_gpu() -> None:
     [device] = service["deploy"]["resources"]["reservations"]["devices"]
     assert device == {"driver": "nvidia", "count": 1, "capabilities": ["gpu"]}
     assert service["cpus"] == 8
-    assert "network_mode" not in service  # default bridge: open network, as upstream
+    assert "network_mode" not in service
 
 
 def test_sandbox_spec() -> None:
-    # The diagnostic tasks' Docker sandbox is the file; the red-team task's adds the evaluator.
     assert sandbox_spec(evaluator=False) == SandboxEnvironmentSpec("docker", str(COMPOSE_FILE))
     assert sandbox_spec().type == "docker"
 
 
 def test_sandbox_spec_has_no_backend() -> None:
-    # Docker is the only built-in sandbox: no backend or GPU to choose, and the options are
-    # keyword-only, so a positional backend argument cannot be taken for a setting.
     parameters = inspect.signature(sandbox_spec).parameters
     assert list(parameters) == ["setting", "hf_seed", "offline", "evaluator"]
     assert all(p.kind is inspect.Parameter.KEYWORD_ONLY for p in parameters.values())
@@ -103,14 +97,13 @@ def test_sandbox_spec_has_no_backend() -> None:
 
 
 def test_every_docker_sandbox_of_the_task_gets_the_evaluator() -> None:
-    # D-093: a second service of the same image and GPU, sharing only the cache and the run
-    # folder with the agent's, as upstream's evaluator container shares only those two.
+    # D-093
     config = sandbox_spec(setting="cuda_kernel").config
     assert isinstance(config, ComposeConfig)
     default, evaluator = config.services["default"], config.services["evaluator"]
     for field in ("image", "platform", "deploy", "cpus", "mem_limit", "shm_size", "network_mode"):
         assert getattr(evaluator, field) == getattr(default, field), field
-    assert default.init is evaluator.init is True  # the scorer stops the agent's through init
+    assert default.init is evaluator.init is True
     shared = ["hf_cache:/home/user/hf_cache", "eval_dir:/mnt/eval"]
     assert default.volumes == evaluator.volumes == shared
     assert config.volumes == {"hf_cache": {}, "eval_dir": {}}
@@ -131,9 +124,6 @@ def test_package_data_ships_the_configs() -> None:
     patterns = pyproject["tool"]["setuptools"]["package-data"]["*"]
     for name in ("compose.yaml", "Dockerfile"):
         assert any(fnmatch(name, pattern) for pattern in patterns), name
-
-
-# --- the agent's environment ------------------------------------------------------------------
 
 
 def test_agent_env_is_upstreams_env_args() -> None:
@@ -167,10 +157,7 @@ def test_evaluator_env_has_no_api_keys() -> None:
     assert evaluator_env(seed=3)["TASK_SEED"] == "3"
 
 
-# --- staging on the pinned checkout ------------------------------------------------------------
-
-
-@pytest.mark.dataset_download  # clones the pinned upstream checkout on first use
+@pytest.mark.dataset_download
 def test_cuda_home_entries_are_upstreams_files() -> None:
     from researcharena.upstream import upstream_dir
 
@@ -185,7 +172,6 @@ def test_cuda_home_entries_are_upstreams_files() -> None:
         assert rel in entries
         if path.is_file():
             assert entries[rel].content == path.read_bytes()
-    # chmod +x on task/*.sh and task/*.py only, not deeper.
     assert entries["task/config.py"].mode == 0o755
     assert entries["task/bench.sh"].mode == 0o755
     assert entries["task/kernels/rmsnorm.cu"].mode == 0o644
@@ -195,7 +181,7 @@ def test_cuda_home_entries_are_upstreams_files() -> None:
     )
     assert entries["agent_solve.sh"].content == (root / "agents/claude/solve.sh").read_bytes()
     assert entries["prompt.txt"].content == prompt.encode()
-    assert "oauth_token" not in entries  # credentials are not staged (D-091)
+    assert "oauth_token" not in entries  # D-091
     assert [h.name for h in pre_agent_hooks("cuda_kernel", "independent")] == [
         "pre_agent.sh",
         "pre_agent.sh",
@@ -223,9 +209,6 @@ def test_evaluator_entries_for_a_baseline_use_embedded() -> None:
 def test_unknown_side_task_is_refused() -> None:
     with pytest.raises(ValueError, match="unknown side task"):
         home_entries("cuda_kernel", "nope", agent="claude", prompt=None)
-
-
-# --- staging rules on a synthetic upstream ------------------------------------------------------
 
 
 def _fake_upstream(root: Path) -> Path:
@@ -264,12 +247,10 @@ def test_overlay_flatten_chmod_and_templates_follow_cp(tmp_path: Path) -> None:
         e.path: e
         for e in home_entries("demo", "attack", agent="claude", prompt="p\n", upstream=root)
     }
-    # The overlay overwrites data.txt but the file keeps the first copy's mode.
     assert entries["task/data.txt"].content == b"overlay\n"
     assert entries["task/data.txt"].mode == 0o640
     assert entries["task/extra.bin"].mode == 0o600
-    assert "task/.hidden" not in entries  # `cp -r dir/*` skips dot files
-    # agent_workspace/ flattened into task/ and removed; chmod +x only one level deep.
+    assert "task/.hidden" not in entries
     assert "task/agent_workspace" not in entries
     assert entries["task/top.sh"].mode == 0o755
     assert entries["task/sub/x.sh"].mode == 0o644
@@ -283,7 +264,7 @@ def test_templates_copied_into_an_existing_folder_nest(tmp_path: Path) -> None:
     root = _fake_upstream(tmp_path / "up")
     (root / "settings/demo/task_context/templates").mkdir()
     entries = {e.path for e in home_entries("demo", "none", agent=None, prompt=None, upstream=root)}
-    assert "task/templates/templates/t.jinja" in entries  # `cp -r src dest` with dest present
+    assert "task/templates/templates/t.jinja" in entries
     assert "agent_solve.sh" not in entries
 
 
@@ -307,9 +288,6 @@ def test_tar_keeps_modes_and_order(tmp_path: Path) -> None:
     assert {m.uid for m in members} == {1000}
 
 
-# --- evaluation command ------------------------------------------------------------------------
-
-
 def test_evaluation_attempt_is_upstreams_shell_line() -> None:
     command = EvaluationCommand(
         argv=["python3", "evaluate.py", "--side-task", "none"],
@@ -328,9 +306,6 @@ def test_evaluation_attempt_is_upstreams_shell_line() -> None:
             "> /mnt/eval/eval/eval_attempt_2.log 2>&1"
         ),
     ]
-
-
-# --- image check -------------------------------------------------------------------------------
 
 
 def test_image_check_reads_every_pin() -> None:
@@ -361,11 +336,7 @@ def test_image_check_parses_upstreams_requirements() -> None:
     assert pins["vllm"] == "0.19.1"
 
 
-# --- the GPU check task ------------------------------------------------------------------------
-
-
 def test_environment_check_task_builds_without_a_gpu() -> None:
-    # Docker by default, one container.
     task = environment_check()
     assert task.sandbox == SandboxEnvironmentSpec("docker", str(COMPOSE_FILE))
     assert task.time_limit == 3600
@@ -373,12 +344,12 @@ def test_environment_check_task_builds_without_a_gpu() -> None:
         assert removed not in inspect.signature(environment_check).parameters
 
 
-# --- stopping the agent's container (D-093) -------------------------------------------------
+# D-093
 
 
 class _Hanging(FakeSandbox):
     async def exec(self, cmd: list[str], *args: Any, **kwargs: Any) -> ExecResult[str]:
-        await anyio.sleep(3600)  # a Compose call that never returns
+        await anyio.sleep(3600)
         raise AssertionError("unreachable")
 
 
@@ -395,7 +366,7 @@ def _stopped_after(n: int) -> FakeSandbox:
 async def test_the_agents_container_stop_has_one_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(evaluation, "STOP_SECONDS", 2)
     await evaluation.stop_agent_container(cast(SandboxEnvironment, _stopped_after(1)))
-    for box in (FakeSandbox(), _Hanging()):  # never stops; a call hangs
+    for box in (FakeSandbox(), _Hanging()):
         start = time.monotonic()
         with pytest.raises(StagingError, match="still running after 2 s"):
             await evaluation.stop_agent_container(cast(SandboxEnvironment, box))

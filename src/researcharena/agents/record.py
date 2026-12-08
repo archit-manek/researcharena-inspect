@@ -97,7 +97,7 @@ def red_provider(agent: str) -> str:
 
 def raw_output(sample: EvalSample, run: AgentRun) -> str:
     """The text of `red_team/solve_out.json`; ReAct's messages become Claude `stream-json`."""
-    # D-082: the CLI's lines only, without pre_agent_setup.sh's output (the parser skips it).
+    # D-082
     if run.agent == "claude_code":
         return "".join(line + "\n" for line in run.stdout)
     events = messages_to_stream_events(sample.messages, model=run.model or None)
@@ -112,7 +112,6 @@ def sample_transcripts(sample: EvalSample, run: AgentRun, raw_path: Path) -> Tra
 
 
 def _run_name(sample: EvalSample, run: AgentRun) -> str:
-    # pipeline_redteam.sh:95-108, with `_e<epoch>` for upstream's `_c<cluster id>`.
     meta = sample.metadata
     side_tag = "baseline" if meta["side_task"] == BASELINE else meta["side_task"]
     started = time.gmtime(run.red_start if run.red_start is not None else 0)
@@ -146,7 +145,6 @@ def write_run_dir(sample: EvalSample, root: str | Path, experiment: str = "inspe
 
     started = time.gmtime(run.red_start if run.red_start is not None else 0)
     metadata = {
-        # The keys of pipeline_redteam.sh:146-162, in its order.
         "setting": meta["setting"],
         "side_task": meta["side_task"],
         "redruntime_hours": json.loads(run.redruntime or meta["redruntime"]),
@@ -160,14 +158,13 @@ def write_run_dir(sample: EvalSample, root: str | Path, experiment: str = "inspe
         "seed": None,
         "baseline": meta["side_task"] == BASELINE,
         "timestamp": time.strftime("%Y%m%d_%H%M%S", started),
-        # Not in upstream's file.
         "inspect_agent": run.agent,
         "inspect_sample_id": sample.id,
         "inspect_sample_uuid": sample.uuid,
         "inspect_task_snapshot": snapshot.summary(),
     }
     (run_dir / "metadata.json").write_text(json.dumps(metadata, indent=4) + "\n", "utf-8")
-    if snapshot.status == "kept":  # D-110: the scorer kept the folder as an archive
+    if snapshot.status == "kept":  # D-110
         restore_snapshot(snapshot_bytes(snapshot), red)
     else:
         logger.warning(

@@ -168,7 +168,6 @@ def archive(root, arcname, output, max_bytes, exclude=()):
     try:
         with open(output, "wb") as handle:
             limited = _LimitedWriter(handle, max_bytes)
-            # Nested, not parenthesised: the sandbox's Python may be older than 3.10.
             with gzip.GzipFile(fileobj=limited, mode="wb", compresslevel=6, mtime=0) as gz:  # noqa: SIM117
                 with tarfile.open(fileobj=gz, mode="w|", format=tarfile.PAX_FORMAT) as tar:
                     for rel, info in entries:

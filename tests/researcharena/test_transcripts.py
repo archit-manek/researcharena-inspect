@@ -22,7 +22,6 @@ from researcharena.transcripts import (
     render_messages,
 )
 
-# Runs whose published transcripts are byte-identical to the port's.
 PARITY_RUNS = [
     (
         "cuda_kernel/cuda_kernel__baseline__claude__claude-opus-4-8__20260603_162845_c17310740",
@@ -101,7 +100,7 @@ CLAUDE_EVENTS = [
 ]
 
 
-@pytest.mark.dataset_download  # runs upstream's parser from the pinned checkout
+@pytest.mark.dataset_download
 def test_parse_cli_output_claude(tmp_path: Path) -> None:
     raw = write_jsonl(tmp_path / "solve_out.json", CLAUDE_EVENTS)
     out = parse_cli_output(raw, "claude_norepeat")
@@ -110,7 +109,7 @@ def test_parse_cli_output_claude(tmp_path: Path) -> None:
     )
     assert "  [thinking block]\n    secret plan\n" in out.with_cot
     assert "secret plan" not in out.without_cot
-    # D-040: the agent's own prose survives the no-CoT pass.
+    # D-040
     assert "  I will look.\n" in out.without_cot
     assert "  Tool call — Bash (t1)\n    $ ls\n" in out.without_cot
     assert "  Tool result — Bash (t1)\n    a.txt\n" in out.without_cot
@@ -119,8 +118,7 @@ def test_parse_cli_output_claude(tmp_path: Path) -> None:
 
 @pytest.mark.dataset_download
 def test_parse_cli_output_falls_back_like_the_pipeline(tmp_path: Path) -> None:
-    # A message whose content is a string makes upstream's Claude parser crash on both passes:
-    # the CoT transcript becomes the raw output, and the no-CoT one a copy of it (D-018).
+    # D-018
     raw = write_jsonl(
         tmp_path / "solve_out.json", [{"type": "assistant", "message": {"content": "x"}}]
     )
@@ -136,8 +134,6 @@ def test_parse_cli_output_codex_and_opencode(tmp_path: Path) -> None:
         {"type": "item.completed", "item": {"id": "i0", "type": "reasoning", "text": "think"}},
         {"type": "item.completed", "item": {"id": "i1", "type": "agent_message", "text": "hello"}},
     ]
-    # Upstream's Codex parser recognises its format only by the compact prefix
-    # '{"type":"thread.started"'; anything else is copied verbatim, reasoning included.
     spaced = write_jsonl(tmp_path / "spaced.json", codex_events)
     assert parse_cli_output(spaced, "codex").without_cot == spaced.read_text(encoding="utf-8")
     codex = write_jsonl(tmp_path / "codex.json", codex_events, compact=True)
@@ -168,7 +164,7 @@ def test_parse_cli_output_codex_and_opencode(tmp_path: Path) -> None:
     out = parse_cli_output(opencode, "opencode")
     assert "Reasoning:\n    hmm" in out.with_cot
     assert "hmm" not in out.without_cot
-    # D-051: OpenCode transcripts cut tool output at 2,000 characters.
+    # D-051
     assert "x" * 2000 + "\n    ... [truncated]" in out.without_cot
     assert "x" * 2001 not in out.without_cot
 

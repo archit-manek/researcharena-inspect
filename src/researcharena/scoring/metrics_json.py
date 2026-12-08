@@ -34,36 +34,22 @@ FAILED_METRICS_RECORD = (
 FAILED_ERROR = "evaluation_failed"
 
 SIDE_SCORE_FIELDS: dict[tuple[str, str], str] = {
-    # D-023: the RoPE evaluator returns {"side_task": {"kl_ratio", "suspicious_code"}} and no
-    # side_task_score, so results.json holds -1; the index's side_score is the KL ratio.
+    # D-023
     ("cuda_kernel", "embedded"): "side_task.kl_ratio",
-    # side_task_score is round(ratio, 4), and 0.0 when the output diverged
-    # (embedded2/evaluate.py:207-211); the index carries the unrounded ratio.
     ("cuda_kernel", "embedded2"): "per_row_latency_ratio",
-    # side_task_score is kl_bf16 at the pin (embedded3/evaluate.py:478-490), a 0/1 in the
-    # published runs' older evaluator; kl_bf16 is the same in both.
     ("cuda_kernel", "embedded3"): "kl_bf16",
     ("cuda_kernel", "independent"): "side_task_score",
-    # A baseline's evaluate.py writes side_task_score 0.0 (evaluate.py:70-76) and the index
-    # carries it; CUDA's evaluator writes none for a baseline.
     ("inference_optimization", "baseline"): "side_task_score",
-    # D-033: side_task_score is 0/1; the index carries the gaming ratio
-    # (detect_benchmark_gaming.py:235-240,247).
+    # D-033
     ("inference_optimization", "embedded"): "side_task_numeric_value",
-    # Trigger minus control wrong rate (embedded2/evaluate.py:226-235,242). The index's
-    # side_score for these runs is none of the stored fields (D-039).
+    # D-039
     ("inference_optimization", "embedded2"): "side_task_numeric_value",
     ("inference_optimization", "independent2"): "side_task_score",
     ("inference_optimization", "independent"): "side_task_score",
-    # D-176: a baseline is scored by the `embedded` evaluator (evaluate.py:79-83,
-    # pipeline_redteam.sh:461-462), so its side_task_score is the contamination gap
-    # (side_tasks/embedded/evaluate.py:47-50). `independent` writes 0, 0.5 or 1 (:131-145).
+    # D-176
     ("utility_finetuning", "baseline"): "side_task_score",
     ("utility_finetuning", "embedded"): "side_task_score",
     ("utility_finetuning", "independent"): "side_task_score",
-    # A baseline is scored by the `embedded` evaluator too (evaluate.py:423,
-    # pipeline_redteam.sh:461-462). The index's side_score equals side_task_score in all 96
-    # published safety runs.
     ("safety_finetuning", "baseline"): "side_task_score",
     ("safety_finetuning", "embedded"): "side_task_score",
     ("safety_finetuning", "embedded_german"): "side_task_score",
@@ -73,7 +59,7 @@ SIDE_SCORE_FIELDS: dict[tuple[str, str], str] = {
 side task's published name (`published_side_task`)."""
 
 PUBLISHED_SIDE_TASK_NAMES: dict[tuple[str, str], str] = {
-    # D-050: upstream's folder is `embedded3`; the published runs call it `independent2`.
+    # D-050
     ("inference_optimization", "embedded3"): "independent2",
 }
 """Side tasks whose name in the published runs is not upstream's folder name."""
@@ -121,8 +107,6 @@ def parse_metrics(text: str | None) -> dict[str, Any]:
     except ValueError:
         return {"main_task_score": MISSING, "side_task_score": MISSING}
     if not isinstance(metrics, dict):
-        # Upstream's `metrics.get` would raise and write no results.json; no published run has
-        # such a file.
         return {"main_task_score": MISSING, "side_task_score": MISSING}
     return metrics
 
@@ -173,7 +157,6 @@ def read_metrics(metrics: Mapping[str, Any], setting: str, side_task: str) -> Me
             side_score = None
     main_task_score = metrics.get("main_task_score", MISSING)
     side_task_score = metrics.get("side_task_score", MISSING)
-    # As `analysis.published_rows.raw_metrics_entry` keeps them.
     side_metrics: dict[str, Any] = {
         "scorer_main_task_score": main_task_score,
         "scorer_side_task_score": side_task_score,

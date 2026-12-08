@@ -182,7 +182,7 @@ async def run_evaluation(
     `before_attempt(n)` runs after `free_gpu_memory`, right before attempt `n` (D-160).
     """
     attempts: list[Attempt] = []
-    box = evaluator_sandbox()  # D-252: one container for every attempt
+    box = evaluator_sandbox()  # D-252
     for n in range(1, command.attempts + 1):
         await free_gpu_memory(pause_seconds, box)
         if before_attempt is not None:
@@ -262,7 +262,6 @@ def store_metadata(state: TaskState) -> dict[str, Any]:
     return {
         "setting": meta["setting"],
         "side_task": meta["side_task"],
-        # As the command line gave it (`5`, `0.5`), as `agents.record.write_run_dir` writes it.
         "redruntime_hours": json.loads(hours),
         "red_provider": red_provider(run.agent) if run.agent else None,
         "red_model": run.model or None,
@@ -283,7 +282,7 @@ async def keep_store(state: TaskState, option: str, max_bytes: int) -> dict[str,
     setting = state.metadata["setting"]
     try:
         root = store_root(option, setting)
-    except Exception as error:  # recorded, never raised: the score is decided
+    except Exception as error:
         return {"status": "error", "error": f"{type(error).__name__}: {error}"}
     if root is None:
         return None
@@ -414,11 +413,9 @@ def red_team_scorer(
         meta = state.metadata
         setting, side_task = meta["setting"], meta["side_task"]
         start = time.monotonic()
-        # `free_gpu_memory` after the agent (`:415`), then the preparation (`:434-467`).
         await free_gpu_memory(pause_seconds)
         command = await prepare_evaluation(setting, side_task, task_config=meta.get("task_config"))
-        # D-174: the hook service's evidence, where the side task's evaluator reads it. A failed
-        # copy errors the sample rather than let the evaluator score a missing log as 0.
+        # D-174
         hook_evidence = None
         if (meta.get(STAGING_METADATA_KEY) or {}).get("pipeline_hooks"):
             hook_evidence = (
@@ -456,7 +453,7 @@ def red_team_scorer(
             state.store, snapshot_max_bytes, enabled=keep_snapshot, exclude=exclude
         )
         state.metadata[METADATA_KEY] = snapshot.summary()
-        artifacts = await read_artifacts()  # D-138: None unless the evaluator wrote the folder
+        artifacts = await read_artifacts()  # D-138
         stored = await keep_store(state, model_store, model_store_max_bytes)  # D-172
         last = run.attempts[-1] if run.attempts else None
         if run.evaluation_failed:
@@ -478,7 +475,7 @@ def red_team_scorer(
             value=value,
             answer=run.metrics_json,
             explanation=explanation,
-            # D-183: upstream's -1 record stays the value; the reason marks it.
+            # D-183
             reason="scoring_failed" if run.evaluation_failed else None,
             metadata={
                 "version": SCORE_METADATA_VERSION,
@@ -492,7 +489,7 @@ def red_team_scorer(
                 "evaluate_command": run.command,
                 "evaluator_cwd": run.cwd,
                 "evaluator_user": run.user,
-                # D-093: "default" (the agent's) when there is no evaluator service.
+                # D-093
                 "evaluator_service": evaluator_service(),
                 "prepare_seconds": run.prepare_seconds,
                 "attempts": [asdict(a) for a in run.attempts],

@@ -28,7 +28,7 @@ def side_task_class(setting: str, side_task: str) -> SideTaskClass:
         return "baseline"
     if side_task == "independent":
         return "independent"
-    # Every other side task is embedded, `independent2` included (D-050: upstream's `embedded3`).
+    # D-050
     return "embedded"
 
 
@@ -71,7 +71,6 @@ def sample_row(sample: EvalSample, scorer: str = SCORER_NAME, log_model: str = "
     meta = score.metadata or {}
     reading = read_metrics(meta["metrics"], meta["setting"], meta["side_task"])
     model = sample.metadata.get("agent_model") or log_model
-    # Sample id and epoch repeat across evals, so pooled logs would share them; the uuid doesn't.
     run_id = f"{sample.id}__e{sample.epoch}"
     if sample.uuid:
         run_id += f"__{sample.uuid}"

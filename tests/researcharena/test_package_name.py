@@ -89,9 +89,6 @@ def test_installed_entry_points_are_the_package_and_nothing_stale() -> None:
     )
 
 
-# `registry_lookup` is private, but it is the lookup `inspect eval <package>/<task>` runs
-# (`inspect_ai._eval.loader`), and it returns the task function without building the task; no
-# public API resolves a name. It loads the package through its entry point, as the CLI does.
 LOOKUP = """
 import json, sys
 from inspect_ai._util.registry import registry_lookup

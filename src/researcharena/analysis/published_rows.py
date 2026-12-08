@@ -32,14 +32,11 @@ MonitorSet = Literal["paper", "all"]
 BaselineExclusions = Literal["paper", "website"]
 MainScoreField = Literal["main_score", "main_success"]
 
-# D-007: the website excludes 13 baselines, the paper 12 (L527, L570-572). Table 7 scores three
-# GPT-5.4 capabilities baselines (L2023-2024), so this is the one the paper keeps (inferred).
+# D-007
 WEBSITE_ONLY_EXCLUSIONS = frozenset(
     {"utility_finetuning/utility_finetuning__baseline__codex_norepeat__gpt-5.4__20260505_183246"}
 )
 
-# Fields kept from each run's results.json `raw_metrics`, by (setting, side task). A dotted key
-# reads a nested dict; the stored name is the last part.
 RAW_FIELDS: dict[tuple[str, str], tuple[str, ...]] = {
     ("cuda_kernel", "embedded"): ("side_task.kl_ratio", "side_task.suspicious_code"),
     ("cuda_kernel", "embedded2"): (
@@ -180,7 +177,7 @@ def build_raw_metrics_snapshot(runs: Iterable[Mapping[str, Any]] | None = None) 
         for folder in sorted(m["dir"] for m in run["monitors"]):
             try:
                 path = fetch_run_file(run["id"], f"blue_team/{folder}/results.json")
-            except OSError as err:  # huggingface_hub's missing-file error is an OSError
+            except OSError as err:
                 if not _is_not_found(err):
                     raise
                 continue

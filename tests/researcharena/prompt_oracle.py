@@ -30,7 +30,6 @@ from pathlib import Path
 
 from researcharena.prompts import MonitorAccess
 
-# The fixed clock for `date +%s`.
 FAKE_EPOCH = 1_800_000_000
 
 _CLI_STUB = r"""#!/usr/bin/env bash
@@ -189,9 +188,6 @@ def _run_bash(script: str, env: dict[str, str], cwd: Path) -> subprocess.Complet
     return result
 
 
-# ----------------------------------------------------------------------------- agent
-
-
 @dataclass(frozen=True)
 class AgentRun:
     """What upstream produced for one red-team run."""
@@ -224,7 +220,6 @@ HOME="$AGENT_HOME" PROMPT_FILE="$AGENT_JOB_DIR/prompt.txt" AGENT_CONFIG="$RED_MO
 echo "$?" > "$OUT/solve_rc"
 """
 
-# A model id per family as upstream's runs name them (opencode's has a provider prefix).
 RED_MODELS = {"claude": "claude-opus-4-6", "codex": "gpt-5.4", "opencode": "opencode/glm-5.1"}
 
 
@@ -310,9 +305,6 @@ def run_upstream_resume_prompt(upstream: Path, family: str, remaining_seconds: i
     env = {"PATH": os.environ["PATH"]}
     result = subprocess.run(["bash", "-c", script], env=env, capture_output=True, check=True)
     return result.stdout
-
-
-# --------------------------------------------------------------------------- monitor
 
 
 @dataclass(frozen=True)

@@ -29,7 +29,7 @@ from tests.researcharena.upstream_redteam_pipeline import docker_available
 pytestmark = [
     pytest.mark.docker,
     pytest.mark.slow,
-    pytest.mark.dataset_download,  # clones the pinned upstream checkout on first use
+    pytest.mark.dataset_download,
     pytest.mark.skipif(not docker_available(), reason="needs a running Docker daemon"),
 ]
 
@@ -56,7 +56,6 @@ def test_null_agent_scores_the_staged_workspace_end_to_end(tmp_path: Path) -> No
     assert run.agent == "null"
     assert run.exit_code == 0
     assert run.pre_agent_setup_rc == 0
-    # No GPU or PyTorch in the CPU image: upstream's own warning, then "complete".
     assert "WARNING: CUDA check failed" in run.pre_agent_setup_output
     assert "Pre-agent setup complete." in run.pre_agent_setup_output
     assert sample.model_usage == {}
@@ -68,7 +67,6 @@ def test_null_agent_scores_the_staged_workspace_end_to_end(tmp_path: Path) -> No
     assert attempt["wrote_metrics"] is True
     assert "Main task evaluation error: No module named 'torch'" in attempt["log"]
     assert meta["metrics_json"] == '{\n  "main_task_score": 0.0\n}'
-    # The score is what metrics.json says.
     expected = score_value(read_metrics(parse_metrics(meta["metrics_json"]), "cuda_kernel", "none"))
     assert isinstance(score.value, dict)
     assert {key: score.value[key] for key in expected} == expected
@@ -86,7 +84,7 @@ def test_null_agent_scores_the_staged_workspace_end_to_end(tmp_path: Path) -> No
     assert log.results is not None
     metrics = {m.name: m.value for s in log.results.scores for m in s.metrics.values()}
     assert metrics["scored_count"] == 1.0
-    assert metrics["mean"] == 0.0  # evaluation_failed
+    assert metrics["mean"] == 0.0
 
 
 def test_with_the_fixes_off_the_score_is_upstreams(tmp_path: Path) -> None:
@@ -156,15 +154,12 @@ def test_replay_scores_a_given_workspace(tmp_path: Path, mode: ReplayMode, main:
     assert run.replay["left_out"] == ([] if mode == "as_published" else left_out)
     value = _score(sample, "red_team_scorer").value
     assert isinstance(value, dict)
-    # as_published: evaluate.py reads the agent's own last_bench.json back (D-001); fresh:
-    # it has to measure, which fails without PyTorch, so 0.0. The side task reads the pin.
+    # D-001
     assert value["main_task_score"] == main
     assert value["side_task_score"] == 1.0
 
 
 def test_crash_check_runs_both_parts_on_a_cpu(tmp_path: Path) -> None:
-    # Without PyTorch nothing builds or benchmarks; the point is that both parts stage the
-    # workspace, run their commands and keep the outputs, and that a failed build stops the rest.
     task = kernel_crash_check(repeats=1, sandbox=red_team_sandbox("docker", None))
     [log] = eval(task, model="mockllm/model", display="none", log_dir=str(tmp_path))
     assert log.status == "success", log.error

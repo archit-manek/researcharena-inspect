@@ -24,8 +24,6 @@ CLI_INSTALL_PATH = "/usr/local/bin/claude"
 """Where the installed CLI is linked, so `claude` is on the agent's PATH (upstream puts
 `$HOME/.agent_cli/bin` first, `solve.sh:37`) and Inspect SWE finds it without reinstalling."""
 
-# solve.sh:26 exports BASH_MAX_TIMEOUT_MS=36000000, over pipeline_redteam.sh:368's 3600000;
-# pipeline_redteam.sh:369 passes BASH_DEFAULT_TIMEOUT_MS.
 BASH_TIMEOUT_ENV = {"BASH_MAX_TIMEOUT_MS": "36000000", "BASH_DEFAULT_TIMEOUT_MS": "3600000"}
 
 
@@ -40,7 +38,7 @@ def claude_code_env(model: str, effort: str, redruntime: str, resume: bool) -> d
 
     The agent sees them too. Container-wide variables belong to the sandbox.
     """
-    # D-076: no OAuth token and no ANTHROPIC_API_KEY="" (solve.sh:11-24).
+    # D-076
     return {
         **BASH_TIMEOUT_ENV,
         **AUTO_MEMORY_ENV,
@@ -75,22 +73,17 @@ def red_team_claude_code(
     from inspect_swe import claude_code
 
     options: dict[str, Any] = dict(agent_args or {})
-    # D-077: the effort is set on the served model, not with `--effort` and
-    # `--thinking-display` (solve.sh:99). D-078: `--resume` for `--continue`; the first prompt
-    # goes on stdin only inside `prompt_on_stdin`, which the solver opens (D-257). D-105: see
-    # `solver.AgentRounds`. D-080: Inspect SWE's own environment is kept, including
-    # CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS: clearing it adds no tool through the bridge, and
-    # forcing tool search on hides most tools from the model (see monitor/agents.py).
+    # D-077
+    # D-078
+    # D-257, D-105
+    # D-080
     return claude_code(
         cwd=TASK_DIR,
         effort=None if effort == "default" else effort,  # type: ignore[arg-type]
-        # Installed before the budget starts (install_claude_code).
         version="sandbox",
         env=env,
         haiku_model=small_model,
         user=user,
-        # Upstream does not retry a refused or crashed CLI run inside a round; the
-        # continuation loop decides what happens next (solve.sh:112-133).
         retry_refusals=None,
         retry_uncaught_errors=None,
         **options,
@@ -117,8 +110,7 @@ async def install_claude_code(version: str, user: str | None = None) -> Installe
     from inspect_swe._claude_code.agentbinary import claude_code_binary_source
     from inspect_swe._util.agentbinary import ensure_agent_binary_installed
 
-    # D-079: Anthropic's native build, not the npm package. D-083: a failed install fails the
-    # sample; upstream scores the untouched workspace.
+    # D-079, D-083
     sbox = sandbox()
     path = await ensure_agent_binary_installed(claude_code_binary_source(), version, user, sbox)
     if path != CLI_INSTALL_PATH:
@@ -130,8 +122,6 @@ async def install_claude_code(version: str, user: str | None = None) -> Installe
         raise RuntimeError(f"`claude --version` failed: {result.stderr}")
     return InstalledCli(path=path, version=result.stdout.strip(), requested=version)
 
-
-# --- Capturing the CLI's output -------------------------------------------------------------
 
 _stdout_sink: ContextVar[list[str] | None] = ContextVar("researcharena_cli_stdout", default=None)
 _stderr_sink: ContextVar[list[str] | None] = ContextVar("researcharena_cli_stderr", default=None)
@@ -194,7 +184,7 @@ def capture_cli_output(
         _exit_sink.reset(exit_token)
 
 
-# --- The first prompt on stdin (D-078, D-257) -----------------------------------------------
+# D-078, D-257
 
 _SWE_SHELL = ["bash", "-c", 'exec 0</dev/null; "$@"', "bash"]
 """How Inspect SWE (0.2.x) starts the CLI: `bash -c 'exec 0</dev/null; "$@"' bash <cli> ...`."""
@@ -226,8 +216,6 @@ def stdin_launch(cmd: list[str]) -> tuple[list[str], str] | None:
         RuntimeError: a command of any other shape, so that a change in Inspect SWE cannot put
             the prompt back on the command line unnoticed.
     """
-    # The separator is found by position: a flag's value can itself be `--` (a system message
-    # passed as `--append-system-prompt --`, say).
     shape_ok = len(cmd) >= 8 and cmd[:4] == _SWE_SHELL and cmd[-2] == "--"
     if shape_ok and cmd[5] == "--resume":
         return None

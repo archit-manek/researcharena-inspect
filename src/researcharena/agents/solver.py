@@ -122,7 +122,7 @@ def model_output_seen() -> bool:
     """
     try:
         return transcript().history.find_last(_returned) is not None
-    except Exception:  # TranscriptHistoryUnavailableError, or the store's own error
+    except Exception:
         return True
 
 
@@ -269,8 +269,7 @@ class AgentRounds:
 
     async def __call__(self, phase: Phase, prompt: str, remaining: int) -> int:
         if phase == "resume":
-            # D-105: with no assistant message yet, Inspect SWE would reuse `--session-id`,
-            # which the CLI refuses, so the round gets a new agent and session.
+            # D-105
             if self.new_agent is not None and not any(
                 isinstance(m, ChatMessageAssistant) for m in self.state.messages
             ):
@@ -283,22 +282,20 @@ class AgentRounds:
         return await self._cli_round(phase, remaining, self.cli)
 
     async def _react_round(self, phase: Phase, remaining: int) -> int:
-        # D-081: no CLI to send SIGTERM; the round is cancelled at the deadline.
+        # D-081
         with apply_limits([time_limit(remaining)], catch_errors=True) as scope:
             try:
                 async with span(name=f"{self.name} {phase}", type="agent"):
                     self.state = await self.agent(self.state)
             except LimitExceededError:
-                raise  # a limit of the sample, not of this round
+                raise
             except Exception as ex:
-                # The loop decides what follows (solve.sh:105-133).
                 self.log.append(f"[agent] {phase} error: {ex!r}")
                 return RC_FAILED
         return RC_BUDGET if scope.limit_error is not None else RC_OK
 
     async def _cli_round(self, phase: Phase, remaining: int, cli: CliStop) -> int:
-        # D-081: `timeout --signal=TERM --kill-after=30s` (solve.sh:97) through sandbox execs,
-        # so each signal lands slightly late; then the round is cancelled.
+        # D-081
         launched = len(cli.exit_codes)
         stop: DeadlineStop | None = None
         error: Exception | None = None
@@ -329,15 +326,14 @@ class AgentRounds:
                     async with span(name=f"{self.name} {phase}", type="agent"):
                         self.state = await self.agent(self.state)
                 except Exception as ex:
-                    error = ex  # raised outside the task group, which would wrap it
+                    error = ex
                 tg.cancel_scope.cancel()
         ended = anyio.current_time()
         if isinstance(error, LimitExceededError):
-            raise error  # a limit of the sample, not of this round
+            raise error
         codes = cli.exit_codes[launched:]
         exit_code = codes[-1] if codes else None
         if stop is not None:
-            # `timeout` returns 124 once its limit has fired, whatever the CLI exits with.
             stop.cli_exit_code = exit_code
             stop.agent_error = None if error is None else repr(error)
             stop.ended_after_term_s = round(ended - term_time, 3)
@@ -345,11 +341,9 @@ class AgentRounds:
             self.deadline_stops.append(stop)
             return stop.rc
         if error is not None:
-            # The loop decides what follows (solve.sh:105-133).
             self.log.append(f"[agent] {phase} error: {error!r}")
             return exit_code or RC_FAILED
-        # D-084: Inspect SWE does not raise for a refusal's exit 1, so the code is read from
-        # the CLI itself, as upstream's AGENT_RC is.
+        # D-084
         return exit_code if exit_code is not None else RC_OK
 
 
@@ -416,17 +410,15 @@ def red_team_agent(
         result = ContinuationResult()
 
         keep = await list_processes()
-        # D-085: upstream's RED_START (pipeline_redteam.sh:350) also covers container start.
+        # D-085
         run.red_start = time.time()
-        # The container's `--env` values (pipeline_redteam.sh:359-369); credentials are not
-        # passed (D-076, D-091).
+        # D-076, D-091
         env = agent_env(
             redruntime=redruntime,
             resume_agent=resume,
             agent_config=model.name,
             agent_effort=resolved,
         )
-        # `AGENT_EXTRA_ENV_ARGS` from the `pipeline_pre_agent.sh` hooks (:371).
         env.update(agent_extra_env(meta))
         no_model_exit: int | None = None
 
@@ -455,7 +447,6 @@ def red_team_agent(
                 run.pre_agent_setup_output = setup.output
                 env["PATH"] = setup.path or env["PATH"]
                 if setup.path is None:
-                    # `source pre_agent_setup.sh && bash agent_solve.sh`: no agent at all.
                     log.append(
                         f"[agent] pre_agent_setup.sh exited {setup.returncode}; "
                         "the agent did not start"
@@ -472,7 +463,7 @@ def red_team_agent(
                         **replayed,
                         "provenance": given.provenance,
                     }
-                    if given.evidence is not None:  # D-172: a stored run's capture log
+                    if given.evidence is not None:  # D-172
                         run.replay["evidence"] = await replay_hook_evidence(
                             given.evidence, has_hooks=bool(agent_extra_env(meta))
                         )
@@ -532,7 +523,7 @@ def red_team_agent(
                     budget = Budget(redruntime)
                     run.budget_seconds = budget.total_seconds
                     run.budget_start = budget.start
-                    # D-078, D-257: Claude Code's first prompt on stdin, as upstream's.
+                    # D-078, D-257
                     with capture_cli_output(stdout, stderr, cli_exit_codes), prompt_on_stdin():
                         await run_with_continuation(
                             rounds,
@@ -581,7 +572,7 @@ def red_team_agent(
                         zip(CLAUDE_CODE_ONLY, (claude_code_version, small_model), strict=True)
                     ),
                 )
-        # D-108. Checked after the record is written, so the errored sample keeps it.
+        # D-108
         model_agent_ran = agent in MODEL_AGENTS or swe
         if fail_on_no_model_output and model_agent_ran and not model_output_seen():
             raise NoModelOutputError(no_model_output_message(run))

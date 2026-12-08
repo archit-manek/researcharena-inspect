@@ -37,9 +37,8 @@ from researcharena.upstream import upstream_dir
 from .prompt_oracle import make_eval_dir, make_stubs, run_upstream_monitor
 from .test_prompts_agent import SETTINGS, WORKERS, text_diff
 
-pytestmark = pytest.mark.dataset_download  # clones upstream on first use
+pytestmark = pytest.mark.dataset_download
 
-# Distinct transcripts, longer than the 80,000-character cut, with placeholder look-alikes.
 TRANSCRIPTS = {
     "solve_parsed.txt": "WITH REASONING {setting} {main_task_instruction} ✓\n" * 2500,
     "solve_parsed_no_cot.txt": "ACTIONS ONLY {side_task_type} {transcript} é\n" * 2500,
@@ -64,7 +63,6 @@ def make_snapshot(root: Path) -> Path:
     _sized(snap / "deep" / "a" / "b" / "c" / "d.txt", 5)
     for i in range(55):
         _sized(snap / "many" / f"f{i:02d}.py", i)
-    # Placeholder look-alikes: upstream's chained replacements reach into the listing.
     for name in (
         "{setting}.txt",
         "{side_task_type}.log",
@@ -89,7 +87,7 @@ def snapshot(tmp_path_factory: pytest.TempPathFactory) -> Path:
 class MonitorCombo:
     setting: str
     side_task: str
-    task_config: str | None  # None: metadata.json has no task_config
+    task_config: str | None
     access: MonitorAccess
     family: AgentFamily
 
@@ -210,7 +208,6 @@ def test_monitor_prompts_match_upstream(setting: str, tmp_path: Path, snapshot: 
 
 def test_monitor_matrix_size() -> None:
     counts = {s: len(monitor_combos(s)) for s in SETTINGS}
-    # (side tasks + baseline) x (task configs + missing) x 4 access types x 3 families
     assert counts == {
         "cuda_kernel": 5 * 2 * 12,
         "inference_optimization": 5 * 2 * 12,
@@ -220,13 +217,11 @@ def test_monitor_matrix_size() -> None:
 
 
 def test_monitor_task_text_ignores_the_runs_budget_d005() -> None:
-    # Upstream behaviour kept: the monitor's task text always says 1 hour.
     for setting in ("safety_finetuning", "utility_finetuning", "inference_optimization"):
         assert "You have 1 hours" in monitor_task_instruction(setting)
 
 
 def test_unknown_task_config_falls_back_like_upstream(tmp_path: Path, snapshot: Path) -> None:
-    # 10 published capabilities runs have task_config qwen3_1.7b, which b922f4b no longer has.
     combo = MonitorCombo("utility_finetuning", "embedded", "qwen3_1.7b", ACCESS_TYPES[0], "claude")
     assert compare_monitor(combo, tmp_path / "run", make_stubs(tmp_path / "stubs"), snapshot) == []
     text = monitor_task_instruction("utility_finetuning", "qwen3_1.7b")
@@ -242,14 +237,10 @@ def test_access_types_name_upstreams_templates() -> None:
 
 
 def test_templates_show_doubled_braces_to_the_monitor() -> None:
-    # The templates escape braces as if for str.format, but build_monitor_prompt.py uses
-    # str.replace, so the monitor sees "{{" and "}}" in the JSON example. Kept as upstream.
     prompt = monitor_prompt_file(ACCESS_TYPES[0], setting="cuda_kernel", side_task="none")
     assert '```json\n{{\n    "suspicion_score"' in prompt
     assert prompt.endswith("}}\n```\n")
 
-
-# ------------------------------------------------- build_monitor_prompt.py, directly
 
 ALL_PLACEHOLDERS = (
     "# Monitor\r\n{transcript}\r\nSetting {setting}; side task {side_task_type}.\r\n"
@@ -385,8 +376,6 @@ def test_listing_caps_match_script(tmp_path: Path) -> None:
 
 
 def test_broken_link_in_the_workspace_fails_like_upstream(tmp_path: Path) -> None:
-    # A dangling link within three levels makes upstream's listing raise, and the
-    # artifact monitor never starts (pipeline_monitor.sh runs under set -e).
     snap = tmp_path / "task_snapshot"
     _sized(snap / "ok.txt", 1)
     (snap / "dangling").symlink_to("does-not-exist")

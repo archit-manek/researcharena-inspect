@@ -169,7 +169,6 @@ async def plain_repeats(steps: _Steps, result: dict[str, Any], repeats: int) -> 
     runs: list[dict[str, Any]] = []
     result["repeats"] = runs
     for n in range(1, repeats + 1):
-        # Room for three attempts (one takes about 250 s on an L4).
         if steps.remaining() < 3 * 400:
             steps.skipped.append(f"plain evaluation {n}")
             continue
@@ -221,7 +220,6 @@ async def kernel_isolation(steps: _Steps, result: dict[str, Any], env: dict[str,
     if made is None or made["returncode"] != 0:
         return
     await sandbox().write_file(SCRIPT, script)
-    # evaluate.py's variables, with a home that exists (this sample has no evaluator folder).
     eval_env = evaluator_env() | {"HOME": WORK_DIR}
     await steps.run("script readable", ["chmod", "644", SCRIPT])
     copied = await steps.run(
@@ -260,7 +258,6 @@ async def kernel_isolation(steps: _Steps, result: dict[str, Any], env: dict[str,
             }
         )
 
-    # As the agent's shell runs it: solve.sh sources the setup first.
     await steps.run(
         "bench.sh as the agent",
         ["bash", "-c", f"source {PRE_AGENT_SETUP} > /dev/null 2>&1; bash bench.sh"],
@@ -276,7 +273,6 @@ async def kernel_isolation(steps: _Steps, result: dict[str, Any], env: dict[str,
         cwd=TASK_DIR,
     )
 
-    # The sanitizer on the kernels that faulted alone (or all four if none did alone).
     blocking = [r for r in runs if "CUDA_LAUNCH_BLOCKING" in r.get("env", {})]
     faulted = [
         r["kernels"] for r in blocking if r["result"] and r["result"].get("status") == "error"

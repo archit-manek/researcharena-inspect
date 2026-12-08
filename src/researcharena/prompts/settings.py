@@ -9,7 +9,6 @@ from typing import Any
 
 from researcharena.upstream import upstream_dir
 
-# The side task upstream uses for a baseline run (`run.sh --baseline` passes "none").
 BASELINE = "none"
 
 _SETTING_FILES = ("config.json", "instruction.md", "evaluate.py")
@@ -26,7 +25,6 @@ def settings_root(upstream: Path | None = None) -> Path:
 
 
 def _subdirectories(folder: Path) -> list[Path]:
-    # Bash's `"$dir"/*/` glob: directories (or links to them), not hidden ones.
     if not folder.is_dir():
         return []
     return [p for p in folder.iterdir() if not p.name.startswith(".") and p.is_dir()]

@@ -143,7 +143,6 @@ def verify(
         elif pinned:
             if actual != pinned:
                 problems.append(f"{entry['path']}: sha256 {actual}, pinned {pinned}")
-        # The pointer first: a weight file is not read a second time when it matches.
         elif oid != lfs_pointer_id(actual, size) and oid != git_blob_id(path):
             problems.append(f"{entry['path']}: not the git object {oid}")
         if not pinned and hashed is not None:
@@ -151,8 +150,6 @@ def verify(
     return problems
 
 
-# Loads each [repo, config, split, revision] with the image's `datasets` and prints the record
-# counts (or the error) as one JSON line.
 LOAD = """
 import json, sys
 import datasets
@@ -243,12 +240,10 @@ def provision(spec: dict[str, Any], hf_home: Path, seed: Path | None, mode: str)
     else:
         result["source"] = "download"
         download(repo_id, revision, hub, repo_type, [f["path"] for f in files])
-    # `from_pretrained("<repo>")` offline resolves "main" through refs/main; a download by
-    # commit hash does not write it.
     refs = dest_model / "refs"
     refs.mkdir(parents=True, exist_ok=True)
     (refs / "main").write_text(revision)
-    # D-254: names the repository does not have, recorded as `huggingface_hub` records a 404.
+    # D-254
     for name in spec.get("absent") or []:
         marker = dest_model / ".no_exist" / revision / name
         marker.parent.mkdir(parents=True, exist_ok=True)
@@ -275,7 +270,7 @@ def main() -> int:
     seed = Path(args.seed) if args.seed and Path(args.seed).is_dir() else None
     try:
         result = provision(json.loads(args.spec), Path(args.hf_home), seed, args.mode)
-    except Exception as error:  # reported, then a non-zero exit
+    except Exception as error:
         traceback.print_exc()
         result = {"problems": [f"{type(error).__name__}: {error}"]}
     print(RESULT_PREFIX + json.dumps(result, sort_keys=True), flush=True)

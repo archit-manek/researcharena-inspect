@@ -31,10 +31,9 @@ OTHER_AGENTS = sorted(set(swe_agents()) - {"claude_code", "codex_cli"})
 
 
 def test_every_agent_inspect_swe_registers_is_a_monitor_agent() -> None:
-    registered = set(inspect_swe._registry.__all__)  # the module of its `inspect_ai` entry point
+    registered = set(inspect_swe._registry.__all__)
     assert set(swe_agents()) == registered
     assert set(MONITOR_AGENTS) == registered | {"react"}
-    # Inspect SWE 0.2.72's agents.
     assert {"claude_code", "codex_cli", "gemini_cli", "opencode", "kimi_code"} <= registered
     assert {"mini_swe_agent", "antigravity"} <= registered
 
@@ -180,6 +179,6 @@ def test_opencode_is_compared_with_upstreams_opencode_monitors() -> None:
     assert published_monitor_dir("glm-5.1", "default", "transcript", "opencode") in folders
 
 
-@pytest.mark.dataset_download  # runs upstream's resolve_effort.py from the pinned checkout
+@pytest.mark.dataset_download
 def test_opencode_effort_auto_is_effort_jsons_default() -> None:
     assert resolve_monitor_effort("cuda_kernel", "glm-5.1", "opencode") == "default"

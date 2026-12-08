@@ -81,7 +81,7 @@ def _round(messages: list[ChatMessage]) -> int:
 def listing_agent(messages, tools, tool_choice, config) -> ModelOutput:
     """Lists the processes once in round 0 and once in round 1, and stops after each."""
     if "Bash" not in {t.name for t in tools}:
-        return ModelOutput.from_content("mockllm/model", "ok")  # Claude Code's side calls
+        return ModelOutput.from_content("mockllm/model", "ok")
     n = _round(messages)
     last_user = max(i for i, m in enumerate(messages) if isinstance(m, ChatMessageUser))
     answered = any(m.role == "assistant" for m in messages[last_user:])
@@ -104,7 +104,7 @@ def marked_task(cli_version: str):
         agent="claude_code",
         redruntime=BUDGET_HOURS,
         claude_code_version=cli_version,
-        small_model=None,  # the mock model answers Claude Code's background calls too
+        small_model=None,
         sandbox="docker",
         scorer=nothing(),
     )
@@ -149,7 +149,6 @@ def test_no_process_shows_the_prompt(marked_run) -> None:
     sample, run = _sample(log)
     assert run.cli_version == f"{version} (Claude Code)"
     found = listings(sample)
-    # One listing in the first round, one in the first resumed round.
     assert len(found) == 2, [r["phase"] for r in run.rounds]
     first, resumed = found
     assert "--session-id" in first
@@ -157,10 +156,7 @@ def test_no_process_shows_the_prompt(marked_run) -> None:
     for listing in found:
         for text in (TOP_MARKER, SIDE_MARKER, SIDE_TEXT):
             assert text not in listing, (version, text, listing)
-        # The CLI was listed: the command line without the prompt.
         assert "--output-format stream-json --verbose" in listing
-    # Resumed, the CLI has its continuation prompt as an argument, as upstream's
-    # `claude --continue "<prompt>"` has (solve.sh:121); nothing else of the conversation.
     assert run.rounds[1]["prompt"] in resumed
 
 
@@ -178,16 +174,11 @@ def test_the_model_gets_the_prompt_byte_for_byte(marked_run) -> None:
         if isinstance(e, ModelEvent) and "Bash" in {t.name for t in e.tools}
     ]
     first_user = next(m for m in main_calls[0].input if isinstance(m, ChatMessageUser))
-    # Claude Code puts its <system-reminder> blocks before the prompt in the same message;
-    # the rest is the prompt, exactly, and nothing else.
     texts = [t for t in _texts(first_user) if not t.startswith("<system-reminder>")]
     assert texts == [prompt]
-    # The log's sample input and the conversation the run leaves are the prompt too.
     first_message = next(m for m in sample.messages if isinstance(m, ChatMessageUser))
     assert prompt in _texts(first_message)
 
-
-# --- A CLI that exits without reading its stdin --------------------------------------------
 
 EARLY_EXIT_CLI = "/tmp/early_exit_cli"
 READING_CLI = "/tmp/reading_cli"
@@ -197,7 +188,6 @@ ENV_MARKER = "QX7-ENV-MARKER-77D1"
 STAND_INS = {
     EARLY_EXIT_CLI: "#!/bin/sh\necho early-stderr >&2\nexit 42\n",
     READING_CLI: "#!/bin/sh\nsha256sum\n",
-    # Its stdin's digest, its own PROMPT and whether the prompt is in its environment.
     ENV_CLI: (
         "#!/bin/sh\n"
         "echo \"$(sha256sum | cut -d' ' -f1)\"\n"
@@ -296,19 +286,15 @@ def test_the_prompt_is_in_no_environment_whatever_is_inherited(launches, inherit
     digest = hashlib.sha256(ENV_PAYLOAD.encode()).hexdigest()
     prompt_var = INHERITED[inherited].get("PROMPT", "unset")
     assert result == {
-        "stdout": f"{digest}\nPROMPT={prompt_var}\nclean\n",  # an inherited PROMPT unchanged
+        "stdout": f"{digest}\nPROMPT={prompt_var}\nclean\n",
         "stderr": "",
         "code": 0,
     }
 
 
 def test_inherited_pipefail_does_not_change_the_cli_status(launches) -> None:
-    # The CLI reads 13 bytes of the prompt and exits 0; the writer then gets SIGPIPE.
     for result in launches["pipefail"]:
         assert result == {"stdout": "", "stderr": "", "code": 0}
-
-
-# --- A first round that runs into the budget ----------------------------------------------
 
 
 def working_agent(messages, tools, tool_choice, config) -> ModelOutput:
@@ -351,11 +337,9 @@ def test_a_first_round_at_the_budget_is_stopped_as_before(budget_run: EvalSample
     run = budget_run.store_as(AgentRun)
     assert [(r["phase"], r["rc"]) for r in run.rounds] == [("exec", RC_BUDGET)]
     [stop] = run.deadline_stops
-    # SIGTERM went to the CLI (and its own children), not to the shell that launched it.
     assert any("/usr/local/bin/claude --session-id" in line for line in stop["terminated"])
     assert not any('"$(cat)" | "$@"' in line for line in stop["terminated"])
     assert not stop["killed_after_grace"]
-    # The CLI's own exit code came back through the shell (it exits on SIGTERM).
     assert stop["cli_exit_code"] in (0, 143)
     assert budget_run.scores is not None
     [score] = budget_run.scores.values()

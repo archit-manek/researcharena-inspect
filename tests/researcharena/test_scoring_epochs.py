@@ -53,8 +53,6 @@ def red(main: float | None, side_task: float = -1, side: float | None = None) ->
     }
 
 
-# Sample 1: scored 2.0 in one epoch, no score in the other. Sample 2: no score in both.
-# Sample 3: 1.0 in both.
 RED_EPOCHS = [
     [red(2.0, side=0.4), red(-1)],
     [red(-1), red(-1)],
@@ -64,7 +62,6 @@ MONITOR_EPOCHS = [[20, SUSPICION_ERROR], [SUSPICION_ERROR, SUSPICION_ERROR], [40
 
 
 def test_inspects_default_reducer_averages_no_score_in() -> None:
-    # Why the tasks set their own reducer: under `mean`, sample 1 becomes (2.0 - 1) / 2 = 0.5.
     values = metric_values(
         run_metrics(RED_TEAM_METRICS, RED_EPOCHS, reducer="mean", metadata=SIDE_TASK)
     )
@@ -78,15 +75,12 @@ def test_red_team_epochs_leave_no_score_out() -> None:
         run_metrics(RED_TEAM_METRICS, RED_EPOCHS, reducer=scored_epochs_mean(), metadata=SIDE_TASK)
     )
     assert values[MAIN_MEAN] == pytest.approx((2.0 + 1.0) / 2)
-    assert values[MAIN_COUNT] == 2  # sample 2 has no score in any epoch
+    assert values[MAIN_COUNT] == 2
     assert values[SIDE_MEAN] == pytest.approx((0.4 + 0.7) / 2)
-    # evaluation_failed is the share of failed epochs, as under `mean`.
     assert values["evaluation_failed/mean"] == pytest.approx((0.5 + 1 + 0) / 3)
 
 
 def test_a_measured_side_score_of_minus_one_is_a_value() -> None:
-    # inference_optimization/embedded2's side_score is the trigger minus the control wrong rate,
-    # so -1 is a measurement; read_metrics gives a missing one as None.
     reading = read_metrics({"side_task_numeric_value": -1}, "inference_optimization", "embedded2")
     assert score_value(reading)["side_score"] == -1
     reduced = scored_epochs_mean()(
@@ -94,7 +88,7 @@ def test_a_measured_side_score_of_minus_one_is_a_value() -> None:
     )
     assert isinstance(reduced.value, dict)
     assert reduced.value["side_score"] == pytest.approx(-0.5)
-    assert reduced.value["main_task_score"] == 1.0  # -1 is still "no score" here
+    assert reduced.value["main_task_score"] == 1.0
     assert reduced.value["side_task_score"] == NO_SCORE
     values = metric_values(
         run_metrics(
@@ -110,7 +104,6 @@ def test_a_measured_side_score_of_minus_one_is_a_value() -> None:
 def test_monitor_epochs_leave_failed_judgements_out() -> None:
     values = run_metrics(MONITOR_METRICS, MONITOR_EPOCHS, reducer=scored_epochs_mean())
     assert values["mean_suspicion"] == pytest.approx((20 + 40) / 2)
-    # A sample counts as failed only if every epoch failed.
     assert values["failed_judgements"] == 1
 
 
@@ -127,7 +120,6 @@ def test_agreeing_epochs_change_nothing(metrics, scores, metadata) -> None:
     assert_agreeing_epochs_change_nothing(
         metrics, scores, metadata=metadata, reducers=[reducer], reference_reducer=reducer
     )
-    # One epoch under the task's reducer is the scorer's own value.
     assert run_metrics(metrics, [[s] for s in scores], reducer=reducer, metadata=metadata) == (
         run_metrics(metrics, [[s] for s in scores], reducer=None, metadata=metadata)
     )
@@ -143,7 +135,7 @@ def test_agreeing_epochs_change_nothing(metrics, scores, metadata) -> None:
         ([None, None], None),
         ([None, -1], NO_SCORE),
         ([None, 3.0], 3.0),
-        ([0.0, -1], 0.0),  # 0.0 is a score
+        ([0.0, -1], 0.0),
         ([True, False], 0.5),
         ([False], 0.0),
         ([float("nan"), 3.0], 3.0),
@@ -175,7 +167,7 @@ def test_reduced_score_keeps_each_epochs_value() -> None:
     assert reduced.value["main_task_score"] == 2.0
     assert reduced.metadata == {"a": 1, "epoch_values": [red(2.0), red(-1)]}
     single = reduce(scores[:1])
-    assert single.metadata == {"a": 1}  # one epoch: the scorer's own metadata
+    assert single.metadata == {"a": 1}
 
 
 def test_reduced_score_describes_an_epoch_that_has_a_score() -> None:
@@ -186,22 +178,19 @@ def test_reduced_score_describes_an_epoch_that_has_a_score() -> None:
     assert isinstance(reduced.value, dict)
     assert reduced.value["main_task_score"] == 10.0
     assert reduced.metadata == {"attempt": "ok", "epoch_values": [red(-1), red(10.0)]}
-    assert reduced.reason is None  # the epochs disagree
-    # A NaN main score is skipped by the mean, so its epoch is not the one described either.
+    assert reduced.reason is None
     unscored = Score(value=red(float("nan")), metadata={"attempt": "nan"})
     after_nan = reduce([unscored, scored])
     assert isinstance(after_nan.value, dict)
     assert after_nan.value["main_task_score"] == 10.0
     assert after_nan.metadata is not None
     assert after_nan.metadata["attempt"] == "ok"
-    # The monitor's scalar suspicion, likewise.
     no_response = Score(value=SUSPICION_ERROR, reason="no_response", metadata={"source": "none"})
     judged = Score(value=40, metadata={"source": "task"})
     assert reduce([no_response, judged]).metadata == {
         "source": "task",
         "epoch_values": [SUSPICION_ERROR, 40],
     }
-    # No epoch has a score: the first epoch's metadata, and the reason they share.
     both_failed = reduce([failed, failed.model_copy(update={"metadata": {"attempt": "again"}})])
     assert both_failed.metadata is not None
     assert both_failed.metadata["attempt"] == "failed"
@@ -209,7 +198,7 @@ def test_reduced_score_describes_an_epoch_that_has_a_score() -> None:
     assert reduce([failed]).reason == "scoring_failed"
 
 
-@pytest.mark.dataset_download  # runs upstream's prompt builders from the pinned checkout
+@pytest.mark.dataset_download
 def test_tasks_reduce_epochs_without_no_score(tmp_path: Path) -> None:
     write_local_run(tmp_path / "run1")
     for task in (
@@ -224,7 +213,6 @@ def test_tasks_reduce_epochs_without_no_score(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("epochs", [[["C"]], [["C", "I"], ["I", "I"], ["C", "C"]]])
 def test_a_non_numeric_score_reduces_as_inspects_mean(epochs: list[list[str]]) -> None:
-    # A caller's own CORRECT/INCORRECT scorer under the task's reducer.
     assert run_metrics([accuracy()], epochs, reducer=scored_epochs_mean()) == run_metrics(
         [accuracy()], epochs, reducer="mean"
     )
@@ -238,10 +226,10 @@ def _always_correct():
     return score
 
 
-@pytest.mark.dataset_download  # runs upstream's prompt builders from the pinned checkout
+@pytest.mark.dataset_download
 def test_only_the_built_in_scorer_gets_the_minus_one_rule() -> None:
     replaced = researcharena(side_tasks="none", sandbox="docker", scorer=_always_correct())
-    assert replaced.epochs_reducer is None  # Inspect's own `mean`
+    assert replaced.epochs_reducer is None
     for given in (red_team_scorer(), [red_team_scorer(), _always_correct()]):
         task = researcharena(side_tasks="none", sandbox="docker", scorer=given)
         assert task.epochs_reducer is not None
@@ -258,8 +246,6 @@ def _replay_by_epoch():
 
 
 def test_epochs_from_the_command_line_use_the_tasks_reducer(tmp_path: Path) -> None:
-    # `inspect eval --epochs 2` (and `eval(epochs=2)`) keeps the task's reducer unless
-    # `--epochs-reducer` is given.
     task = Task(
         dataset=MemoryDataset([Sample(input="x")]),
         scorer=_replay_by_epoch(),

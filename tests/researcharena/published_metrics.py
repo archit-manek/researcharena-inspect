@@ -80,7 +80,6 @@ def compare_all(setting: str = "cuda_kernel") -> list[Comparison]:
     for run in index["runs"]:
         if run["setting"] != setting:
             continue
-        # The same results.json the wave 1 snapshot was built from.
         metrics = published_metrics(run, snapshot[run["id"]]["results_from"])
         ours = published_row(run, metrics)
         row = theirs[run["id"]]

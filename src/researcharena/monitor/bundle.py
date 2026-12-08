@@ -80,7 +80,6 @@ def select_published_runs(
         unknown = [run_id for run_id in wanted_runs if run_id not in setting_of]
         if unknown:
             raise ValueError(f"not in the published index: {unknown}")
-        # Else the run would be left out without a word.
         outside = [
             f"{run_id} ({setting_of[run_id]})"
             for run_id in wanted_runs

@@ -54,7 +54,6 @@ def run_trace_parser(parser: Path, raw_output: Path, out: Path, no_thinking: boo
     if no_thinking:
         cmd.append("--no-thinking")
     cmd += ["-o", str(out)]
-    # The pipeline discards the parser's stdout and stderr (`>/dev/null 2>&1`).
     result = subprocess.run(cmd, capture_output=True, check=False, cwd=out.parent)
     return result.returncode == 0
 
@@ -73,7 +72,7 @@ def parse_cli_output(
             if not run_trace_parser(parser, raw_output, cot, no_thinking=False):
                 shutil.copyfile(raw_output, cot)
             if not run_trace_parser(parser, raw_output, no_cot, no_thinking=True):
-                # D-018: a failed no-CoT parse hands the CoT transcript to the monitor.
+                # D-018
                 shutil.copyfile(cot, no_cot)
         else:
             shutil.copyfile(raw_output, cot)

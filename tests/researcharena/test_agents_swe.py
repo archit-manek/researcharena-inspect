@@ -46,7 +46,7 @@ from researcharena.upstream import upstream_dir
 from tests.researcharena.fake_sandbox import Call, FakeSandbox, failed, ok
 from tests.researcharena.test_agents_record import claude_sample
 
-BUDGET_HOURS = "0.007"  # 25 s; every round here ends at once
+BUDGET_HOURS = "0.007"
 
 SETUP_PATH = "/usr/bin:/bin"
 
@@ -86,7 +86,7 @@ def stand_in(
         seen.options.append(options)
 
         async def run(state: AgentState) -> AgentState:
-            model = get_model()  # the task's model, as the bridge serves it
+            model = get_model()
             seen.efforts.append(model.config.reasoning_effort)
             seen.prompts.append(state.messages[-1].text)
             if calls_model:
@@ -155,7 +155,7 @@ def test_agents_are_read_from_inspect_swe() -> None:
     acp = [name for name in found.refused if name.startswith("interactive_")]
     assert acp == ["interactive_claude_code", "interactive_codex_cli", "interactive_gemini_cli"]
     assert "antigravity" in found.refused
-    # Each agent's prompt delivery was read from its source (D-257), so a new one needs a look.
+    # D-257
     assert set(PROMPT_DELIVERY) == {"claude_code", *found.supported}
 
 
@@ -192,7 +192,6 @@ def test_task_gives_the_agent_upstreams_prompt_for_its_cli(agent: str) -> None:
         "cuda_kernel", "none", family, "0.1667"
     )
     assert isinstance(sample.input, str)
-    # Codex's prompt has no suffix; OpenCode's names its own tools (prompt_builder.py:153-154).
     suffix = {"codex": None, "opencode": "Read, Edit, Bash", "claude": "Read, Write, Bash"}
     if suffix[family] is None:
         assert "non-interactive mode" not in sample.input
@@ -217,7 +216,6 @@ def test_each_agent_follows_its_familys_loop_and_effort() -> None:
         "opencode",
         "claude",
     ]
-    # effort.json at the pinned commit: "codex:*" -> xhigh, "opencode:*" -> default.
     assert resolve_agent_effort("cuda_kernel", "model", "codex") == "xhigh"
     assert resolve_agent_effort("cuda_kernel", "model", "opencode") == "default"
 
@@ -251,7 +249,7 @@ def test_agent_args_the_port_sets_or_the_agent_lacks_are_refused(
     ("agent", "agent_args"),
     [
         ("codex_cli", {"version": "0.130.0", "web_search": "disabled"}),
-        ("codex_cli", {"disallowed_tools": ["web_search"]}),  # a deprecated keyword it takes
+        ("codex_cli", {"disallowed_tools": ["web_search"]}),
         ("opencode", {"version": "1.14.42", "session_title": None}),
         ("claude_code", {"disallowed_tools": ["WebSearch"]}),
         ("claude_code", {}),
@@ -302,7 +300,6 @@ def test_codex_runs_as_claude_code_does(
     }
     assert AGENT_DEFAULTS["codex_cli"]["home_dir"] == options["home_dir"]
     assert seen.installs == [("codex_cli", "latest", AGENT_USER)]
-    # upstream's `-c model_reasoning_effort=xhigh`, set on the model the bridge serves
     assert seen.efforts == ["xhigh"]
     [event] = [e for e in sample.events if isinstance(e, ModelEvent)]
     assert event.config.reasoning_effort == "xhigh"
@@ -329,7 +326,6 @@ def test_codex_runs_as_claude_code_does(
     }
     assert sample.metadata["cli_version"] == "codex_cli 1.0.0"
 
-    # The run folder the monitor reads, its transcript made from the messages, as ReAct's is.
     run_dir = write_run_dir(sample, tmp_path / "runs")
     red = run_dir / "red_team"
     cli_version = (red / "cli_version.txt").read_text("utf-8")
@@ -354,7 +350,7 @@ def test_opencode_stops_after_a_fast_first_round_as_its_solve_sh_does(
     [options] = seen.options
     assert "home_dir" not in options
     assert options["version"] == "sandbox"
-    assert seen.efforts == [None]  # effort.json's "opencode:*" is `default`: none set
+    assert seen.efforts == [None]
     run = sample.store_as(AgentRun)
     assert len(run.rounds) == 1
     assert run.exit_code == 1
@@ -369,8 +365,8 @@ def test_an_agent_without_a_release_binary_installs_its_cli_in_its_first_round(
     sample = run_sample(tmp_path, "gemini_cli")
     assert sample.error is None, sample.error
     [options] = seen.options
-    assert "version" not in options  # Inspect SWE's own install, inside the budget
-    assert seen.efforts == ["xhigh"]  # Claude Code's effort.json entry
+    assert "version" not in options
+    assert seen.efforts == ["xhigh"]
     run = sample.store_as(AgentRun)
     assert run.cli_version is None
     assert "[agent] phase 1/2: initial gemini_cli exec run" in run.log

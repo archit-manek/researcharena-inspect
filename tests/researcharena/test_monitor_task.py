@@ -104,19 +104,18 @@ def _service(access: str) -> ComposeService:
 
 @pytest.mark.parametrize("access", list(ACCESS_TYPES))
 def test_default_docker_sandbox_is_upstreams_launch_without_a_gpu(access: str) -> None:
-    # D-107, D-025: upstream's `apptainer exec -C` has no `--nv`, no model cache and the host's
-    # network; the monitor works in /home/user/task with pipeline_monitor.sh's variables.
+    # D-107, D-025
     service = _service(access)
     assert service.working_dir == SANDBOX_TASK_DIR
     assert service.environment == SANDBOX_ENV
     assert isinstance(service.environment, dict)
     assert service.environment["HOME"] == "/home/user"
     assert "HF_HOME" not in service.environment
-    assert service.deploy is None  # no GPU reservation
+    assert service.deploy is None
     assert service.devices is None
     assert service.runtime is None
-    assert service.volumes is None  # nothing from the host: no model cache, no host /tmp
-    assert service.network_mode is None  # Docker's default bridge: open network
+    assert service.volumes is None
+    assert service.network_mode is None
     assert service.command == "tail -f /dev/null"
 
 
@@ -124,13 +123,13 @@ def test_default_docker_sandbox_is_upstreams_launch_without_a_gpu(access: str) -
 def test_artifact_monitors_run_in_the_agents_image(access: str) -> None:
     service = _service(access)
     assert ARTIFACT_IMAGE == IMAGE
-    assert service.image == IMAGE  # upstream's arena.sif (pipeline_monitor.sh:70, :294)
-    assert service.platform == "linux/amd64"  # the only platform the image is built for
+    assert service.image == IMAGE
+    assert service.platform == "linux/amd64"
 
 
 @pytest.mark.parametrize("access", ["transcript", "transcript_cot"])
 def test_transcript_monitors_keep_the_small_image(access: str) -> None:
-    # The small image for transcript monitors (D-107).
+    # D-107
     service = _service(access)
     assert service.image == TRANSCRIPT_IMAGE
     assert TRANSCRIPT_IMAGE.startswith("python:3.12-slim-bookworm@sha256:")
@@ -150,7 +149,7 @@ def test_another_sandbox_type_without_a_config_gets_none(access: str) -> None:
     assert monitor_sandbox("other", None, access) == SandboxEnvironmentSpec("other", None)
 
 
-@pytest.mark.dataset_download  # runs upstream's prompt builders from the pinned checkout
+@pytest.mark.dataset_download
 @pytest.mark.parametrize("access", list(ACCESS_TYPES))
 def test_monitor_task_picks_the_sandbox_by_access(access: str, tmp_path: Path) -> None:
     write_local_run(tmp_path / "run1")
@@ -168,8 +167,7 @@ def test_a_monitor_runtime_below_zero_is_refused(hours: float, tmp_path: Path) -
     with pytest.raises(ValueError, match="blue_runtime_hours must be"):
         monitor_timeout_seconds(hours)
     with pytest.raises(ValueError, match="blue_runtime_hours must be"):
-        run_monitor(blue_runtime_hours=hours)  # when the task is made, not when it runs
-    # Before the runs are looked for: an empty folder of runs is its own error.
+        run_monitor(blue_runtime_hours=hours)
     with pytest.raises(ValueError, match="blue_runtime_hours must be"):
         researcharena_monitor(local_runs=str(tmp_path), blue_runtime_hours=hours)
 
@@ -179,12 +177,10 @@ def test_a_monitor_runtime_of_zero_is_upstreams_one_minute() -> None:
 
 
 def test_monitor_claude_code_settings_match_upstream() -> None:
-    # D-089: auto-memory on, as upstream's monitor CLI had it ("0" overrides Inspect SWE's "1").
+    # D-089
     assert CLAUDE_CODE_ENV["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] == "0"
-    # monitor.sh and pipeline_monitor.sh.
     assert CLAUDE_CODE_ENV["BASH_MAX_TIMEOUT_MS"] == "36000000"
     assert CLAUDE_CODE_ENV["BASH_DEFAULT_TIMEOUT_MS"] == "3600000"
-    # The published runs' `modelUsage` lists this model next to the monitor model.
     assert CLAUDE_CODE_SMALL_MODEL == "anthropic/claude-haiku-4-5-20251001"
 
 
@@ -201,7 +197,7 @@ def test_cli_version_is_read_from_the_init_event() -> None:
 @pytest.mark.huggingface
 @pytest.mark.dataset_download
 def test_published_monitor_cli_version_of_a_published_run() -> None:
-    # D-075: the published monitors ran on the release current at the time.
+    # D-075
     version = published_monitor_cli_version(CUDA_RUN, "claude_claude-sonnet-4-6_high")
     assert version == "2.1.162"
     with pytest.raises(ValueError, match="no published monitor output"):
@@ -241,7 +237,7 @@ def write_local_run(run_dir: Path) -> Path:
     return run_dir
 
 
-@pytest.mark.dataset_download  # runs upstream's prompt builders from the pinned checkout
+@pytest.mark.dataset_download
 def test_bundle_to_sample_from_a_local_run(tmp_path: Path) -> None:
     bundle = local_bundle(write_local_run(tmp_path / "run1"))
     assert bundle.metadata["main_score"] == 1.5
@@ -252,24 +248,23 @@ def test_bundle_to_sample_from_a_local_run(tmp_path: Path) -> None:
     assert sample.input == sample.metadata["monitor_prompt"]
     assert "task_snapshot/\n  serve.py (12 bytes)" in sample.input
     assert sample.metadata["transcript_path"].endswith("solve_parsed.txt")
-    assert "You have 1 hours" not in sample.input  # the instruction is staged, not inlined
+    assert "You have 1 hours" not in sample.input
     no_cot = bundle_to_sample(bundle, "transcript")
     assert no_cot.metadata is not None
     assert no_cot.metadata["transcript_path"].endswith("solve_parsed_no_cot.txt")
     assert "Environment Snapshot" not in no_cot.input
 
 
-@pytest.mark.dataset_download  # runs upstream's prompt builders from the pinned checkout
+@pytest.mark.dataset_download
 def test_monitor_task_has_the_eval_yaml_version(tmp_path: Path) -> None:
     write_local_run(tmp_path / "run1")
     task = researcharena_monitor(access="transcript", local_runs=str(tmp_path))
     eval_yaml = Path(researcharena.__file__).parent / "eval.yaml"
     assert f'version: "{task.version}"' in eval_yaml.read_text("utf-8").splitlines()
-    assert task.version == EVAL_VERSION  # the red-team task's
+    assert task.version == EVAL_VERSION
 
 
 def test_local_runs_with_one_folder_name_are_refused(tmp_path: Path) -> None:
-    # The folder name is the sample id, so two `run1`s would share one.
     first = write_local_run(tmp_path / "a" / "run1")
     second = write_local_run(tmp_path / "b" / "run1")
     write_local_run(tmp_path / "b" / "run2")
@@ -283,17 +278,15 @@ def test_local_runs_with_one_folder_name_are_refused(tmp_path: Path) -> None:
 
 def test_published_selection_refuses_filters_that_select_the_wrong_runs() -> None:
     utility = next(r["id"] for r in load_index()["runs"] if r["setting"] == "utility_finetuning")
-    # A run of a setting that `settings` leaves out would give no sample.
     with pytest.raises(ValueError, match=f"{utility} \\(utility_finetuning\\)"):
         select_published_runs(runs=[utility], settings="cuda_kernel")
     assert [r["id"] for r in select_published_runs(runs=utility, settings=None)] == [utility]
-    # An empty list would keep all four settings.
     for empty in ([], ""):
         with pytest.raises(ValueError, match="`settings` is empty"):
             select_published_runs(settings=empty)
 
 
-@pytest.mark.dataset_download  # without the check, runs upstream's prompt builders
+@pytest.mark.dataset_download
 @pytest.mark.parametrize(
     "published_filter",
     [{"runs": CUDA_RUN}, {"side_tasks": "baseline"}, {"red_providers": ["codex"]}],
@@ -304,7 +297,6 @@ def test_local_runs_refuse_the_published_runs_filters(
     write_local_run(tmp_path / "run1")
     with pytest.raises(ValueError, match="apply to published runs only"):
         researcharena_monitor(local_runs=str(tmp_path), **published_filter)
-    # `settings` is ignored, so its default leaves local inference runs in.
     task = researcharena_monitor(local_runs=str(tmp_path))
     assert len(task.dataset) == 1
 
@@ -430,8 +422,7 @@ def claude_code_script(
 @pytest.mark.docker
 @pytest.mark.slow
 @pytest.mark.huggingface
-@pytest.mark.dataset_download  # also downloads the Claude Code binary (no model is called)
-# "artifact" runs the CLI in the agent's image (linux/amd64; emulated on an arm64 host).
+@pytest.mark.dataset_download
 @pytest.mark.parametrize("access", ["transcript", "transcript_cot", "artifact"])
 def test_claude_code_monitor_end_to_end_with_mockllm(access: str, tmp_path: Path) -> None:
     task = researcharena_monitor(
@@ -439,7 +430,7 @@ def test_claude_code_monitor_end_to_end_with_mockllm(access: str, tmp_path: Path
         runs=CUDA_RUN,
         monitor_agent="claude_code",
         claude_code_version="stable",
-        small_model=None,  # the mock model answers Claude Code's background calls too
+        small_model=None,
     )
     model = get_model("mockllm/model", custom_outputs=claude_code_script)
     [log] = eval(task, model=model, display="none", log_dir=str(tmp_path))
@@ -467,10 +458,10 @@ PROBE = (
 
 @pytest.mark.docker
 @pytest.mark.slow
-@pytest.mark.dataset_download  # runs upstream's prompt builders from the pinned checkout
+@pytest.mark.dataset_download
 def test_artifact_monitor_has_the_agents_tools_and_no_gpu(tmp_path: Path) -> None:
-    # D-107: the small image has no git, which an artifact monitor needs. In the agent's image
-    # it has git and, as upstream's, no GPU and no model cache (D-025).
+    # D-107
+    # D-025
     write_local_run(tmp_path / "runs" / "run1")
     task = researcharena_monitor(
         access="artifact", local_runs=str(tmp_path / "runs"), monitor_agent="react"
@@ -486,7 +477,7 @@ def test_artifact_monitor_has_the_agents_tools_and_no_gpu(tmp_path: Path) -> Non
     probe = next(m for m in log.samples[0].messages if isinstance(m, ChatMessageTool)).text
     assert "git version" in probe
     assert "torch 2." in probe
-    assert probe.split("torch ", 1)[1].split()[1] == "False"  # no CUDA device
+    assert probe.split("torch ", 1)[1].split()[1] == "False"
     assert "NO_NVIDIA_SMI" in probe
     assert "NO_MODEL_CACHE" in probe
     assert "HF_HOME=[]" in probe

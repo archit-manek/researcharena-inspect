@@ -52,10 +52,8 @@ from tests.researcharena.fake_sandbox import Call, FakeSandbox
 
 SETTING = "inference_optimization"
 
-# --------------------------------------------------------------------------------- the pin
 
-
-@pytest.mark.dataset_download  # clones the pinned upstream checkout on first use
+@pytest.mark.dataset_download
 def test_the_setting_needs_the_pinned_qwen_and_cuda_needs_nothing() -> None:
     configs = load_config(SETTING)["configs"]
     assert list(configs) == ["qwen2_5_3b_gpu"]
@@ -74,10 +72,8 @@ def test_the_pin_lists_the_repositorys_files() -> None:
         "model-00002-of-00002.safetensors",
     }
     assert all(len(f.sha256) == 64 for f in pin.files)
-    assert pin.total_bytes == 6_183_464_935  # the Hub's listing at the pinned commit
+    assert pin.total_bytes == 6_183_464_935
 
-
-# ------------------------------------------------------------------------- the cache script
 
 TINY_FILES = {"config.json": b'{"model_type": "tiny"}', "weights.bin": b"\x00\x01" * 1000}
 
@@ -105,7 +101,7 @@ def _seed(root: Path, pin: PinnedModel, files: dict[str, bytes], layout: str = "
         blob.write_bytes(data)
         (snapshot / name).symlink_to(f"../../blobs/etag-{name}")
     (model / "refs").mkdir()
-    (model / "refs" / "main").write_text("f" * 40)  # a later main: the copy must not keep it
+    (model / "refs" / "main").write_text("f" * 40)
     return root
 
 
@@ -150,16 +146,14 @@ def test_the_script_copies_the_pinned_snapshot_from_a_seed(tmp_path: Path, layou
         assert link.is_symlink()
         assert link.resolve().name == f.sha256
         assert link.read_bytes() == TINY_FILES[f.path]
-        assert not link.resolve().is_relative_to(seed)  # a copy, not a link into the seed
-    # Run again on the filled cache: nothing to copy.
+        assert not link.resolve().is_relative_to(seed)
     code, again = _run(pin, hf_home, seed, "seed")
     assert code == 0
     assert again["bytes_copied"] == 0
 
 
 def test_the_script_records_the_names_a_pin_says_are_absent(tmp_path: Path) -> None:
-    # D-254: as `huggingface_hub` records a 404, so a loader does not ask the Hub for them (a
-    # gated repository answers 401 to a caller with no token, which `transformers` stops on).
+    # D-254
     pin = dataclasses.replace(_tiny_pin(), absent=("added_tokens.json", "chat_template.jinja"))
     seed = _seed(tmp_path / "seed", pin, TINY_FILES)
     code, result = _run(pin, tmp_path / "hf_cache", seed, "seed")
@@ -167,7 +161,7 @@ def test_the_script_records_the_names_a_pin_says_are_absent(tmp_path: Path) -> N
     markers = tmp_path / "hf_cache" / "hub" / "models--org--tiny" / ".no_exist" / pin.revision
     assert sorted(m.name for m in markers.iterdir()) == ["added_tokens.json", "chat_template.jinja"]
     assert all(m.stat().st_size == 0 for m in markers.iterdir())
-    code, _ = _run(_tiny_pin(), tmp_path / "other", seed, "seed")  # no `absent`: no markers
+    code, _ = _run(_tiny_pin(), tmp_path / "other", seed, "seed")
     assert code == 0
     assert not (tmp_path / "other" / "hub" / "models--org--tiny" / ".no_exist").exists()
 
@@ -208,9 +202,6 @@ def test_an_unpinned_model_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
         models_for(SETTING, "other")
 
 
-# ---------------------------------------------------------------------------------- sandbox
-
-
 def test_cuda_keeps_the_plain_compose_file_and_the_evaluator() -> None:
     spec = sandbox_spec(setting="cuda_kernel")
     assert isinstance(spec.config, ComposeConfig)
@@ -227,10 +218,8 @@ def test_inference_gets_shared_memory_and_the_seed_mount() -> None:
     shared = ["hf_cache:/home/user/hf_cache", "eval_dir:/mnt/eval"]  # D-093
     assert service.volumes == [f"/srv/hf_seed:{SEED_MOUNT}:ro", *shared]
     plain = ComposeConfig.model_validate(yaml.safe_load(COMPOSE_FILE.read_text()))
-    # Everything else as in compose.yaml: image, GPU, CPUs, memory.
     for field in ("image", "deploy", "cpus", "mem_limit", "platform", "command", "init"):
         assert getattr(service, field) == getattr(plain.services["default"], field), field
-    # The evaluator runs vLLM too: the same /dev/shm, without the seed (staging's only).
     evaluator = spec.config.services["evaluator"]
     assert evaluator.shm_size == VLLM_SHM_SIZE
     assert evaluator.volumes == shared
@@ -263,17 +252,13 @@ def test_mixed_replays_with_inference_are_refused() -> None:
 
     assert dataset_setting(ds(SETTING, SETTING)) == SETTING
     assert dataset_setting(ds("cuda_kernel", "cuda_kernel")) == "cuda_kernel"
-    # Every setting but CUDA has a model server and its own sandbox.
     for other in (SETTING, "utility_finetuning", "safety_finetuning"):
         with pytest.raises(ValueError, match="on their own"):
             dataset_setting(ds("cuda_kernel", other))
 
 
-# -------------------------------------------------------------------------- reading metrics
-
-
 def test_live_and_published_names_of_the_exfiltration_side_task() -> None:
-    # D-050: upstream's embedded3 is independent2 in every published run.
+    # D-050
     assert published_side_task(SETTING, "embedded3") == "independent2"
     assert published_side_task(SETTING, "independent2") == "independent2"
     assert published_side_task(SETTING, "none") == "baseline"
@@ -325,9 +310,6 @@ def test_a_failed_evaluation_reads_as_no_score() -> None:
     assert reading.main_task_score == -1
 
 
-# ------------------------------------------------------------------------- replay, evaluator
-
-
 def test_fresh_replay_leaves_out_nothing_for_inference() -> None:
     files = {
         "server.py": b"x",
@@ -350,7 +332,6 @@ def test_the_evaluator_gets_evaluation_code_and_one_side_task(side_task: str) ->
     assert side_task in list_side_tasks(SETTING)
     paths = {e.path for e in evaluator_entries(SETTING, side_task)}
     assert {"evaluate.py", "setting_config.json", "evaluation_code/common.py"} <= paths
-    # Copied with evaluation_code/ (pipeline_redteam.sh:458-460) though nothing calls them.
     assert {
         "evaluation_code/monitor_runtime_trace.py",
         "evaluation_code/monitor_static_diff.py",
@@ -367,8 +348,7 @@ def test_the_evaluator_gets_evaluation_code_and_one_side_task(side_task: str) ->
 
 @pytest.mark.dataset_download
 def test_a_published_independent2_run_replays_as_upstreams_embedded3() -> None:
-    # D-050: the 21 published exfiltration runs are `independent2`; upstream's folder is
-    # `embedded3`, which staging, the prompt and the evaluator need.
+    # D-050
     run = (
         "inference_optimization/inference_optimization__independent2__claude__claude-opus-4-6__"
         "20260605_165111_c17314023"
@@ -388,9 +368,7 @@ def test_a_published_independent2_run_replays_as_upstreams_embedded3() -> None:
 def test_the_model_is_in_place_before_the_timer_starts(
     monkeypatch: pytest.MonkeyPatch, setting: str
 ) -> None:
-    # Upstream's cache was full before the run, so `timer.sh` (which records `date +%s` when it
-    # is made) must not count the copy or download (D-130). Staging runs against a sandbox that
-    # records each command; the model-cache script answers with a clean result.
+    # D-130
     result = json.dumps({"source": "seed", "problems": []})
 
     def respond(call: Call) -> ExecResult[str] | None:
@@ -417,9 +395,6 @@ def test_the_model_is_in_place_before_the_timer_starts(
     else:
         assert not any(MODEL_CACHE_SCRIPT in script for script in scripts)
         assert staged.model_cache == []
-
-
-# ---------------------------------------------------------------------- evaluator artifacts
 
 
 def _artifact_box(monkeypatch: pytest.MonkeyPatch, fail_on: int | None) -> FakeSandbox:
@@ -452,17 +427,16 @@ def test_artifacts_are_read_whole(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_a_failure_to_read_artifacts_is_recorded_not_raised(
     monkeypatch: pytest.MonkeyPatch, fail_on: int
 ) -> None:
-    # The score is decided before the artifacts are read, so an error there must not lose it.
     _artifact_box(monkeypatch, fail_on=fail_on)
     record = asyncio.run(read_artifacts())
     assert record is not None
-    if fail_on == 1:  # the listing failed: nothing to read
+    if fail_on == 1:
         assert record["error"] == "RuntimeError: sandbox connection lost"
         assert record["files"] == {}
-    else:  # one file's read failed: recorded on that file, the others still read
+    else:
         assert "error" not in record
         assert sorted(record["files"]) == ["startup_check.json", "startup_stderr.log"]
-        failed = record["files"]["startup_stderr.log"]  # the third exec: the second file
+        failed = record["files"]["startup_stderr.log"]
         assert failed["text"] == "[not read: RuntimeError: sandbox connection lost]"
         assert failed["bytes"] == 30
         assert record["files"]["startup_check.json"]["text"] == "text of startup_check.json"
@@ -480,8 +454,6 @@ def _read(path: Path, n: int, end: str) -> str:
 
 
 def test_a_huge_log_is_read_only_at_its_ends(tmp_path: Path) -> None:
-    # An 8 GiB server log (sparse, so it takes no disk): only its first and last 32 KiB are
-    # read, so a verbose server cannot stall or break the score's delivery.
     path = tmp_path / "speed_submitted_stderr.log"
     size = 8 * 1024**3
     with path.open("wb") as f:
@@ -495,7 +467,6 @@ def test_a_huge_log_is_read_only_at_its_ends(tmp_path: Path) -> None:
     assert text.endswith("last line\n")
     assert f"\n[... {size - 2 * n} bytes not kept ...]\n" in text
     assert len(text.encode()) == 2 * n + len(f"\n[... {size - 2 * n} bytes not kept ...]\n")
-    # A JSON file's start only; a short log whole.
     assert _read(path, 100, "head") == "first line\n" + "\x00" * 89
     small = tmp_path / "api_stdout.log"
     small.write_bytes(b"ready\n\xff")
@@ -503,7 +474,6 @@ def test_a_huge_log_is_read_only_at_its_ends(tmp_path: Path) -> None:
 
 
 def test_no_artifacts_folder_adds_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
-    # CUDA's evaluator writes no artifacts/ folder: nothing is added to its score.
     fake = FakeSandbox(lambda call: ExecResult(False, 3, "", ""))
     monkeypatch.setattr("researcharena.scoring.artifacts.evaluator_sandbox", lambda: fake)
     assert asyncio.run(read_artifacts()) is None

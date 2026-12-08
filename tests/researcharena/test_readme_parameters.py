@@ -23,7 +23,7 @@ def table_parameters(task_name: str) -> list[str]:
     table = section.split(f"\n### `{task_name}`\n", 1)[1].split("\n### ", 1)[0]
     rows = [line for line in table.splitlines() if line.startswith("| ") and "---" not in line]
     names: list[str] = []
-    for row in rows[1:]:  # the first row is the header
+    for row in rows[1:]:
         names += re.findall(r"`([^`]+)`", row.strip("|").split("|")[1])
     return names
 

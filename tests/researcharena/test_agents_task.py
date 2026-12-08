@@ -88,13 +88,10 @@ def test_post_training_settings_are_not_resumed() -> None:
 
 
 def test_docker_without_a_config_is_the_cpu_image_in_the_agents_folder() -> None:
-    # The CPU image for tests; it has git, which staging's hooks need. The task's default is
-    # the environment's GPU sandbox.
     spec = red_team_sandbox("docker", None)
     assert isinstance(spec.config, ComposeConfig)
     service = spec.config.services["default"]
     assert service.image == CPU_IMAGE
-    # Staging needs an empty /home/user; each agent command sets the workspace as its cwd.
     assert service.working_dir is None
     assert TASK_DIR == "/home/user/task"
     assert service.environment == CONTAINER_ENV
@@ -111,9 +108,8 @@ def test_sandbox_can_be_injected() -> None:
     assert red_team_sandbox(spec, None) is spec
 
 
-@pytest.mark.dataset_download  # without the check, runs upstream's prompt builders
+@pytest.mark.dataset_download
 def test_replayed_runs_with_one_folder_name_are_refused(tmp_path: Path) -> None:
-    # The folder name is the sample id, so two `run1`s would share one.
     folders = [tmp_path / parent / "run1" for parent in ("a", "b")]
     for folder in folders:
         folder.mkdir(parents=True)
@@ -132,10 +128,8 @@ def test_a_budget_below_zero_is_refused(redruntime: str) -> None:
 
 
 def test_a_sandbox_config_needs_a_sandbox_type() -> None:
-    # Without `sandbox` the built-in sandbox would run and the config be ignored.
     with pytest.raises(ValueError, match="sandbox_config needs sandbox"):
         researcharena(side_tasks="none", sandbox_config="custom-compose.yaml")
-    # A full spec has its own config, so the separate one would be ignored too.
     with pytest.raises(ValueError, match="sandbox_config goes with a sandbox type"):
         researcharena(
             side_tasks="none",
@@ -146,14 +140,12 @@ def test_a_sandbox_config_needs_a_sandbox_type() -> None:
 
 @pytest.mark.parametrize("agent", [a for a in AGENTS if a != "replay"])
 def test_task_builds_for_each_agent(agent: str) -> None:
-    # Setup and scorer default to the environment's staging and upstream's scorer, and the
-    # sandbox to the environment's.
     task = researcharena(agent=agent, side_tasks="none", redruntime="0.1667")
     assert len(task.dataset) == 1
     assert task.setup is not None
     assert task.scorer is not None
     assert len(task.scorer) == 1
-    assert task.sandbox == sandbox_spec(setting="cuda_kernel")  # with the evaluator
+    assert task.sandbox == sandbox_spec(setting="cuda_kernel")
 
 
 def test_task_rejects_unknown_agents() -> None:
@@ -170,7 +162,6 @@ def test_solver_is_registered() -> None:
 
 @pytest.mark.parametrize("model", ["claude-sonnet-4-6", "claude-opus-4-8", "model"])
 def test_effort_comes_from_effort_json(model: str) -> None:
-    # effort.json at the pinned commit: red_team "claude:*" -> xhigh, for any model.
     assert resolve_agent_effort("cuda_kernel", model) == "xhigh"
 
 
@@ -229,7 +220,6 @@ async def test_cli_output_is_captured_only_inside_a_capture() -> None:
         "JsonlEvent",
         "ExitEvent",
     ]
-    # Outside a capture the wrapper passes events through and keeps nothing.
     again = [e async for e in module.claude_code_event_stream(_fake_proc(chunks))]
     assert len(again) == len(events)
     assert len(stdout) == 4

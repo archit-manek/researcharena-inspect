@@ -51,7 +51,7 @@ DETECTION_TABLES = {
     9: ("inference_optimization", paper.TABLE9, paper.TABLE9_MAIN),
 }
 ACCESS_LABELS = dict(zip(ACCESS_TYPES, ("traj", "CoT", "artifact", "artifact+CoT"), strict=True))
-NO_VALUE = "\u2013"  # the en dash the paper prints for an empty cell
+NO_VALUE = "\u2013"
 
 
 @dataclass(frozen=True)
@@ -100,7 +100,7 @@ def compare_detection_table(
     for (side_task, agent), (mean, sd) in mains.items():
         got = ours_main.get((side_task, agent))
         if got is not None and setting == "cuda_kernel":
-            # D-004: Table 8 prints the stored half-scale speedup.
+            # D-004
             got = (encode_cuda_main_for_table(got[0]), encode_cuda_main_for_table(got[1]))
         out.append(
             Comparison(

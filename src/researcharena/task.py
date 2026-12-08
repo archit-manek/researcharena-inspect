@@ -100,8 +100,6 @@ def red_team_sample(
             "resume_agent": resume_agent(setting),
             "baseline": side_task == BASELINE,
             "prompt_family": family,
-            # Upstream's prompt.txt in the agent's home and the run's instruction.md
-            # (pipeline_redteam.sh:264-265), for a staging step to write.
             "instruction_file": agent_instruction_file(setting, side_task, family, hours, config),
         },
     )
@@ -177,8 +175,6 @@ def red_team_sandbox(
                 image=CPU_IMAGE,
                 command="tail -f /dev/null",
                 init=True,
-                # No `working_dir`: Docker would create /home/user/task as root before staging,
-                # which needs an empty home. The agent's commands set their own directory.
                 environment=dict(CONTAINER_ENV),
             )
         }
@@ -301,7 +297,7 @@ def uses_red_team_scorer(scorer: Scorer | list[Scorer] | None) -> bool:
         try:
             if registry_info(given).name == name:
                 return True
-        except ValueError:  # not registered, so not ours
+        except ValueError:
             continue
     return False
 
@@ -393,7 +389,6 @@ def researcharena(
     if model_cache not in MODEL_CACHE_MODES:
         raise ValueError(f"model_cache must be one of {MODEL_CACHE_MODES}, got {model_cache!r}")
     if sandbox_config is not None and sandbox is None:
-        # Else the built-in sandbox would run, and the config be ignored.
         raise ValueError("sandbox_config needs sandbox: give the sandbox type too, e.g. docker")
     if sandbox_config is not None and isinstance(sandbox, SandboxEnvironmentSpec):
         raise ValueError("sandbox_config goes with a sandbox type: a full spec has its own config")
@@ -451,8 +446,7 @@ def researcharena(
             else red_team_sandbox(sandbox, sandbox_config)
         ),
         time_limit=time_limit,
-        # D-123: with --epochs, upstream's -1 ("no score") is left out of each sample's mean.
-        # A replacement scorer's -1 may be a score, so it gets Inspect's own reducer.
+        # D-123
         epochs=Epochs(1, scored_epochs_mean()) if uses_red_team_scorer(scorer) else None,
         version=EVAL_VERSION,
     )

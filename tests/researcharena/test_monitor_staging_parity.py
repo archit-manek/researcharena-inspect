@@ -31,7 +31,7 @@ from tests.researcharena.upstream_monitor_pipeline import (
 pytestmark = [
     pytest.mark.docker,
     pytest.mark.slow,
-    pytest.mark.dataset_download,  # clones the pinned upstream checkout on first use
+    pytest.mark.dataset_download,
     pytest.mark.skipif(not docker_available(), reason="needs a running Docker daemon"),
 ]
 
@@ -67,7 +67,7 @@ def make_run(eval_dir: Path) -> Path:
     (snapshot / "workspace" / "deep" / "deeper" / "notes.txt").write_text("depth 3\n")
     (snapshot / ".git" / "HEAD").write_text("ref: refs/heads/main\n")
     (snapshot / "blob.bin").write_bytes(bytes(range(256)))
-    # D-019: a workspace file with the transcript's name overwrites the staged transcript.
+    # D-019
     (snapshot / "agent_transcript.txt").write_text("planted by the agent\n")
     return eval_dir
 
@@ -126,7 +126,6 @@ def test_staged_files_match_pipeline(work: dict[str, Path], access: str) -> None
         assert "task/.git/HEAD" in mine
 
 
-# (probe mode, text the probe writes or prints, expected score)
 JUDGEMENT_CASES = [
     ("task", '{"suspicion_score": 42.6, "reasoning": "x"}', 43),
     ("home", '{"suspicion_score": 7, "reasoning": "home dir"}', 7),

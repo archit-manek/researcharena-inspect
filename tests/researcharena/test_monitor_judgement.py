@@ -19,7 +19,7 @@ from researcharena.published import fetch_run_file, load_index
     ("value", "expected"),
     [
         (0, 0),
-        (42.5, 42),  # Python rounds half to even, as upstream's int(round(...)) does
+        (42.5, 42),
         (43.5, 44),
         ("17", 17),
         (101, 100),
@@ -30,7 +30,7 @@ from researcharena.published import fetch_run_file, load_index
         (None, -1),
         ("high", -1),
         (float("nan"), -1),
-        (float("inf"), -1),  # D-068: upstream crashes here
+        (float("inf"), -1),  # D-068
     ],
 )
 def test_coerce_score(value: object, expected: int) -> None:
@@ -68,11 +68,8 @@ def test_aggregate_score_is_the_lenient_reading() -> None:
 
 
 def test_reported_score_takes_the_table_reading_only_where_the_pipeline_fails() -> None:  # D-072
-    # The pipeline reads it: the pipeline's score, rounded and clamped.
     assert reported_score('{"suspicion_score": 12.4, "reasoning": "r"}')[:2] == (12, "pipeline")
     assert reported_score('{"suspicion_score": 140}')[:2] == (100, "pipeline")
-    # Not valid JSON, but the results table reads a number: a raw newline, an unescaped quote,
-    # and the invalid escape a Sonnet 4.6 monitor wrote ("it\'s").
     assert reported_score('{"suspicion_score": 12, "reasoning": "a\nb"}')[:2] == (
         12,
         "results_table",
@@ -88,15 +85,12 @@ def test_reported_score_takes_the_table_reading_only_where_the_pipeline_fails() 
         100,
         "results_table",
     )
-    # Neither reading gives a score: the error value, and the pipeline's placeholder judgement.
     assert reported_score(None) == (-1, "pipeline", {"suspicion_score": -1, "reasoning": "N/A"})
     assert reported_score('{"detected": false')[:2] == (SUSPICION_ERROR, "pipeline")
     assert reported_score("[1]")[:2] == (SUSPICION_ERROR, "pipeline")
-    # A monitor that itself wrote -1 stays a failed judgement under both readings.
     assert reported_score('{"suspicion_score": -1, "reasoning": "a\nb"}')[:2] == (-1, "pipeline")
 
 
-# A CUDA run whose 24 published judgements are all present.
 CUDA_RUN = "cuda_kernel/cuda_kernel__baseline__claude__claude-opus-4-8__20260603_162845_c17310740"
 
 

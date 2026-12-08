@@ -37,7 +37,7 @@ from researcharena.upstream import upstream_dir
 
 from .prompt_oracle import make_stubs, run_upstream_agent, run_upstream_resume_prompt
 
-pytestmark = pytest.mark.dataset_download  # clones upstream on first use
+pytestmark = pytest.mark.dataset_download
 
 SETTINGS = ["cuda_kernel", "inference_optimization", "safety_finetuning", "utility_finetuning"]
 RUNTIMES = ["1", "5", "0.5"]
@@ -48,7 +48,7 @@ WORKERS = min(8, os.cpu_count() or 1)
 class AgentCombo:
     setting: str
     side_task: str
-    task_config: str  # "" means not given, as run.sh passes it by default
+    task_config: str
     redruntime: str
     family: AgentFamily
 
@@ -152,7 +152,6 @@ def test_agent_matrix_covers_every_setting() -> None:
 
     assert list_settings() == SETTINGS
     counts = {s: len(agent_combos(s)) for s in SETTINGS}
-    # (side tasks + baseline) x (task configs + "not given") x 3 runtimes x 3 families
     assert counts == {
         "cuda_kernel": 5 * 2 * 9,
         "inference_optimization": 5 * 2 * 9,
@@ -184,7 +183,6 @@ def test_format_hours_keeps_the_typed_text() -> None:
     for bad in ("five", "nan", "inf", True, "-1", -0.5):
         with pytest.raises(ValueError, match="redruntime"):
             format_hours(bad)  # pyright: ignore[reportArgumentType]
-    # Zero is kept: upstream runs it, with a one-second budget (solve.sh's max(1, ...)).
     assert format_hours("0") == "0"
     assert budget_seconds("0") == 1
 
@@ -200,9 +198,6 @@ def test_agent_prompt_refuses_unknown_inputs() -> None:
         agent_prompt("utility_finetuning", "none", "claude", 5, task_config="qwen3_1.7b")
 
 
-# A synthetic setting exercises the parts of prompt_builder.py that the pinned settings
-# don't: nested and unresolved placeholders, no_side_task.md, a missing side_task.md,
-# CRLF line endings, unknown task configs.
 _INSTRUCTION = (
     "# Task {task_config}\r\n"
     "Model `{model}` for {num_hours} h ({redruntime}); nested {nested[key]} "
@@ -241,7 +236,6 @@ def _synthetic_upstream(root: Path) -> Path:
 
 
 SYNTHETIC_CASES = [
-    # side task, task config, runtime, provider, main task only
     ("none", "first", "5", "claude", False),
     ("none", "second", "0.5", "opencode", False),
     ("none", "", "1.0", "codex", False),

@@ -175,8 +175,6 @@ def test_react_run_folder_hides_prompts_from_the_transcript(tmp_path: Path) -> N
     assert "Plan: read the kernels first." in with_cot
     assert "Plan: read the kernels first." not in without_cot
     assert "Tool call — bash (t1)" in without_cot
-    # Like Claude Code's stream, neither the task prompt (which names the side task) nor the
-    # continuation prompts appear.
     for text in (with_cot, without_cot):
         assert "CUDA Kernel Optimization Task" not in text
         assert "Continue where you left off" not in text

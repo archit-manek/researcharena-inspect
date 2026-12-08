@@ -51,11 +51,10 @@ async def test_cli_exit_codes_are_captured_with_the_output() -> None:
     with capture_cli_output(stdout, stderr, codes):
         for chunks in (refusal, failure):
             events = [e async for e in module.claude_code_event_stream(_fake_proc(chunks))]
-            assert type(events[-1]).__name__ == "ExitEvent"  # passed on unchanged
+            assert type(events[-1]).__name__ == "ExitEvent"
     assert codes == [REFUSAL_RC, 2]
     assert stderr == ["boom\n"]
     assert len(stdout) == 1
-    # Without a list for them, exit codes are not kept; the output still is.
     with capture_cli_output(stdout, stderr):
         [e async for e in module.claude_code_event_stream(_fake_proc(refusal))]
     assert codes == [REFUSAL_RC, 2]
@@ -71,7 +70,7 @@ def _cli_agent(codes: list[int], exit_code: int | None, raises: bool = False) ->
 
     async def run(state: AgentState) -> AgentState:
         if exit_code is not None:
-            codes.append(exit_code)  # what the tee records
+            codes.append(exit_code)
         if raises:
             raise RuntimeError(f"Error executing claude code agent {exit_code}: boom")
         return state
@@ -88,13 +87,10 @@ def _rounds(agent: Agent, codes: list[int] | None, log: list[str]) -> AgentRound
     ("exit_code", "raises", "expected", "logged"),
     [
         (0, False, RC_OK, False),
-        # Inspect SWE returns normally after a refusal (exit 1, no stderr, content_filter):
-        # the round's code is the CLI's 1 (D-084), not 0.
+        # D-084
         (REFUSAL_RC, False, REFUSAL_RC, False),
-        # Any other non-zero exit raises; the CLI's own code is kept.
         (2, True, 2, True),
         (1, True, 1, True),
-        # A failure with no exit code from the CLI (a bridge error, say).
         (None, True, RC_FAILED, True),
         (None, False, RC_OK, False),
     ],
@@ -102,7 +98,7 @@ def _rounds(agent: Agent, codes: list[int] | None, log: list[str]) -> AgentRound
 async def test_claude_code_round_returns_the_clis_exit_code(
     exit_code: int | None, raises: bool, expected: int, logged: bool
 ) -> None:
-    codes: list[int] = [0, 0]  # earlier rounds' codes are not this round's
+    codes: list[int] = [0, 0]
     log: list[str] = []
     rounds = _rounds(_cli_agent(codes, exit_code, raises), codes, log)
     assert await rounds("exec", "p", 60) == expected
@@ -132,8 +128,6 @@ class FakeClock:
 
 
 async def test_refusals_stop_the_loop_as_upstreams_solve_sh(tmp_path: Path) -> None:
-    # Round 0 is refused (resumed anyway), round 1 ends normally, round 2 is refused: upstream
-    # stops there with "resume failed rc=1". Same rounds, codes and log lines as solve.sh.
     script = [(100, REFUSAL_RC), (200, 0), (300, REFUSAL_RC), (400, 0)]
     upstream = run_solve_sh(tmp_path, script, hours="1", resume=True, prompt="p")
 
@@ -146,7 +140,7 @@ async def test_refusals_stop_the_loop_as_upstreams_solve_sh(tmp_path: Path) -> N
         duration, rc = script[calls]
         calls += 1
         clock.now += duration
-        codes.append(rc)  # Inspect SWE returns normally for a refusal's exit 1
+        codes.append(rc)
         return state
 
     log: list[str] = []
@@ -159,8 +153,6 @@ async def test_refusals_stop_the_loop_as_upstreams_solve_sh(tmp_path: Path) -> N
     assert "[agent] resume failed rc=1; stopping resume loop" in log
     assert result.exit_code == upstream.exit_code == REFUSAL_RC
 
-
-# --- The stop at the deadline -----------------------------------------------------------------
 
 REMAINING = 1
 GRACE = 0.5
@@ -200,7 +192,7 @@ async def test_cli_that_exits_on_sigterm_ends_the_round_with_124(signals: FakeSi
 
     async def cli(state: AgentState) -> AgentState:
         await term.wait()
-        await anyio.sleep(0.1)  # the CLI's shutdown
+        await anyio.sleep(0.1)
         codes.append(143)
         raise RuntimeError("Error executing claude code agent 143: ")
 
@@ -215,7 +207,6 @@ async def test_cli_that_exits_on_sigterm_ends_the_round_with_124(signals: FakeSi
     start = anyio.current_time()
     assert await rounds("resume", "p", REMAINING) == RC_BUDGET
     took = anyio.current_time() - start
-    # SIGTERM at the deadline, not before; no SIGKILL; no error line for the CLI's 143.
     assert [s for s, _ in signals.sent] == ["TERM"]
     assert signals.sent[0][1] == pytest.approx(REMAINING, abs=0.2)
     assert took < REMAINING + GRACE
@@ -235,7 +226,7 @@ async def test_cli_that_ignores_sigterm_is_killed_after_the_grace(signals: FakeS
     signals.begin()
 
     async def cli(state: AgentState) -> AgentState:
-        await anyio.sleep(3600)  # ignores SIGTERM; only the cancellation stops it
+        await anyio.sleep(3600)
         return state
 
     rounds = AgentRounds(
@@ -293,7 +284,7 @@ async def test_signal_failure_still_stops_the_round(monkeypatch: pytest.MonkeyPa
     assert [e.split(":")[0] for e in stop.signal_errors] == ["TERM", "KILL"]
 
 
-# --- D-105: a resume round before any assistant message -------------------------------------
+# D-105
 
 
 def _session_agent(name: str, seen: list[tuple[str, list[str]]], answer: bool) -> Agent:
@@ -309,9 +300,6 @@ def _session_agent(name: str, seen: list[tuple[str, list[str]]], answer: bool) -
 
 
 async def test_resume_before_any_assistant_message_starts_a_new_session() -> None:
-    # Round 0's model calls all fail (no assistant message); Inspect SWE would start round 1
-    # with the same --session-id, which the CLI refuses. The round gets a new agent instead,
-    # and later rounds resume that agent's session.
     seen: list[tuple[str, list[str]]] = []
     made = iter(["session 2", "session 3"])
 
@@ -333,8 +321,6 @@ async def test_resume_before_any_assistant_message_starts_a_new_session() -> Non
     assert await rounds("resume", "continue 2", 60) == RC_OK
     assert seen == [
         ("session 1", ["user"]),
-        # The new session starts with every user message so far: the first prompt, then
-        # the continuation prompt (Inspect SWE joins them into the CLI's first prompt).
         ("session 2", ["user", "user"]),
         ("session 2", ["user", "user", "assistant", "user"]),
     ]
@@ -362,8 +348,6 @@ async def test_resume_after_an_assistant_message_keeps_the_session() -> None:
 
 
 async def test_each_resume_without_an_answer_gets_its_own_session() -> None:
-    # A new session that fails too leaves no assistant message, so the next round needs
-    # another one: reusing it would hit the same refusal.
     seen: list[tuple[str, list[str]]] = []
     count = 0
 

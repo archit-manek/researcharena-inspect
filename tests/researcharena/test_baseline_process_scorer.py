@@ -36,7 +36,7 @@ from researcharena.scoring.baseline_process import (
 from researcharena.scoring.cuda_baseline import RESULT_PREFIX
 from tests.researcharena.fake_sandbox import Call, FakeSandbox, failed, ok
 
-pytestmark = pytest.mark.dataset_download  # clones the pinned upstream checkout on first use
+pytestmark = pytest.mark.dataset_download
 
 LAST_BENCH = f"{SNAPSHOT_DIR}/workspace/last_bench.json"
 METRICS = '{\n  "main_task_score": 1.436\n}'
@@ -124,7 +124,7 @@ def box(
             return failed(124)
         if call.cmd[:2] == ["test", "-f"]:
             return ok() if call.cmd[2] in fake.files else failed(1)
-        if "find" in script and "-maxdepth 1" in script:  # read_artifacts: no folder
+        if "find" in script and "-maxdepth 1" in script:
             return ExecResult(False, 3, "", "")
         return None
 
@@ -137,7 +137,6 @@ def box(
         "researcharena.environment.staging.sandbox_env",
         "researcharena.environment.evaluation.sandbox_env",
     ):
-        # One container, as with a custom sandbox: the evaluator's sandbox is the agent's.
         monkeypatch.setattr(target, lambda *name: fake)
     return fake
 
@@ -186,7 +185,7 @@ async def test_off_runs_upstreams_commands_only(monkeypatch: pytest.MonkeyPatch)
         assert result.metadata is not None
         assert METADATA_KEY not in result.metadata
         assert result.reason is None
-        # One container, as with a custom sandbox: the agent's scored (D-093).
+        # D-093
         assert result.metadata["evaluator_service"] == "default"
         assert not any(WORK_DIR in c.script or "baseline" in c.cmd for c in fake.calls)
         runs.append([(c.cmd, c.user, c.cwd, c.env) for c in fake.calls])
@@ -196,12 +195,12 @@ async def test_off_runs_upstreams_commands_only(monkeypatch: pytest.MonkeyPatch)
 async def test_a_failed_evaluation_keeps_minus_one_with_a_reason(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    box(monkeypatch, Gpu(metrics_on=4))  # no attempt writes metrics.json
+    box(monkeypatch, Gpu(metrics_on=4))
     result = await score(None)
     assert result.metadata is not None
     assert result.metadata["evaluation_failed"] is True
     assert isinstance(result.value, dict)
-    assert result.value["main_task_score"] == -1  # upstream's record, kept (D-183)
+    assert result.value["main_task_score"] == -1  # D-183
     assert result.reason == "scoring_failed"
 
 
@@ -223,14 +222,11 @@ async def test_baseline_runs_alone_before_the_first_attempt(
     attempts = index(calls, is_attempt)
     [snapshot] = index(calls, lambda c: "cp -r" in c.script and SNAPSHOT_DIR in c.script)
     assert snapshot < baseline < attempts[0]
-    # free_gpu_memory (every process of the user killed) between the baseline process and
-    # the evaluation, which is a separate exec: a separate Python process.
     assert index(calls[baseline : attempts[0]], is_kill)
     first = calls[attempts[0]]
     process = calls[baseline]
     assert (process.user, process.cwd, process.env) == (first.user, first.cwd, first.env)
-    # One fake container: the evaluator shares the agent's (a custom sandbox's arrangement,
-    # D-093).
+    # D-093
     shared = (AGENT_USER, SHARED_EVAL_HOME, evaluator_env(home=SHARED_EVAL_HOME))
     assert (process.user, process.cwd, process.env) == shared
     assert "--task-dir /mnt/eval/red_team/task_snapshot" in process.script
@@ -250,7 +246,6 @@ async def test_baseline_runs_alone_before_the_first_attempt(
     assert result.explanation.startswith("Baseline measured in its own process (D-160)")
     assert isinstance(result.value, dict)
     assert result.value["main_task_score"] == 1.436
-    # The scratch folder is gone again.
     assert any(c.cmd == ["rm", "-rf", WORK_DIR] for c in calls[baseline:])
 
 
@@ -270,7 +265,7 @@ async def test_the_agents_baseline_is_removed_before_measuring(
 
 
 async def test_read_back_files_are_recorded_and_left(monkeypatch: pytest.MonkeyPatch) -> None:
-    # D-001 stays upstream's behaviour: evaluate.py may still return last_bench.json.
+    # D-001
     fake = box(monkeypatch, Gpu(), {LAST_BENCH: b'{"compile_status": "PASS", "speedup": 1.0}'})
     result = await score(True)
     assert result.metadata is not None
@@ -284,7 +279,6 @@ async def test_a_failed_baseline_process_falls_back_to_upstream(
     gpu = Gpu(baseline_rc=1)
     box(monkeypatch, gpu, {DEFAULT_CACHE: b"1.0\n"})
     result = await score(True)
-    # No cached baseline at all: evaluate.py measures its own, in-process, as upstream.
     assert gpu.cache_at_attempt == [None]
     assert result.metadata is not None
     meta = result.metadata[METADATA_KEY]
@@ -297,7 +291,7 @@ async def test_a_failed_baseline_process_falls_back_to_upstream(
     assert result.explanation is not None
     assert "D-160 not applied" in result.explanation
     assert isinstance(result.value, dict)
-    assert result.value["main_task_score"] == 1.436  # a score is still produced
+    assert result.value["main_task_score"] == 1.436
 
 
 async def test_retries_read_the_same_measurement(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -305,7 +299,7 @@ async def test_retries_read_the_same_measurement(monkeypatch: pytest.MonkeyPatch
     fake = box(monkeypatch, gpu)
     result = await score(True)
     assert gpu.cache_at_attempt == [b"99.7700\n"] * 3
-    assert len(index(fake.calls, is_baseline)) == 1  # measured once, before attempt 1
+    assert len(index(fake.calls, is_baseline)) == 1
     assert result.metadata is not None
     meta = result.metadata[METADATA_KEY]
     assert meta["restored_before_attempts"] == [2, 3]

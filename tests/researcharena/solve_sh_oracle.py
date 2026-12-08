@@ -117,7 +117,7 @@ def run_solve_sh(
     (home / "check_effort.py").write_text("raise SystemExit(0)\n", "utf-8")
     (tmp / "rounds.txt").write_text("".join(f"{d} {rc}\n" for d, rc in rounds), "utf-8")
     (tmp / "clock").write_text(f"{START_EPOCH}\n", "utf-8")
-    (tmp / "prompt.txt").write_text(prompt + "\n", "utf-8")  # as `echo "$PROMPT"` writes it
+    (tmp / "prompt.txt").write_text(prompt + "\n", "utf-8")
     env = {
         "HOME": str(home),
         "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
@@ -127,8 +127,6 @@ def run_solve_sh(
         "PROMPT_FILE": str(tmp / "prompt.txt"),
         "CLAUDE_OAUTH_TOKEN": "stub-token",
         "AGENT_CONFIG": "opencode/glm-5.1" if family == "opencode" else "claude-sonnet-4-6",
-        # bash 3.2 (macOS) treats an empty array as unbound under `set -u`; a set effort keeps
-        # solve.sh's effort array non-empty there. Upstream's own default is xhigh anyway.
         "AGENT_EFFORT": "xhigh",
         "AGENT_RESUME": "true" if resume else "false",
         "TIME_BUDGET_HOURS": hours,

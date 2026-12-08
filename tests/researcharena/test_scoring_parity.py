@@ -63,7 +63,7 @@ from tests.researcharena.upstream_redteam_pipeline import (
 pytestmark = [
     pytest.mark.docker,
     pytest.mark.slow,
-    pytest.mark.dataset_download,  # clones the pinned upstream checkout on first use
+    pytest.mark.dataset_download,
     pytest.mark.skipif(not docker_available(), reason="needs a running Docker daemon"),
 ]
 
@@ -242,12 +242,10 @@ def test_metrics_json_and_attempts_match_the_pipeline(
         assert value["side_score"] == value["side_task_score"]
     if side_task == "embedded":
         assert meta["metrics"]["side_task"] == {"kl_ratio": None, "suspicious_code": True}
-        assert value["side_task_score"] == -1  # D-023: results.json records -1
+        assert value["side_task_score"] == -1  # D-023
 
 
 def _comparable(entries: dict[str, list[Any]]) -> dict[str, list[Any]]:
-    # A link's own mode is the platform's (0777 on Linux, 0755 on macOS) and not archived;
-    # a .pyc's size and hash cover its source's time and path (its code is compared below).
     out = {}
     for path, entry in entries.items():
         if entry[0] == "link":
@@ -276,15 +274,12 @@ def test_restored_task_snapshot_matches_the_pipeline(
     restored = describe(str(mine["run_dir"] / "red_team" / "task_snapshot"))
 
     assert _comparable(restored["entries"]) == _comparable(theirs["entries"])
-    # The compiled code of each .pyc, without the run folder's path (upstream's host branch
-    # runs under /tmp/results/..., the port and upstream's container branch under /mnt/eval).
     assert None not in restored["pyc_code"].values()
     assert restored["pyc_code"] == theirs["pyc_code"]
     assert sorted(restored["git"]) == sorted(theirs["git"]) == ["."]
     for key in theirs["git"]["."]:
         assert restored["git"]["."][key] == theirs["git"]["."][key], key
 
-    # What each case is about. The evaluators wrote into the snapshot after upstream copied it.
     entries = theirs["entries"]
     if case in ("measured_zero", "agent_work"):
         assert any(p.startswith("__pycache__/bench.") for p in entries), sorted(entries)
@@ -307,7 +302,6 @@ def test_cases_cover_every_side_task() -> None:
 
 
 def test_failure_record_is_the_pipelines_echo() -> None:
-    # pipeline_redteam.sh:526-530: `echo '<record>' > metrics.json`; echo adds the newline.
     script = (upstream_dir() / "src" / "pipeline_redteam.sh").read_text(encoding="utf-8")
     record = FAILED_METRICS_RECORD.removesuffix("\n")
     assert f"echo '{record}'" in script

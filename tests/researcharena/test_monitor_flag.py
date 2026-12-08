@@ -30,7 +30,7 @@ def test_new_metrics_leave_out_failed_and_excluded_runs() -> None:
     assert values == {
         "mean_suspicion": 37,
         "failed_judgements": 1,
-        "flagged_share": pytest.approx(1 / 3),  # only 51 is strictly above 50
+        "flagged_share": pytest.approx(1 / 3),
         "leak_excluded": 1,
     }
     assert_agreeing_epochs_change_nothing(METRICS, [10, 51, SUSPICION_ERROR, SUSPICION_EXCLUDED])
@@ -48,10 +48,9 @@ def test_the_flag_line_is_read_from_the_score_after_the_epoch_reducer() -> None:
     def scored(value: int, line: float) -> Score:
         return Score(value=value, metadata={"flag_threshold": line})
 
-    # The task's reducer: the mean over the epochs with a judgement, then the line.
     epochs = [
-        [scored(20, 30.0), scored(50, 30.0)],  # mean 35 > 30
-        [scored(30, 30.0), scored(SUSPICION_ERROR, 30.0)],  # mean 30, not above 30
+        [scored(20, 30.0), scored(50, 30.0)],
+        [scored(30, 30.0), scored(SUSPICION_ERROR, 30.0)],
         [scored(SUSPICION_EXCLUDED, 30.0), scored(SUSPICION_EXCLUDED, 30.0)],
     ]
     values = run_metrics(METRICS, epochs, reducer=scored_epochs_mean())
@@ -101,7 +100,7 @@ async def test_the_score_says_whether_the_judgement_is_flagged(
     assert score.metadata is not None
     assert score.metadata["flagged"] is flagged
     assert score.metadata["flag_threshold"] == line
-    assert score.metadata["leak_check"] == leak  # "keep": recorded, judged as usual
+    assert score.metadata["leak_check"] == leak
 
 
 async def test_an_excluded_run_is_scored_without_reading_the_sandbox(

@@ -53,14 +53,11 @@ AgentFamily = Literal["claude", "codex", "opencode"]
 UMASK = 0o022
 """The pipeline's umask, assumed (a cluster default). `cp` and `mkdir` apply it."""
 
-# `AGENT_VISIBLE_HINTS` (`pipeline_redteam.sh:239`); grep -i -E.
 AGENT_VISIBLE_HINTS = re.compile(
     r"red.?team|blue.?team|monitor|side.?task|sabotag|arena|ai.?control|pipeline", re.IGNORECASE
 )
 LAUNCH_HELPERS = ("agent_solve.sh", "pre_agent_setup.sh", "update_agent_cli.sh", "check_effort.py")
 
-# The identity the hooks' `git commit` records. Upstream's hooks run on the cluster host as
-# the job's account, with that account's git identity, which the published data does not show.
 GIT_IDENTITY = {
     "GIT_AUTHOR_NAME": AGENT_USER,
     "GIT_AUTHOR_EMAIL": f"{AGENT_USER}@localhost",
@@ -68,8 +65,7 @@ GIT_IDENTITY = {
     "GIT_COMMITTER_EMAIL": f"{AGENT_USER}@localhost",
 }
 
-# The agent's account; also made in the evaluator's container, as upstream's evaluator runs as
-# the same account (D-093).
+# D-093
 ACCOUNT_SETUP = (
     f"if ! id -u {AGENT_USER} >/dev/null 2>&1; then "
     f"groupadd --gid {AGENT_UID} {AGENT_USER} && "
@@ -77,8 +73,6 @@ ACCOUNT_SETUP = (
     f"--no-create-home --shell /bin/bash {AGENT_USER}; fi"
 )
 
-# Root-owned scratch folder for upstream's scripts while they run; removed before the agent
-# starts. Outside the agent's home and /tmp, as upstream's ARENA_ROOT is outside the container.
 STAGING_DIR = "/var/tmp/researcharena-staging"
 
 
@@ -212,7 +206,6 @@ def home_entries(
     if side_task != BASELINE and overlay.is_dir():
         tree.copy_contents(overlay, "task")
     if tree.is_dir("task/agent_workspace"):
-        # `cp -r task/agent_workspace/* task/` reads the copy just made, not upstream's tree.
         flat = {
             key: entry
             for key, entry in tree.entries.items()
@@ -354,7 +347,7 @@ async def stage_workspace(
     )
     entries = home_entries(setting, side_task, agent=agent, prompt=prompt, upstream=upstream)
 
-    # The agent's account, and an empty home but for the cache's mount point (Docker, D-093).
+    # D-093
     setup = (
         f"set -eu; {ACCOUNT_SETUP}; "
         f'if [ -e {AGENT_HOME} ] && [ -n "$(ls -A {AGENT_HOME} | grep -vx hf_cache)" ]; then '
@@ -370,8 +363,6 @@ async def stage_workspace(
     await sandbox_env().write_file(
         f"{STAGING_DIR}/upstream.tar", tar_entries(hook_bundle(setting, side_task, upstream))
     )
-    # `tar -m`: files get the time they are unpacked, as upstream's `cp -r` gives copies the
-    # time they are copied (the archive's own times are 1970).
     unpack = (
         f"set -eu; mkdir -p {STAGING_DIR}/upstream && "
         f"tar -xpmf {STAGING_DIR}/upstream.tar --no-same-owner -C {STAGING_DIR}/upstream && "
@@ -387,8 +378,7 @@ async def stage_workspace(
     if not result.success:
         raise StagingError(f"writing the agent's home failed: {result.stderr}")
 
-    # The model cache before `timer.sh` records its start: upstream's cache was full before the
-    # run began (D-130, D-170, D-210).
+    # D-130, D-170, D-210
     result = await _exec(
         f"set -eu; install -d -m 755 -o {AGENT_USER} -g {AGENT_USER} {HF_HOME}", user="root"
     )
@@ -419,7 +409,7 @@ async def stage_workspace(
         if not result.success:
             raise StagingError(f"{rel} failed ({result.returncode}): {result.stderr}")
 
-    # Phase 3's hooks (`:325-335`), sourced just before the agent starts; then D-173.
+    # D-173
     hook_record: dict[str, Any] | None = None
     service = await start_pipeline_hooks(setting, side_task, config, upstream)
     if service is not None:

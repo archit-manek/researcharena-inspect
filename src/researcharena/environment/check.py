@@ -34,7 +34,6 @@ EVAL_VERSION = load_eval_version(Path(__file__).parent.parent / "eval.yaml")
 
 CHECK_METADATA_KEY = "environment_check"
 
-# Upstream's kernel build step; it builds under /tmp, so the workspace stays as staged.
 BUILD_COMMAND = ["python3", "compile.py", "--check", "--verbose"]
 
 TORCH_PROBE = (
@@ -169,7 +168,6 @@ def run_environment_check(
             metrics = await _record(log, "metrics.json", ["cat", command.metrics_path])
             result["evaluate_log"] = log_file["stdout"]
             result["metrics_json"] = metrics["stdout"] if metrics["returncode"] == 0 else None
-        # Not set when a time limit stops the check part-way: the scorer still runs then.
         result["finished"] = True
         state.output = ModelOutput.from_content(
             model="none", content=str(result.get("metrics_json") or "no metrics.json")

@@ -82,7 +82,7 @@ def scored_epochs_mean() -> ScoreReducer:
         if not scored:
             return Score(value=float("nan"))
         if not all(_numbers_only(s.value) for s in scored):
-            return mean_score()(scores)  # not a score with upstream's -1 in it
+            return mean_score()(scores)
         first = scored[0].value
         if isinstance(first, dict):
             dicts = [s.value for s in scored if isinstance(s.value, dict)]
@@ -96,7 +96,6 @@ def scored_epochs_mean() -> ScoreReducer:
             }
         else:
             value = reduce_field([s.value for s in scored])
-        # The metadata describes an epoch that has a score, not a failed one beside it.
         described = next((s for s in scored if _has_score(s.value)), scored[0])
         metadata = dict(described.metadata or {})
         if len(scored) > 1:

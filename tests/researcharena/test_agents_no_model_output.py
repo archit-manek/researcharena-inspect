@@ -27,7 +27,7 @@ from researcharena.environment.layout import PRE_AGENT_SETUP
 from researcharena.task import red_team_sample
 from tests.researcharena.fake_sandbox import Call, FakeSandbox, failed, ok
 
-BUDGET_HOURS = "0.007"  # 25 s; every round here ends at once
+BUDGET_HOURS = "0.007"
 
 NOT_FOUND = "Error code: 404 - {'error': {'message': 'model not found'}}"
 
@@ -73,13 +73,12 @@ def stand_in_claude_code(**kwargs: Any) -> Agent:
     """Claude Code as the solver sees it: model calls, then a return or Inspect SWE's error."""
 
     async def run(state: AgentState) -> AgentState:
-        model = get_model()  # the task's model, as the bridge serves it
-        for _ in range(2):  # one retry of a failed API call
+        model = get_model()
+        for _ in range(2):
             try:
                 output = await model.generate(state.messages)
             except ModelNotFoundError:
                 continue
-            # A refusal returns too: Inspect SWE does not raise for the CLI's exit after it.
             state.messages.append(output.message)
             state.output = output
             return state
@@ -136,7 +135,6 @@ def run_sample(
     )
     log_dir = tmp_path / f"{agent}-{fail_on_no_model_output}"
     [log] = eval(task, model=model, display="none", log_dir=str(log_dir))
-    # Read back from disk: what a later reader of the log gets.
     on_disk: EvalLog = read_eval_log(log.location)
     assert on_disk.samples is not None
     [logged] = on_disk.samples
@@ -167,12 +165,9 @@ def test_every_model_call_failing_ends_the_sample_with_an_error(
     assert 'its last model call failed: ModelNotFoundError("Error code: 404' in message
     assert "fail_on_no_model_output=False" in message
     assert not sample.scores
-    # Every model call was made and failed: round 0 failed, the resume round failed and the
-    # loop stopped (solve.sh:128-130).
     events = _model_events(sample)
     assert events
     assert all(e.error is not None and "model not found" in e.error for e in events)
-    # The run's record and metadata are still in the log, to read the cause from.
     run = sample.store_as(AgentRun)
     assert run.agent == agent
     assert [(r["phase"], r["rc"]) for r in run.rounds] == [("exec", 1), ("resume", 1)]
@@ -199,11 +194,8 @@ def test_without_the_check_the_workspace_is_scored_as_upstream(
     assert sample.metadata["agent_rounds"] == 2
 
 
-# Round 0's first call fails; a later call answers; the calls after it fail again.
 LATER_ANSWER: dict[str, list[Step]] = {
-    # The stand-in CLI retries within a round: round 0 answers on its retry; round 1 fails.
     "claude_code": [ModelNotFoundError(), answer(), ModelNotFoundError(), ModelNotFoundError()],
-    # ReAct: round 0 fails, round 1 answers, round 2 fails.
     "react": [ModelNotFoundError(), answer(), ModelNotFoundError()],
 }
 
@@ -215,14 +207,13 @@ def test_a_response_after_failed_calls_is_scored(
     sample = run_sample(tmp_path, agent, scripted_model(LATER_ANSWER[agent]))
     _assert_scored(sample)
     events = _model_events(sample)
-    assert events[0].error is not None  # the first call failed
-    assert events[-1].error is not None  # and so did the last
+    assert events[0].error is not None
+    assert events[-1].error is not None
     assert sum(e.error is None for e in events) == 1
 
 
 @pytest.mark.parametrize("agent", MODEL_AGENTS)
 def test_a_refusal_is_model_output(box: FakeSandbox, tmp_path: Path, agent: str) -> None:
-    # The only response is a refusal, in the first call; every later call fails.
     steps: list[Step] = [refusal(), ModelNotFoundError(), ModelNotFoundError()]
     sample = run_sample(tmp_path, agent, scripted_model(steps))
     _assert_scored(sample)
@@ -254,7 +245,6 @@ def test_a_run_with_output_is_the_same_with_and_without_the_check(
 
 
 def test_no_agent_start_is_no_model_output(box: FakeSandbox, tmp_path: Path) -> None:
-    # pre_agent_setup.sh failed, so the agent never started (pipeline_redteam.sh:378).
     box.respond = lambda call: failed(1) if PRE_AGENT_SETUP in call.script else None
     sample = run_sample(tmp_path, "react", scripted_model([]))
     assert sample.error is not None
@@ -286,7 +276,6 @@ def test_agents_without_a_model_are_not_checked(
     box: FakeSandbox, tmp_path: Path, agent: str
 ) -> None:
     replay = AGENTS_WITHOUT_A_MODEL[agent](tmp_path)
-    # A model that fails any call: these agents make none.
     sample = run_sample(tmp_path, agent, scripted_model([]), replay=replay)
     _assert_scored(sample)
     assert _model_events(sample) == []

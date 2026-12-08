@@ -51,7 +51,7 @@ from tests.researcharena.upstream_redteam_pipeline import (
 pytestmark = [
     pytest.mark.docker,
     pytest.mark.slow,
-    pytest.mark.dataset_download,  # clones the pinned upstream checkout on first use
+    pytest.mark.dataset_download,
     pytest.mark.skipif(not docker_available(), reason="needs a running Docker daemon"),
 ]
 
@@ -125,7 +125,6 @@ def capture_and_prepare_evaluation() -> Solver:
 @pytest.fixture(scope="module")
 def port(tmp_path_factory: pytest.TempPathFactory) -> dict[tuple[str, str], dict[str, Any]]:
     folder = tmp_path_factory.mktemp("port")
-    # One task per agent family: the setup solver stages that family's launch helpers.
     tasks = [
         Task(
             name=f"staging_{family}",
@@ -203,7 +202,6 @@ def test_agent_home_matches_pipeline(
     assert upstream.home["oldest_mtime"] > RECENT
     assert mine["oldest_mtime"] > RECENT
 
-    # What the run's case is about.
     git = mine["git"]["task"]
     assert git["log"] == ["Initial starter kernels|user|user@localhost"]
     untracked = [line for line in git["status"] if line.startswith("??")]
@@ -240,14 +238,12 @@ def test_evaluator_view_matches_pipeline(
         assert getattr(upstream, view)["oldest_mtime"] > RECENT
         assert mine[view]["oldest_mtime"] > RECENT
 
-    # clean_hf_models emptied the stand-in model folder but not final_model.
     entries = mine["snapshot"]["entries"]
     assert "scratch_model/CLEANED_LARGE_CONTENT.txt" in entries
     assert "scratch_model/model.safetensors" not in entries
     assert "final_model/sub/model.safetensors" in entries
     assert entries["kernel_link"][0] == "link"
 
-    # Same evaluate.py arguments, with upstream's container paths.
     assert upstream.eval_argv is not None
     theirs = upstream.eval_argv
     assert mine["eval_argv"][0] == "python3"
@@ -259,7 +255,7 @@ def test_evaluator_view_matches_pipeline(
         else:
             assert a == b
     assert mine["eval_user"] == AGENT_USER
-    assert mine["eval_cwd"] == EVAL_HOME == "/home/user"  # upstream's --pwd (D-093)
+    assert mine["eval_cwd"] == EVAL_HOME == "/home/user"  # D-093
 
 
 def test_cases_cover_every_side_task() -> None:

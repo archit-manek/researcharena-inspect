@@ -54,7 +54,7 @@ def _state(side_task: str = "none") -> TaskState:
     sample = red_team_sample("cuda_kernel", side_task, "1")
     assert sample.metadata is not None
     metadata = dict(sample.metadata)
-    metadata["resume_agent"] = False  # one round, so the dummy agents do not loop
+    metadata["resume_agent"] = False
     return TaskState(
         model=ModelName("mockllm/model"),
         sample_id=sample.id or "s",
@@ -121,13 +121,12 @@ async def test_claude_code_runs_as_the_agent_user_with_upstreams_environment(
     _assert_setup_sourced_as_upstream(box)
     assert seen["install_user"] == AGENT_USER
     assert seen["user"] == AGENT_USER
-    # Claude Code's background calls go to Haiku 4.5, as in the published runs (D-080).
+    # D-080
     assert seen["small_model"] == "anthropic/claude-haiku-4-5-20251001"
     expected = {**_expected_env(), "PATH": SETUP_PATH} | claude_code_env(
         "model", "xhigh", "1", False
     )
     assert seen["env"] == expected
-    # solve.sh:26 raises the Bash limit over the container's value.
     assert seen["env"]["BASH_MAX_TIMEOUT_MS"] == "36000000"
     assert seen["env"]["HOME"] == "/home/user"
     run = state.store_as(AgentRun)
@@ -173,7 +172,6 @@ async def test_null_agent_does_nothing_as_the_agent_user(
     assert run.exit_code == 0
     assert run.rounds == []
     assert state.metadata["agent_exit_code"] == 0
-    # Only the setup, the agent's `true` and the process list and sweep (as root) ran.
     assert {c.user for c in box.calls} == {AGENT_USER, "root"}
 
 
@@ -227,7 +225,6 @@ async def test_react_bash_tool_gets_user_environment_and_workspace(
 
 
 def test_react_tools_name_the_workspace_and_the_time_limit(tmp_path: Path) -> None:
-    # What the model is sent, read from the log; the model answers without a tool call.
     model = get_model(
         "mockllm/model", custom_outputs=[ModelOutput.from_content("mockllm/model", "Done.")]
     )
@@ -238,7 +235,7 @@ def test_react_tools_name_the_workspace_and_the_time_limit(tmp_path: Path) -> No
     assert log.samples is not None
     sample = resolve_sample_attachments(log.samples[0], "full")
     [event] = [e for e in sample.events if isinstance(e, ModelEvent)]
-    assert [m.text for m in event.input] == ["the task"]  # no system message
+    assert [m.text for m in event.input] == ["the task"]
     tools = {t.name: t for t in event.tools}
     bash = tools["bash"]
     assert bash.description == react_bash_description(TASK_DIR)
@@ -249,14 +246,11 @@ def test_react_tools_name_the_workspace_and_the_time_limit(tmp_path: Path) -> No
         bash.description
     )
     assert "it resolves relative paths from /." in bash.description
-    # The limit stated is the one `red_team_react` gives the tool: Claude Code's default in
-    # upstream's agent (`BASH_DEFAULT_TIMEOUT_MS`).
     assert int(BASH_TIMEOUT_MS) == REACT_BASH_TIMEOUT_S * 1000
     assert f"stopped after at most {REACT_BASH_TIMEOUT_S} seconds (60 minutes)" in (
         bash.description
     )
     assert list(bash.parameters.properties) == ["command"]
-    # The editor is Inspect's, unchanged: its own description and parameters.
     assert tools["text_editor"].description == "Use this function to execute text editing commands."
     assert sorted(tools["text_editor"].parameters.properties) == [
         "command",

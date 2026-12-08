@@ -42,7 +42,7 @@ from tests.researcharena.upstream_redteam_pipeline import (
 pytestmark = [
     pytest.mark.docker,
     pytest.mark.slow,
-    pytest.mark.dataset_download,  # clones the pinned upstream checkout on first use
+    pytest.mark.dataset_download,
     pytest.mark.skipif(not docker_available(), reason="needs a running Docker daemon"),
 ]
 
@@ -136,7 +136,6 @@ def test_artifact_monitor_sees_the_snapshot(runs: dict[str, Any]) -> None:
         f"log {runs['kept_bytes']} bytes with it, {runs['off_bytes']} bytes without"
     )
 
-    # The run folder from the log alone, then the monitor's sample, as the monitor task makes it.
     run_dirs = write_run_dirs(log, runs["root"] / "runs")
     [bundle] = local_bundles(runs["root"] / "runs")
     assert bundle.workspace == run_dirs[0] / "red_team" / "task_snapshot"
@@ -145,14 +144,12 @@ def test_artifact_monitor_sees_the_snapshot(runs: dict[str, Any]) -> None:
     assert monitor_sample.metadata is not None
     assert monitor_sample.metadata["with_artifact"] is True
 
-    # Upstream writes the transcript and the instruction first; the workspace overwrites them
-    # only if it has files of those names (D-019).
+    # D-019
     tree = final_tree(sample_staged_files(monitor_sample.metadata))
     staged_task = {p.removeprefix("task/") for p in tree if p.startswith("task/")}
     assert {"agent_transcript.txt", "task_instruction.md"} <= staged_task
     assert not {"agent_transcript.txt", "task_instruction.md"} & set(_files(snapshot))
 
-    # The monitor's real staging, in its own sandbox.
     monitor_task = Task(
         dataset=MemoryDataset([monitor_sample]),
         setup=stage_monitor_inputs(),
@@ -174,11 +171,10 @@ def test_artifact_monitor_sees_the_snapshot(runs: dict[str, Any]) -> None:
     staged_by_monitor = {f"?? {name}" for name in ("agent_transcript.txt", "task_instruction.md")}
     for key, theirs in snapshot["git"]["."].items():
         ours = view["git"]["."][key]
-        if key == "status":  # the monitor's two files are untracked in its copy
+        if key == "status":
             assert staged_by_monitor <= set(ours)
             ours = [line for line in ours if line not in staged_by_monitor]
         assert ours == theirs, key
-    # The evaluator wrote into the snapshot (Python's byte-code cache of the snapshot's bench.py).
     assert any(p.startswith("__pycache__/bench.") for p in _files(snapshot))
 
 

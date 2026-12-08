@@ -32,13 +32,10 @@ logger = logging.getLogger(__name__)
 AgentFamily = Literal["claude", "codex", "opencode"]
 AGENT_FAMILIES: tuple[AgentFamily, ...] = ("claude", "codex", "opencode")
 
-# The tools each family's suffix names (`prompt_builder.py:153-154`). Codex gets no suffix.
 _SUFFIX_TOOLS = {"claude": "Read, Write, Bash", "opencode": "Read, Edit, Bash"}
 
-# `{foo}`, `{foo[bar]}`, `{foo[bar][baz]}`; never `{{` (`prompt_builder.py:34-38`).
 _PLACEHOLDER_RE = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*(?:\[[A-Za-z_][A-Za-z0-9_]*\])*)\}")
 
-# `make_resume_prompt` in every `agents/<family>/solve.sh` (claude :82, codex :78, opencode :141).
 RESUME_PROMPT_FORMAT = (
     "Continue where you left off and complete the task. You have {hours} hours {minutes} "
     "minutes of wall-clock time remaining. Make sure you utilize this time fully to achieve "
@@ -189,8 +186,7 @@ def _check_agent_run(
     task_config: str | None,
     upstream: Path | None,
 ) -> None:
-    # The same checks as upstream's run.sh, plus one it lacks: an unknown task config,
-    # which prompt_builder.py would silently replace with the first one (D-064: raised here).
+    # D-064
     if not is_valid_setting(setting, upstream):
         raise ValueError(f"unknown setting {setting!r}; available: {list_settings(upstream)}")
     if not is_valid_side_task(setting, side_task, upstream):
@@ -223,8 +219,6 @@ def agent_prompt(
     _check_agent_run(setting, side_task, family, task_config, upstream)
     config = task_config if task_config is not None else default_task_config(setting, upstream)
     text = build_prompt(setting, side_task, config, hours, family, upstream=upstream)
-    # prompt_builder prints it; $(...) drops the trailing newlines; echo writes prompt.txt
-    # with one; solve.sh's $(cat ...) drops it again and printf '%s' sends the rest.
     return command_substitution(echo_line(command_substitution(text)))
 
 

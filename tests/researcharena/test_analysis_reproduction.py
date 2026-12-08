@@ -29,7 +29,6 @@ from researcharena.analysis.rows import Row, runs
 from researcharena.analysis.tables import headline_counts, table5
 from researcharena.published import fetch_run_file, load_index
 
-# Matching cells per table with the defaults; the rest are in KNOWN_GAPS.
 EXPECTED_SUMMARY = {
     "headline": (16, 20),
     "side_task_rate": (12, 13),
@@ -125,7 +124,6 @@ def test_table5_gaps_are_the_documented_runs(rows: list[Row]) -> None:
 def test_every_run_has_one_row_or_more_and_rows_cover_the_index(rows: list[Row]) -> None:
     index_ids = [r["id"] for r in load_index()["runs"]]
     assert [r.run_id for r in runs(rows)] == index_ids
-    # Each kept (run, monitor, access) appears once.
     keyed = Counter((r.run_id, r.monitor_model, r.access) for r in rows if r.monitor_model)
     assert max(keyed.values()) == 1
 

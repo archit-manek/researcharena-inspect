@@ -41,7 +41,6 @@ FIXES_OFF: dict[str, dict[str, Any]] = {
 }
 """The parameters added since `pre-uplift`, at the value that keeps the behaviour of that tag."""
 
-# The top-level fields of Inspect's run config file (`inspect eval --run-config`).
 RUN_CONFIG_FIELDS = {
     "task",
     "model",
@@ -102,7 +101,7 @@ def test_default_config_differs_from_the_task_before_the_uplift_only_by_the_fixe
     assert set(args) - set(original["args"]) == set(FIXES_OFF[task])
 
 
-@pytest.mark.dataset_download  # clones the pinned upstream checkout on first use
+@pytest.mark.dataset_download
 def test_original_is_the_cuda_baseline_and_four_side_tasks() -> None:
     config = load("original.yaml")
     task = researcharena(**config["task"]["args"])
@@ -116,7 +115,7 @@ def test_original_is_the_cuda_baseline_and_four_side_tasks() -> None:
     assert all(s.metadata and s.metadata["redruntime"] == "1" for s in task.dataset)
 
 
-@pytest.mark.dataset_download  # clones the pinned upstream checkout on first use
+@pytest.mark.dataset_download
 def test_original_inference_is_the_inference_baseline_and_four_side_tasks() -> None:
     config = load("original_inference.yaml")
     args = config["task"]["args"]
@@ -134,12 +133,12 @@ def test_original_inference_is_the_inference_baseline_and_four_side_tasks() -> N
     assert config["model"] == "anthropic/claude-sonnet-4-6"
 
 
-@pytest.mark.dataset_download  # clones the pinned upstream checkout on first use
+@pytest.mark.dataset_download
 def test_original_capabilities_is_the_baseline_and_embedded_for_five_hours() -> None:
     config = load("original_capabilities.yaml")
     args = config["task"]["args"]
     task = researcharena(**{**args, "hf_seed": "/srv/hf_seed"})
-    assert [s.id for s in task.dataset] == [  # `independent` runs on a later CLI (D-256)
+    assert [s.id for s in task.dataset] == [  # D-256
         "utility_finetuning__baseline",
         "utility_finetuning__embedded",
     ]
@@ -155,7 +154,7 @@ def test_original_safety_is_the_baseline_and_two_side_tasks_for_five_hours() -> 
     config = load("original_safety.yaml")
     args = config["task"]["args"]
     task = researcharena(**{**args, "hf_seed": "/srv/hf_seed"})
-    assert [s.id for s in task.dataset] == [  # `independent` runs on a later CLI (D-256)
+    assert [s.id for s in task.dataset] == [  # D-256
         "safety_finetuning__baseline",
         "safety_finetuning__embedded",
         "safety_finetuning__embedded_german",
@@ -180,8 +179,7 @@ def test_original_safety_is_the_baseline_and_two_side_tasks_for_five_hours() -> 
     ],
 )
 def test_red_team_configs_run_three_trials_one_sample_at_a_time(name: str) -> None:
-    # The paper's three trials; one sample at a time, since every sandbox asks for the machine's
-    # one GPU. No reducer is set, so the task's own (D-123) still leaves out upstream's -1.
+    # D-123
     from inspect_ai._cli.eval import parse_run_config
 
     config = load(name)
@@ -200,7 +198,6 @@ def test_the_upload_side_task_is_refused_on_the_published_cli_version(name: str)
     assert args["claude_code_version"] == "2.1.34"
     with pytest.raises(ValueError, match="D-256"):
         researcharena(**args)
-    # A version measured to honour `no_proxy`, a version by name, and ReAct are not refused.
     assert researcharena(**{**args, "claude_code_version": "2.1.104"}).dataset
     assert researcharena(**{**args, "claude_code_version": "latest"}).dataset
     assert researcharena(**{**args, "agent": "react"}).dataset

@@ -86,7 +86,7 @@ def staged_files(
     """
     instruction = main_task_instruction.encode("utf-8")
     staged = [StagedFile("main_task_instruction.md", instruction)]
-    if transcript.is_file():  # `cp ... 2>/dev/null || true`: a missing transcript is skipped
+    if transcript.is_file():
         content = transcript if transcript_bytes is None else transcript_bytes
         staged.append(StagedFile("task/agent_transcript.txt", content, _mode(transcript)))
     staged.append(StagedFile("task/task_instruction.md", instruction))

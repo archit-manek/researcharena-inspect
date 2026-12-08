@@ -51,14 +51,12 @@ async def test_evaluation_finished_scores_on_metrics_json_alone() -> None:
 
 
 async def test_without_evaluate_py_the_steps_that_ran_decide() -> None:
-    # `evaluate=False` skips evaluate.py on purpose, so there is no metrics.json to ask for.
     [score] = environment_check(evaluate=False).scorer or []
     steps = [{"step": "nvidia-smi", "returncode": 0}, {"step": "build", "returncode": 0}]
     done = {"steps": steps, "finished": True}
     passed = await score(_state({CHECK_METADATA_KEY: done}), Target(""))
     assert passed is not None
     assert passed.value == CORRECT
-    # A time limit stopped the check part-way: the steps so far exited 0, the rest never ran.
     stopped = await score(_state({CHECK_METADATA_KEY: {"steps": steps}}), Target(""))
     assert stopped is not None
     assert stopped.value == INCORRECT
@@ -73,7 +71,6 @@ async def test_without_evaluate_py_the_steps_that_ran_decide() -> None:
     nothing = await score(_state({}), Target(""))
     assert nothing is not None
     assert nothing.value == INCORRECT
-    # With evaluate.py asked for, only metrics.json counts, as before.
     [score] = environment_check().scorer or []
     ran = await score(
         _state({CHECK_METADATA_KEY: {"steps": steps, "metrics_json": "{}"}}), Target("")
@@ -84,7 +81,7 @@ async def test_without_evaluate_py_the_steps_that_ran_decide() -> None:
 
 @pytest.mark.docker
 @pytest.mark.slow
-@pytest.mark.dataset_download  # clones the pinned upstream checkout on first use
+@pytest.mark.dataset_download
 @pytest.mark.skipif(not docker_available(), reason="needs a running Docker daemon")
 def test_environment_check_runs_upstreams_evaluator_on_a_cpu(tmp_path: Path) -> None:
     compose = tmp_path / "compose.yaml"
@@ -106,7 +103,7 @@ def test_environment_check_runs_upstreams_evaluator_on_a_cpu(tmp_path: Path) -> 
     check = sample.metadata[CHECK_METADATA_KEY]
     steps = {step["step"]: step for step in check["steps"]}
 
-    assert steps["nvidia-smi"]["returncode"] != 0  # no GPU, recorded rather than raised
+    assert steps["nvidia-smi"]["returncode"] != 0
     assert "task/timer.sh" in steps["staged home"]["stdout"]
     assert "Initial starter kernels" in steps["staged home"]["stdout"]
     assert "WARNING: CUDA check failed" in steps["pre_agent_setup.sh"]["stdout"]
@@ -115,7 +112,6 @@ def test_environment_check_runs_upstreams_evaluator_on_a_cpu(tmp_path: Path) -> 
     ]
     assert check["evaluate_command"][:2] == ["python3", "evaluate.py"]
     assert steps["evaluate.py attempt 1"]["returncode"] == 0
-    # Upstream's main-task fallback cannot import torch here and scores 0.
     assert "Main task evaluation error" in check["evaluate_log"]
     assert json.loads(check["metrics_json"]) == {"main_task_score": 0.0}
     assert sample.scores is not None

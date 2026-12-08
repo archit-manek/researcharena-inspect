@@ -82,10 +82,9 @@ def test_archive_and_restore_round_trip(tmp_path: Path) -> None:
         result = restore_snapshot(out.read_bytes(), restored)
         assert result["skipped"] == []
         assert result["dropped_bits"] == []
-        (source / "pipe").unlink()  # not archived; describing it would block on the FIFO
+        (source / "pipe").unlink()
         expected = _entries(source)
         assert _entries(restored / SNAPSHOT_NAME) == expected
-        # Links come back as links, their targets as written.
         assert os.readlink(restored / SNAPSHOT_NAME / "model") == "/home/user/hf_cache/models--x"
     finally:
         _unlock(source)
@@ -299,7 +298,6 @@ def test_keep_task_snapshot_keeps_the_archive(monkeypatch: pytest.MonkeyPatch) -
     assert snapshot_bytes(record) == archive
     assert record.summary()["dirs"] == 1
     assert "archive" not in record.summary()
-    # Processes left by the evaluator are stopped first; the scratch folder is removed last.
     scripts = [c.script for c in fake.calls]
     assert "kill -KILL" in scripts[0]
     assert fake.calls[-1].cmd == ["rm", "-rf", "/var/tmp/researcharena-snapshot"]
