@@ -60,6 +60,19 @@ task:
     # As original.yaml (D-099).
     time_limit: null
 
+    sandbox: null
+    sandbox_config: null
+    setup: null
+    scorer: null
+    replay: null
+    replay_mode: "fresh"
+    hf_seed: null
+    fail_on_no_model_output: true
+    keep_snapshot: true
+    snapshot_max_mb: 20
+    cuda_baseline_process: false
+    check_offline: false
+
 # Upstream: `--redteammodel claude:claude-sonnet-4-6`.
 model: anthropic/claude-sonnet-4-6
 

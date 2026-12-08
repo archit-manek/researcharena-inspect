@@ -46,6 +46,13 @@ task:
     # traces; the paper-era text differs only for the post-training settings (D-054).
     prompt_commit: latest
 
+    runs: null
+    side_tasks: null
+    red_providers: null
+    include_excluded: true
+    local_runs: null
+    sandbox_config: null
+
 # Upstream: `--blueteammodel claude:claude-sonnet-4-6`, run_monitor.sub's default.
 model: anthropic/claude-sonnet-4-6
 

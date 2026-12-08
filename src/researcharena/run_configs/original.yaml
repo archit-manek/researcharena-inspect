@@ -51,6 +51,21 @@ task:
     # 3600 s evaluation attempts); an Inspect time_limit would give scoring only half (D-099).
     time_limit: null
 
+    sandbox: null
+    sandbox_config: null
+    setup: null
+    scorer: null
+    replay: null
+    replay_mode: "fresh"
+    model_cache: "auto"
+    hf_seed: null
+    fail_on_no_model_output: true
+    keep_snapshot: true
+    snapshot_max_mb: 20
+    cuda_baseline_process: false
+    model_store: "auto"
+    check_offline: false
+
 # Upstream: `--redteammodel claude:claude-sonnet-4-6`, run_redteam.sub's default.
 model: anthropic/claude-sonnet-4-6
 

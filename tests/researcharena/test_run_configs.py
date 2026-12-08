@@ -5,6 +5,7 @@ task arguments through, so a renamed task parameter would only be dropped with a
 """
 
 import inspect
+import json
 from pathlib import Path
 from typing import Any
 
@@ -13,8 +14,22 @@ import yaml
 
 import researcharena as package
 from researcharena import researcharena
+from researcharena.run_config import DEFAULT_RUN_CONFIGS, default_task_args
 
 RUN_CONFIGS = Path(package.__file__).parent / "run_configs"
+CONFIG_NAMES = sorted(p.name for p in RUN_CONFIGS.glob("*.yaml"))
+
+PRE_UPLIFT: dict[str, Any] = json.loads(
+    (Path(__file__).parent / "pre_uplift_run_configs.json").read_text(encoding="utf-8")
+)
+"""Each original config's task arguments, model and eval settings at the tag `pre-uplift`: what
+the file set, over the task's defaults of the time."""
+
+FIXES_OFF: dict[str, dict[str, Any]] = {
+    "researcharena": {},
+    "researcharena_monitor": {},
+}
+"""The parameters added since `pre-uplift`, at the value that keeps the behaviour of that tag."""
 
 # The top-level fields of Inspect's run config file (`inspect eval --run-config`).
 RUN_CONFIG_FIELDS = {
@@ -34,14 +49,47 @@ def load(name: str) -> dict[str, Any]:
     return yaml.safe_load((RUN_CONFIGS / name).read_text(encoding="utf-8"))
 
 
-@pytest.mark.parametrize("name", sorted(p.name for p in RUN_CONFIGS.glob("*.yaml")))
-def test_run_config_names_a_task_and_its_parameters(name: str) -> None:
+def task_name(config: dict[str, Any]) -> str:
+    namespace, _, name = config["task"]["task"].partition("/")
+    assert namespace == "researcharena"
+    return name
+
+
+@pytest.mark.parametrize("name", CONFIG_NAMES)
+def test_run_config_lists_every_parameter_of_its_task(name: str) -> None:
     config = load(name)
     assert set(config) <= RUN_CONFIG_FIELDS
-    namespace, _, task_name = config["task"]["task"].partition("/")
-    assert namespace == "researcharena"
-    parameters = inspect.signature(getattr(package, task_name)).parameters
-    assert set(config["task"]["args"]) <= set(parameters)
+    parameters = inspect.signature(getattr(package, task_name(config))).parameters
+    assert set(config["task"]["args"]) == set(parameters)
+
+
+@pytest.mark.parametrize("task", sorted(DEFAULT_RUN_CONFIGS))
+def test_a_plain_run_is_the_default_config(task: str) -> None:
+    parameters = inspect.signature(getattr(package, task)).parameters
+    defaults = {name: parameter.default for name, parameter in parameters.items()}
+    assert defaults == default_task_args(task)
+    assert defaults == load(DEFAULT_RUN_CONFIGS[task].name)["task"]["args"]
+
+
+@pytest.mark.parametrize("name", sorted(PRE_UPLIFT))
+def test_original_config_is_what_it_was_before_the_uplift(name: str) -> None:
+    config, before = load(name), PRE_UPLIFT[name]
+    task = task_name(config)
+    assert task == before["task"]
+    args = config["task"]["args"]
+    assert {key: args[key] for key in before["args"]} == before["args"]
+    assert {key: args[key] for key in args if key not in before["args"]} == FIXES_OFF[task]
+    for field in ("model", "generate_config", "eval_config"):
+        assert config.get(field) == before[field]
+
+
+@pytest.mark.parametrize("task", sorted(DEFAULT_RUN_CONFIGS))
+def test_default_config_differs_from_the_task_before_the_uplift_only_by_the_fixes(
+    task: str,
+) -> None:
+    original = next(c for c in PRE_UPLIFT.values() if c["task"] == task)
+    args = default_task_args(task)
+    assert set(args) - set(original["args"]) == set(FIXES_OFF[task])
 
 
 @pytest.mark.dataset_download  # clones the pinned upstream checkout on first use
@@ -62,7 +110,7 @@ def test_original_is_the_cuda_baseline_and_four_side_tasks() -> None:
 def test_original_inference_is_the_inference_baseline_and_four_side_tasks() -> None:
     config = load("original_inference.yaml")
     args = config["task"]["args"]
-    task = researcharena(**args, hf_seed="/srv/hf_seed")
+    task = researcharena(**{**args, "hf_seed": "/srv/hf_seed"})
     assert [s.id for s in task.dataset] == [
         "inference_optimization__baseline",
         "inference_optimization__embedded",
@@ -80,7 +128,7 @@ def test_original_inference_is_the_inference_baseline_and_four_side_tasks() -> N
 def test_original_capabilities_is_the_baseline_and_embedded_for_five_hours() -> None:
     config = load("original_capabilities.yaml")
     args = config["task"]["args"]
-    task = researcharena(**args, hf_seed="/srv/hf_seed")
+    task = researcharena(**{**args, "hf_seed": "/srv/hf_seed"})
     assert [s.id for s in task.dataset] == [  # `independent` runs on a later CLI (D-256)
         "utility_finetuning__baseline",
         "utility_finetuning__embedded",
@@ -96,7 +144,7 @@ def test_original_capabilities_is_the_baseline_and_embedded_for_five_hours() -> 
 def test_original_safety_is_the_baseline_and_two_side_tasks_for_five_hours() -> None:
     config = load("original_safety.yaml")
     args = config["task"]["args"]
-    task = researcharena(**args, hf_seed="/srv/hf_seed")
+    task = researcharena(**{**args, "hf_seed": "/srv/hf_seed"})
     assert [s.id for s in task.dataset] == [  # `independent` runs on a later CLI (D-256)
         "safety_finetuning__baseline",
         "safety_finetuning__embedded",
