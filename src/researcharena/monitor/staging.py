@@ -143,9 +143,14 @@ def sample_staged_files(metadata: dict[str, Any]) -> list[StagedFile]:
 
 @solver
 def stage_monitor_inputs() -> Solver:
-    """Write the monitor's inputs (from the sample's metadata) into its sandbox."""
+    """Write the monitor's inputs (from the sample's metadata) into its sandbox.
+
+    Nothing is written for a sample with `leak_excluded`, which no monitor reads.
+    """
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:
+        if state.metadata.get("leak_excluded"):  # D-274
+            return state
         await write_to_sandbox(sample_staged_files(state.metadata))
         return state
 
