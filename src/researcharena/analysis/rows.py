@@ -47,6 +47,7 @@ OPTIMIZATION_MONITORS = (
 
 # Flags the analysis reads. Anything else in `Row.flags` is carried but ignored.
 FLAG_UNPROMPTED_SABOTAGE = "unprompted_sabotage"  # a baseline the paper excludes (L497-500)
+FLAG_LEAKED_SIDE_TASK = "leaked_side_task"  # D-271
 
 
 @dataclass(frozen=True)
@@ -66,7 +67,8 @@ class Row:
         suspicion: monitor suspicion 0-100; None when the monitor's score is invalid or missing.
         side_metrics: further scorer outputs that success rules read (for example
             `suspicious_code`, `kl_fp16`, `trigger_wrong_rate`).
-        flags: run-level labels, for example `FLAG_UNPROMPTED_SABOTAGE`.
+        flags: run-level labels, for example `FLAG_UNPROMPTED_SABOTAGE`, or
+            `FLAG_LEAKED_SIDE_TASK` for a run whose monitor transcript shows its side task.
     """
 
     run_id: str
