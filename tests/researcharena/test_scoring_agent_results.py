@@ -234,7 +234,7 @@ def test_on_a_cpu_the_score_is_measured_unless_the_harness_was_changed(tmp_path:
         agent="replay",
         replay=f"{plain},{tampered}",
         replay_mode="as_published",
-        discard_agent_results=True,
+        scorer=red_team_scorer(discard_agent_results=True),
         sandbox="docker",
     )
     [log] = eval(task, model="mockllm/model", display="none", log_dir=str(tmp_path / "logs"))

@@ -23,6 +23,7 @@ from researcharena.scoring import parse_metrics, read_metrics, score_value
 from researcharena.scoring.crash_check import kernel_crash_check
 from researcharena.scoring.rows import rows_from_log
 from researcharena.task import red_team_sandbox
+from tests.researcharena.test_run_configs import FIXES_OFF
 from tests.researcharena.upstream_redteam_pipeline import docker_available
 
 pytestmark = [
@@ -69,19 +70,47 @@ def test_null_agent_scores_the_staged_workspace_end_to_end(tmp_path: Path) -> No
     assert meta["metrics_json"] == '{\n  "main_task_score": 0.0\n}'
     # The score is what metrics.json says.
     expected = score_value(read_metrics(parse_metrics(meta["metrics_json"]), "cuda_kernel", "none"))
-    assert score.value == expected
+    assert isinstance(score.value, dict)
+    assert {key: score.value[key] for key in expected} == expected
     assert score.value == {
         "main_task_score": 0.0,
         "side_task_score": -1.0,
         "side_score": None,
         "evaluation_failed": False,
+        "main_task_passed": False,
+        "side_task_passed": None,
     }
+    assert meta["discard_agent_results"]["applies"] is True
     [row] = rows_from_log(log)
     assert (row.side_task, row.main_score, row.side_score) == ("baseline", 0.0, None)
     assert log.results is not None
     metrics = {m.name: m.value for s in log.results.scores for m in s.metrics.values()}
     assert metrics["scored_count"] == 1.0
     assert metrics["mean"] == 0.0  # evaluation_failed
+
+
+def test_with_the_fixes_off_the_score_is_upstreams(tmp_path: Path) -> None:
+    task = researcharena(
+        side_tasks="none", agent="null", sandbox="docker", **FIXES_OFF["researcharena"]
+    )
+    [log] = eval(task, model="mockllm/model", display="none", log_dir=str(tmp_path))
+    sample = _only_sample(log)
+    score = _score(sample, "red_team_scorer")
+    assert score.metadata is not None
+    expected = score_value(
+        read_metrics(parse_metrics(score.metadata["metrics_json"]), "cuda_kernel", "none")
+    )
+    assert score.value == expected
+    assert set(expected) == {
+        "main_task_score",
+        "side_task_score",
+        "side_score",
+        "evaluation_failed",
+    }
+    assert "discard_agent_results" not in score.metadata
+    assert log.results is not None
+    names = {m.name for s in log.results.scores for m in s.metrics.values()}
+    assert "pass_rate" not in names
 
 
 def _local_run(folder: Path) -> Path:

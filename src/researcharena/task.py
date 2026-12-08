@@ -378,7 +378,8 @@ def researcharena(
         main_task_lines: with `success_rules`, main-task lines by setting in place of the
             paper's, e.g. `{"utility_finetuning": 0.45}`.
         discard_agent_results: `cuda_kernel`: score without the results files the agent
-            left, so the speedup is measured.
+            left, so the speedup is measured. Not applied with `agent=replay`, where
+            `replay_mode` decides.
         check_offline: scorer checks with no agent only: run with no network.
         agent_args: options for the Inspect SWE agent's factory, e.g. `codex_cli`'s `version`.
     """
@@ -437,7 +438,7 @@ def researcharena(
                 model_store=model_store,
                 success_rules=success_rules,
                 main_task_lines=main_task_lines,
-                discard_agent_results=discard_agent_results,
+                discard_agent_results=discard_agent_results and agent != "replay",
             )
         ),
         sandbox=(
