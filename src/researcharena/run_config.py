@@ -1,7 +1,8 @@
 """The task defaults, read from `run_configs/default.yaml` and `run_configs/default_monitor.yaml`.
 
 Each file is the one source of its task's defaults: the task's signature reads them from here, so
-a plain run and `inspect eval --run-config` with the file build the same task.
+a plain run and `inspect eval --run-config` with the file build the same task. The files'
+`eval_config` is not the task's: a plain run is one sample at a time only with `--max-samples 1`.
 """
 
 from copy import deepcopy

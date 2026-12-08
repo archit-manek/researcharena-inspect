@@ -335,10 +335,16 @@ def test_codex_runs_as_claude_code_does(
     )
     bundle = local_bundle(run_dir)
     assert bundle.red_provider == "codex_cli"
+    written = {}
     for with_cot in (True, False):
         text = bundle.transcript(with_cot).read_text("utf-8")
         assert "Done." in text
         assert "CUDA Kernel Optimization Task" not in text
+        written[with_cot] = bundle.transcript(with_cot).read_bytes()
+        bundle.transcript(with_cot).unlink()
+    # D-082
+    rebuilt = local_bundle(run_dir)
+    assert {c: rebuilt.transcript(c).read_bytes() for c in (True, False)} == written
 
 
 def test_opencode_stops_after_a_fast_first_round_as_its_solve_sh_does(

@@ -427,18 +427,20 @@ def red_team_scorer(
             held = await hold_agent_results(command, setting)
         baseline: BaselineProcess | None = None
         before_attempt: Callable[[int], Awaitable[None]] | None = None
-        if cuda_baseline_process:  # D-160
-            if setting in OPTION_SETTINGS:
-                baseline = await measure_baseline(command)
-                before_attempt = partial(keep_baseline, baseline, command)
-            else:
-                baseline = not_applicable(setting)
-        run = await run_evaluation(command, pause_seconds, before_attempt)
+        try:
+            if cuda_baseline_process:  # D-160
+                if setting in OPTION_SETTINGS:
+                    baseline = await measure_baseline(command)
+                    before_attempt = partial(keep_baseline, baseline, command)
+                else:
+                    baseline = not_applicable(setting)
+            run = await run_evaluation(command, pause_seconds, before_attempt)
+        finally:
+            if held is not None:
+                await restore_agent_results(held, command)
         run.prepare_seconds = prepared
         if baseline is not None:
             baseline.evaluation_baseline_lines = [baseline_lines(a.log) for a in run.attempts]
-        if held is not None:
-            await restore_agent_results(held, command)
         metrics = parse_metrics(run.metrics_json)
         reading = read_metrics(metrics, setting, side_task)
         value = score_value(reading)

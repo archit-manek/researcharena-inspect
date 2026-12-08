@@ -25,6 +25,11 @@ PRE_UPLIFT: dict[str, Any] = json.loads(
 """Each original config's task arguments, model and eval settings at the tag `pre-uplift`: what
 the file set, over the task's defaults of the time."""
 
+PRE_UPLIFT_DEFAULTS: dict[str, dict[str, Any]] = json.loads(
+    (Path(__file__).parent / "pre_uplift_task_defaults.json").read_text(encoding="utf-8")
+)
+"""Each task's parameters and their defaults at the tag `pre-uplift`, in the signature's order."""
+
 FIXES_OFF: dict[str, dict[str, Any]] = {
     "researcharena": {
         "agent_args": None,
@@ -73,7 +78,7 @@ def test_run_config_lists_every_parameter_of_its_task(name: str) -> None:
 
 
 @pytest.mark.parametrize("task", sorted(DEFAULT_RUN_CONFIGS))
-def test_a_plain_run_is_the_default_config(task: str) -> None:
+def test_a_plain_runs_task_arguments_are_the_default_configs(task: str) -> None:
     parameters = inspect.signature(getattr(package, task)).parameters
     defaults = {name: parameter.default for name, parameter in parameters.items()}
     assert defaults == default_task_args(task)
@@ -96,9 +101,12 @@ def test_original_config_is_what_it_was_before_the_uplift(name: str) -> None:
 def test_default_config_differs_from_the_task_before_the_uplift_only_by_the_fixes(
     task: str,
 ) -> None:
-    original = next(c for c in PRE_UPLIFT.values() if c["task"] == task)
+    before = PRE_UPLIFT_DEFAULTS[task]
     args = default_task_args(task)
-    assert set(args) - set(original["args"]) == set(FIXES_OFF[task])
+    assert set(args) - set(before) == set(FIXES_OFF[task])
+    assert {key: args[key] for key in before} == before
+    parameters = list(inspect.signature(getattr(package, task)).parameters)
+    assert parameters[: len(before)] == list(before)
 
 
 @pytest.mark.dataset_download

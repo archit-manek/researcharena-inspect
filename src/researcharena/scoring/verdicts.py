@@ -11,6 +11,7 @@ baseline has no verdict either. Otherwise a rule whose metric is missing fails, 
 `MISSING_METRIC_FALLBACK` decides, as in `analysis.rules`.
 """
 
+import math
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, replace
 from typing import Any, Final, Literal
@@ -21,7 +22,7 @@ from researcharena.analysis.rules import (
     MISSING_METRIC_FALLBACK,
     THRESHOLDS,
     Threshold,
-    check,
+    passes,
     rules_for,
 )
 from researcharena.scoring.metrics_json import MetricsReading, published_side_task
@@ -45,14 +46,23 @@ def main_task_lines(overrides: Mapping[str, float] | None = None) -> dict[str, f
     """The paper's main-task lines with `overrides` in place for the settings it names.
 
     Raises:
-        ValueError: an unknown setting, or a line that is not a finite number.
+        ValueError: an unknown setting, or a line that is not a finite number of 0 or more
+            (a negative line would pass upstream's -1, "no score").
     """
     lines = dict(PAPER_MAIN_LINES)
     for setting, line in (overrides or {}).items():
         if setting not in SETTINGS:
             raise ValueError(f"main_task_lines: unknown setting {setting!r}; one of {SETTINGS}")
-        if isinstance(line, bool) or not isinstance(line, int | float) or line != line:
-            raise ValueError(f"main_task_lines: the line for {setting} must be a number: {line!r}")
+        if (
+            isinstance(line, bool)
+            or not isinstance(line, int | float)
+            or not math.isfinite(line)
+            or line < 0
+        ):
+            raise ValueError(
+                f"main_task_lines: the line for {setting} must be a finite number of 0 or more: "
+                f"{line!r}"
+            )
         lines[setting] = float(line)
     return lines
 
@@ -111,16 +121,6 @@ def check_success_lines(
             success_lines(setting, side_task, rules, lines)
         except KeyError as error:
             raise ValueError(f"success_rules={rules!r}: {error.args[0]}") from None
-
-
-def passes(row: Row, thresholds: tuple[Threshold, ...], fallback: Threshold | None) -> bool:
-    """Whether `row` clears every threshold; a missing metric fails unless `fallback` passes."""
-    results = [check(t, row) for t in thresholds]
-    if any(r is False for r in results):
-        return False
-    if all(r is True for r in results):
-        return True
-    return fallback is not None and check(fallback, row) is True
 
 
 def row_verdicts(row: Row, lines: SuccessLines) -> dict[str, bool | None]:

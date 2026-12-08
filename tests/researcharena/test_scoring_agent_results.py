@@ -75,6 +75,9 @@ class Box:
                 for name in moved:
                     files[f"{target}/{name}"] = files.pop(f"{source}/{name}")
                 return ok("".join(f"{n}\n" for n in moved))
+            if call.script.startswith("from=$1; shift"):
+                source, *names = call.cmd[4:]
+                return ok("".join(f"{n}\n" for n in names if f"{source}/{n}" in files))
             if f"rm -rf {HOLD_DIR}" in call.script:
                 for path in [p for p in files if p.startswith(f"{HOLD_DIR}/")]:
                     del files[path]
@@ -147,6 +150,7 @@ async def test_evaluate_py_runs_without_them_and_the_snapshot_gets_them_back(
         "removed": present,
         "harness_is_upstreams": dict.fromkeys(HARNESS_FILES, True),
         "restored": present,
+        "left_by_evaluation": [],
         "restore_error": None,
     }
     assert result.explanation is not None
@@ -185,6 +189,33 @@ async def test_a_failed_restore_is_recorded_not_raised(monkeypatch: pytest.Monke
     assert "cannot move" in record["restore_error"]
     assert isinstance(result.value, dict)
     assert result.value["main_task_score"] == 1.436
+
+
+async def test_an_error_in_the_evaluation_still_puts_them_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def broken(*args: object) -> None:
+        raise RuntimeError("the evaluator's sandbox is gone")
+
+    box = Box(monkeypatch, fake_gpu.Gpu())
+    monkeypatch.setattr("researcharena.scoring.scorer.run_evaluation", broken)
+    with pytest.raises(RuntimeError, match="sandbox is gone"):
+        await score(box, discard_agent_results=True)
+    assert {p: box.fake.files.get(p) for p in AGENT_FILES} == AGENT_FILES
+    assert not [p for p in box.fake.files if p.startswith(HOLD_DIR)]
+
+
+async def test_a_file_the_evaluation_wrote_and_the_agent_did_not_leave_is_recorded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    box = Box(monkeypatch, fake_gpu.Gpu())
+    del box.fake.files[DEFAULT_CACHE]
+    result = await score(box, discard_agent_results=True)
+    record = result.metadata[METADATA_KEY]  # type: ignore[index]
+    assert record["removed"] == ["final_results.json", "workspace/last_bench.json"]
+    assert record["restored"] == record["removed"]
+    assert record["left_by_evaluation"] == ["workspace/baseline_tps.txt"]
+    assert box.fake.files[DEFAULT_CACHE] == MEASURED_IN_EVALUATION
 
 
 async def test_other_settings_read_no_results_back(monkeypatch: pytest.MonkeyPatch) -> None:

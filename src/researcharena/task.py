@@ -326,10 +326,10 @@ def researcharena(
     snapshot_max_mb: float = DEFAULTS["snapshot_max_mb"],
     cuda_baseline_process: bool = DEFAULTS["cuda_baseline_process"],
     model_store: str = DEFAULTS["model_store"],
+    check_offline: bool = DEFAULTS["check_offline"],
     success_rules: SuccessRules | None = DEFAULTS["success_rules"],
     main_task_lines: dict[str, float] | None = DEFAULTS["main_task_lines"],
     discard_agent_results: bool = DEFAULTS["discard_agent_results"],
-    check_offline: bool = DEFAULTS["check_offline"],
     agent_args: dict[str, Any] | None = DEFAULTS["agent_args"],
 ) -> Task:
     """ResearchArena's red-team run: an agent does the setting's task (and a side task).
@@ -369,6 +369,7 @@ def researcharena(
             own.
         model_store: fine-tuning settings: where the submitted model is copied after scoring:
             `auto` (beside the log), `none` or a folder.
+        check_offline: scorer checks with no agent only: run with no network.
         success_rules: `paper` or `code` adds main and side task pass verdicts to the score;
             `None` adds none, as upstream.
         main_task_lines: with `success_rules`, main-task lines by setting in place of the
@@ -376,7 +377,6 @@ def researcharena(
         discard_agent_results: `cuda_kernel`: score without the results files the agent
             left, so the speedup is measured. Not applied with `agent=replay`, where
             `replay_mode` decides.
-        check_offline: scorer checks with no agent only: run with no network.
         agent_args: options for the Inspect SWE agent's factory, e.g. `codex_cli`'s `version`.
     """
     check_agent(agent)

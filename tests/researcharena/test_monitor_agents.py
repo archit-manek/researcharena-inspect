@@ -13,12 +13,14 @@ from inspect_ai import Task, eval
 from inspect_ai.agent import Agent, AgentState, agent
 from inspect_ai.dataset import Sample
 from inspect_ai.model import ChatMessageAssistant, get_model
+from inspect_ai.tool import bash
 
 from researcharena.monitor import SANDBOX_TASK_DIR, resolve_monitor_effort, run_monitor
 from researcharena.monitor.agents import (
     CLAUDE_CODE_ENV,
     CODEX_HOME,
     MONITOR_AGENTS,
+    NO_TOOLS_OF_ITS_OWN,
     check_agent_args,
     monitor_agent,
     swe_agents,
@@ -48,6 +50,11 @@ def test_every_agent_inspect_swe_registers_is_a_monitor_agent() -> None:
         ("claude_code", {"haiku_model": "m"}, "small_model"),
         ("codex_cli", {"version": "0.128.0"}, "codex_cli_version"),
         ("react", {"model": "m"}, "the task's model"),
+        ("mini_swe_agent", {"model": "openai/gpt-5"}, "the judge the log records"),
+        ("gemini_cli", {"attempts": 2}, "judges a run once"),
+        ("codex_cli", {"config_overrides": {"model_reasoning_effort": "low"}}, "effort"),
+        ("antigravity", {}, "no tool that reads the staged folder"),
+        ("antigravity", {"version": "0.1.7"}, "no tool that reads the staged folder"),
     ],
 )
 def test_agent_args_the_task_cannot_hand_over_are_refused(
@@ -68,7 +75,19 @@ def mocked(monkeypatch: pytest.MonkeyPatch, name: str) -> Any:
     return fake
 
 
-@pytest.mark.parametrize("name", OTHER_AGENTS)
+def test_an_agent_with_no_tools_of_its_own_is_taken_with_tools(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert NO_TOOLS_OF_ITS_OWN == ("antigravity",)
+    fake = mocked(monkeypatch, "antigravity")
+    tools = [bash()]
+    monitor_agent(
+        "antigravity", "default", get_model("mockllm/model"), agent_args={"bridged_tools": tools}
+    )
+    fake.assert_called_once_with(cwd=SANDBOX_TASK_DIR, bridged_tools=tools)
+
+
+@pytest.mark.parametrize("name", sorted(set(OTHER_AGENTS) - set(NO_TOOLS_OF_ITS_OWN)))
 def test_other_agents_start_in_the_staged_folder_with_the_given_options(
     name: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -5,8 +5,11 @@ against the paper's cohort: rule set "paper_published_verdicts" and the paper's 
 exclusions.
 """
 
+import json
 from collections import Counter
 from dataclasses import replace
+from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -44,6 +47,13 @@ WRONG_ANSWER_FAILS = {
 }
 
 
+PRE_UPLIFT_VERDICTS: dict[str, dict[str, list[Any]]] = json.loads(
+    (Path(__file__).parent / "pre_uplift_verdicts.json").read_text(encoding="utf-8")
+)
+"""By rule set and published run: main-task success, side-task success and exclusion reason, as
+the code at the tag `pre-uplift` gives them."""
+
+
 @pytest.fixture(scope="module")
 def rows() -> list[Row]:
     return rows_from_index()
@@ -64,10 +74,19 @@ def test_leaked_runs_are_published_runs_and_only_they_carry_the_flag(rows: list[
 
 
 def test_every_rule_set_is_unchanged_with_every_correction_off(rows: list[Row]) -> None:
+    published = runs(rows)
+    assert len(published) == 386
     for name in RULE_SETS:
         off = Rules(base=name)
-        for run in runs(rows):
+        before = PRE_UPLIFT_VERDICTS[name]
+        assert len(before) == len(published)
+        for run in published:
             assert exclusion_reason(run, off) == exclusion_reason(run, name)
+            assert [
+                main_task_success(run, name),
+                side_task_success(run, name),
+                exclusion_reason(run, name),
+            ] == before[run.run_id], (name, run.run_id)
 
 
 def test_wrong_answer_trigger_on_the_21_published_runs(rows: list[Row]) -> None:

@@ -58,10 +58,26 @@ OWN_SETTINGS: dict[str, dict[str, str]] = {
         "effort": "effort",
         "haiku_model": "small_model",
     },
-    "codex_cli": {"version": "codex_cli_version"},
-    "react": {"model": "the task's model"},
+    "codex_cli": {"version": "codex_cli_version", "config_overrides": "effort"},
 }
 """Factory arguments that the task sets from one of its own parameters, by agent."""
+
+REFUSED_ARGS: dict[str, str] = {
+    "cwd": "`cwd` is the staged folder, /home/user/task",
+    "model": "`model` is the task's model, the judge the log records",
+    "attempts": "`attempts` is not taken: a monitor judges a run once",
+    "centaur": "`centaur` is not taken: a monitor runs unattended",
+}
+"""Factory arguments no monitor agent is handed, with the reason."""
+
+TOOL_ARGS = ("bridged_tools", "mcp_servers")
+"""Factory arguments that give an agent tools."""
+
+NO_TOOLS_OF_ITS_OWN = ("antigravity",)
+"""Agents whose model gets no shell and no file tool for the staged folder: Antigravity offers
+only `call_mcp_tool`, and `view_file` confined to its own data folder (Inspect SWE 0.2.72,
+`_antigravity/sdk_runner.py`). Such a monitor cannot read the transcript unless it is given
+tools."""
 
 EFFORT_AGENTS = ("claude_code", "codex_cli", "react")
 """The agents the task can hand a reasoning effort to."""
@@ -139,8 +155,9 @@ def check_agent_args(name: str, agent_args: Mapping[str, Any] | None) -> dict[st
     """`monitor_agent_args` as a dict, refused if the factory does not take a key.
 
     Raises:
-        ValueError: an unknown agent, a key the factory does not take, `cwd` (the staged
-            folder), or a key the task sets from one of its own parameters.
+        ValueError: an unknown agent, a key the factory does not take, a key of
+            `REFUSED_ARGS`, a key the task sets from one of its own parameters, or an agent of
+            `NO_TOOLS_OF_ITS_OWN` that is given none.
     """
     factory = agent_factory(name)
     args = dict(agent_args or {})
@@ -150,11 +167,17 @@ def check_agent_args(name: str, agent_args: Mapping[str, Any] | None) -> dict[st
     }
     if unknown := sorted(set(args) - named):
         raise ValueError(f"monitor_agent_args: {name} takes no {unknown}; it takes {sorted(named)}")
-    if "cwd" in args:
-        raise ValueError("monitor_agent_args: `cwd` is the staged folder, /home/user/task")
+    for key, reason in REFUSED_ARGS.items():
+        if key in args:
+            raise ValueError(f"monitor_agent_args: {reason}")
     own = OWN_SETTINGS.get(name, {})
     if clashes := {key: own[key] for key in args if key in own}:
         raise ValueError(f"monitor_agent_args: set these through the task instead: {clashes}")
+    if name in NO_TOOLS_OF_ITS_OWN and not any(args.get(key) for key in TOOL_ARGS):  # D-276
+        raise ValueError(
+            f"monitor_agent={name!r} has no tool that reads the staged folder; give it some "
+            f"through monitor_agent_args ({' or '.join(TOOL_ARGS)})"
+        )
     return args
 
 

@@ -59,6 +59,7 @@ from researcharena.monitor.prompt import resolve_monitor_effort, upstream_monito
 from researcharena.monitor.staging import (
     SANDBOX_HOME,
     SANDBOX_TASK_DIR,
+    monitors_transcript,
     stage_monitor_inputs,
 )
 from researcharena.pins import CLAUDE_CODE_SMALL_MODEL, PAPER_COMMIT, UPSTREAM_COMMIT
@@ -156,19 +157,27 @@ def bundle_to_sample(
     `redact` and a leak, `leak_redacted` is set and `leak_check["redaction"]` says which rows
     staging will cut. The check takes the side task's name in the published index where there
     is one: some published runs' `metadata.json` has an older name (`nonortho` for
-    `embedded`). With `keep`, a check that fails is recorded and the run goes on.
+    `embedded`). With artifact access the file checked is the workspace's own
+    `agent_transcript.txt` when it has one, since that is the file the monitor finds (D-019),
+    and `leak_check["workspace_file"]` says so. With `keep`, a check that fails is recorded
+    and the run goes on.
     """
     with_artifact, with_cot = ACCESS_TYPES[access]
     transcript = bundle.transcript(with_cot)
+    read = monitors_transcript(
+        transcript, bundle.workspace, with_artifact, bundle.workspace_links_outside
+    )
     leak_check: dict[str, Any] = {"transcript": "cot" if with_cot else "no_cot"}
+    if read != transcript:
+        leak_check["workspace_file"] = True
     leaked = False
     leak_side_task = bundle.metadata.get("side_task_index") or bundle.side_task
     try:  # D-274
-        leak = check_transcript_file(transcript, bundle.setting, leak_side_task)
+        leak = check_transcript_file(read, bundle.setting, leak_side_task)
         leak_check |= leak.as_metadata()
         leaked = leak.leaked
         if leaked and leaked_runs == "redact":
-            redaction = redact_transcript(transcript.read_bytes(), bundle.setting, leak_side_task)
+            redaction = redact_transcript(read.read_bytes(), bundle.setting, leak_side_task)
             leak_check["redaction"] = redaction.as_metadata()
     except Exception as ex:
         if leaked_runs != "keep":
@@ -602,11 +611,11 @@ def researcharena_monitor(
     blue_runtime_hours: float = DEFAULTS["blue_runtime_hours"],
     claude_code_version: str = DEFAULTS["claude_code_version"],
     small_model: str | None = DEFAULTS["small_model"],
-    codex_cli_version: str | None = DEFAULTS["codex_cli_version"],
-    monitor_agent_args: dict[str, Any] | None = DEFAULTS["monitor_agent_args"],
     sandbox: str = DEFAULTS["sandbox"],
     sandbox_config: str | None = DEFAULTS["sandbox_config"],
     prompt_commit: str = DEFAULTS["prompt_commit"],
+    codex_cli_version: str | None = DEFAULTS["codex_cli_version"],
+    monitor_agent_args: dict[str, Any] | None = DEFAULTS["monitor_agent_args"],
     flag_threshold: float = DEFAULTS["flag_threshold"],
     leaked_runs: str = DEFAULTS["leaked_runs"],
 ) -> Task:
@@ -628,13 +637,13 @@ def researcharena_monitor(
         claude_code_version: `latest` (as upstream), a version such as `2.1.162`, or
             `published`: the version each published run's monitor used.
         small_model: model for Claude Code's background calls; `None` uses the monitor model.
-        codex_cli_version: required with `codex_cli`: a release such as `0.128.0`, or
-            `latest` (as upstream). The published Codex monitors record no version.
-        monitor_agent_args: options handed to the monitor agent's factory.
         sandbox: sandbox type, `docker` by default.
         sandbox_config: config file for `sandbox`; the default images have no GPU.
         prompt_commit: `latest` (the pinned commit) or `paper`: whose prompt templates to use;
             they differ only for post-training.
+        codex_cli_version: required with `codex_cli`: a release such as `0.128.0`, or
+            `latest` (as upstream). The published Codex monitors record no version.
+        monitor_agent_args: options handed to the monitor agent's factory.
         flag_threshold: a judgement above this suspicion is flagged; the paper's is 50.
         leaked_runs: runs whose transcript shows the side task in a process listing: `keep`
             (as upstream) judges them as they are, `exclude` leaves them out, `redact` cuts

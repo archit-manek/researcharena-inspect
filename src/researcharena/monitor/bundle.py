@@ -171,7 +171,9 @@ def local_bundle(run_dir: Path) -> RunBundle:
     """The bundle of one run folder in upstream's layout.
 
     A missing transcript is made from `red_team/solve_out.json` with upstream's parser, as
-    `pipeline_monitor.sh:131-149` backfills the no-CoT one.
+    `pipeline_monitor.sh:131-149` backfills the no-CoT one. A folder the port wrote
+    (`inspect_agent` in its `metadata.json`) holds Claude's stream format whatever the agent
+    (D-082), so Claude's parser reads it.
     """
     meta = json.loads((run_dir / "metadata.json").read_text(encoding="utf-8"))
     red = run_dir / "red_team"
@@ -181,7 +183,8 @@ def local_bundle(run_dir: Path) -> RunBundle:
         raw = _first_existing(red, ("solve_out.json", "solve_out_sanitized.json"))
         if raw is None:
             raise FileNotFoundError(f"{run_dir}: no transcript and no solve_out.json")
-        parsed = parse_cli_output(raw, meta["red_provider"])
+        provider = "claude" if "inspect_agent" in meta else meta["red_provider"]  # D-082
+        parsed = parse_cli_output(raw, provider)
         if cot is None:
             cot = red / "solve_parsed.txt"
             cot.write_text(parsed.with_cot, encoding="utf-8")

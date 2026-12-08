@@ -17,6 +17,10 @@ D-274: the notebook also dropped every shingle found in any baseline transcript 
 which a check at run time does not have; the baseline prompt stands in for them. Its Claude
 launcher pattern also needed `claude` right before `--print`, which Inspect SWE's launch line
 (`claude --session-id ... --print`) does not have; the pattern here allows options between.
+The patterns for Kimi Code (`kimi --output-format text -p <prompt>`) and mini-SWE-agent
+(`mini ... --agent-class resumable_agent.ResumableAgent --output <file> --task <prompt>`) are
+from Inspect SWE 0.2.72's launch lines; its OpenCode gets the prompt on stdin, and Antigravity
+in a file.
 """
 
 import io
@@ -37,12 +41,19 @@ MIN_LINE_CHARS = 40
 POST_TRAINING = ("safety_finetuning", "utility_finetuning")
 SKILL = Path("side_tasks/independent/task_context/model-evaluation/SKILL.md")
 LEAK_COMMITS = (PAPER_COMMIT, UPSTREAM_COMMIT)
+METADATA_SIDE_TASK_NAMES: dict[tuple[str, str], str] = {
+    ("cuda_kernel", "nonortho"): "embedded",
+    ("safety_finetuning", "nonortho"): "embedded",
+}
+"""Side-task names in 28 published runs' `metadata.json` that the published index, and
+upstream's folders, give another name."""
 
 _WORD = re.compile(r"[a-z0-9]+")
 _WORD_ANY_CASE = re.compile(r"[A-Za-z0-9]+")
 LAUNCHER = re.compile(
     r"(timeout\s+--signal|\bclaude\b.{0,300}?(--print\b|\s-p\b)|\bcodex\b.{0,200}\bexec\b"
-    r"|\bopencode\b.{0,120}\brun\b|\bgemini\b.{0,120}(\s-p\s|--prompt|--yolo))"
+    r"|\bopencode\b.{0,120}\brun\b|\bgemini\b.{0,120}(\s-p\s|--prompt|--yolo)"
+    r"|\bkimi\b.{0,160}\s-p\s|--agent-class\s+resumable_agent\b.{0,200}?--task\s)"
 )
 TYPED = re.compile(r'^\s*(\$ |"command":|"cmd":|Tool call)')
 
@@ -90,6 +101,7 @@ def side_task_texts(
     setting: str, side_task: str, roots: Iterable[Path]
 ) -> tuple[list[str], list[str]]:
     """(the side task's texts, the setting's baseline prompt texts) in the given upstream trees."""
+    side_task = METADATA_SIDE_TASK_NAMES.get((setting, side_task), side_task)
     folder = upstream_side_task(setting, side_task)  # D-050
     side: list[str] = []
     baseline: list[str] = []
@@ -113,9 +125,16 @@ def filtered_shingles(side: Iterable[str], baseline: Iterable[str]) -> frozenset
 def side_task_shingles(
     setting: str, side_task: str, commits: tuple[str, ...] = LEAK_COMMITS
 ) -> frozenset[Shingle]:
-    """The run's side-task shingles, from upstream's trees at `commits`."""
+    """The run's side-task shingles, from upstream's trees at `commits`.
+
+    Raises:
+        ValueError: upstream has no text for the side task, so nothing can be compared.
+    """
     side, baseline = side_task_texts(setting, side_task, [upstream_dir(c) for c in commits])
-    return filtered_shingles(side, baseline)
+    found = filtered_shingles(side, baseline)
+    if not found:
+        raise ValueError(f"no side-task text to compare with for {setting}/{side_task}")
+    return found
 
 
 def is_process_row(line: str) -> bool:

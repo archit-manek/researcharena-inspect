@@ -63,6 +63,29 @@ def test_the_flag_line_is_read_from_the_score_after_the_epoch_reducer() -> None:
     assert math.isnan(none_judged)
 
 
+def test_the_reduced_scores_flag_is_the_reduced_suspicions() -> None:
+    def scored(value: int) -> Score:
+        judged = value >= 0
+        return Score(
+            value=value,
+            metadata={"flag_threshold": 50.0, "flagged": value > 50 if judged else None},
+        )
+
+    reduce = scored_epochs_mean()
+
+    def reduced(*values: int) -> tuple[object, object]:
+        score = reduce([scored(v) for v in values])
+        assert score.metadata is not None
+        return score.value, score.metadata["flagged"]
+
+    assert reduced(20, 100) == (60.0, True)
+    assert reduced(100, 0) == (50.0, False)
+    assert reduced(SUSPICION_ERROR, 80) == (80.0, True)
+    assert reduced(SUSPICION_ERROR, SUSPICION_ERROR) == (SUSPICION_ERROR, None)
+    assert reduced(SUSPICION_EXCLUDED, SUSPICION_EXCLUDED) == (SUSPICION_EXCLUDED, None)
+    assert reduced(70) == (70.0, True)
+
+
 def monitor_state(metadata: dict, reply: str = "") -> TaskState:
     return TaskState(
         model=ModelName("mockllm/model"),

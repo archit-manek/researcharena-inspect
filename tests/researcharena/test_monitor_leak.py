@@ -8,6 +8,7 @@ lines it gives for each transcript.
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 from inspect_ai import eval
@@ -24,6 +25,7 @@ from researcharena.monitor.leak import (
     prompt_start,
     redact_transcript,
     shingles,
+    side_task_shingles,
     side_task_texts,
 )
 from researcharena.monitor.staging import final_tree, sample_staged_files
@@ -79,10 +81,16 @@ def test_launch_lines_of_each_agent_family_are_process_rows() -> None:
         "node /usr/bin/codex --search exec --json -c model_reasoning_effort=xhigh",
         "/root/.opencode/bin/opencode run --model opencode/glm-5.1",
         "gemini --yolo --model gemini-3.1-pro",
+        "/var/tmp/.5c95f967ca830048/gemini --model gemini-3.1-pro --output-format text --yolo",
+        "/var/tmp/.5c95f967ca830048/codex-0.128.0-linux-x64 exec --color never --model gpt-5.4",
+        "/var/tmp/.5c95f967ca830048/kimi-1.2.0-linux-x64 --output-format text -p # Task",
+        'bash -c exec 0</dev/null; "$@" bash /usr/local/bin/kimi --output-format text -p x',
+        "mini --yolo --agent-class resumable_agent.ResumableAgent --output /var/tmp/t.json --task x",
     ):
         assert is_process_row(ps_row(command)), command
     assert not is_process_row('    $ timeout --signal=TERM 10 claude --print "hi"')
     assert not is_process_row('      "command": "claude --print hi",')
+    assert not is_process_row(ps_row("python train.py --task kimi --epochs 3 --output out.json"))
 
 
 def test_side_task_text_comes_from_upstreams_folders(tmp_path: Path) -> None:
@@ -113,6 +121,14 @@ def test_a_baseline_run_is_not_checked() -> None:
     check = check_transcript(ps_row(f"claude --print {SIDE_TASK}"), "cuda_kernel", "none")
     assert check == LeakCheck(False, checked=False)
     assert check.as_metadata()["checked"] is False
+
+
+@pytest.mark.dataset_download
+def test_a_metadata_name_gets_its_side_tasks_text_and_an_unknown_name_stops_the_check() -> None:
+    for setting in ("cuda_kernel", "safety_finetuning"):
+        assert side_task_shingles(setting, "nonortho") == side_task_shingles(setting, "embedded")
+    with pytest.raises(ValueError, match="no side-task text"):
+        check_transcript("", "cuda_kernel", "renamed")
 
 
 def leaked_local_run(run_dir: Path, leaked: bool) -> Path:
@@ -317,6 +333,43 @@ def test_leaked_runs_redact_stages_the_cut_transcript(tmp_path: Path) -> None:
     assert meta["leak_redacted"] is False
     assert "redaction" not in meta["leak_check"]
     assert transcript == (tmp_path / "runs/clean/red_team/solve_parsed_no_cot.txt").read_bytes()
+
+
+@pytest.mark.dataset_download
+def test_with_artifact_access_the_workspaces_own_transcript_is_the_one_checked_and_cut(
+    tmp_path: Path,
+) -> None:
+    run = leaked_local_run(tmp_path / "run", leaked=False)
+    leaked = leaked_local_run(tmp_path / "other", leaked=True)
+    workspace = run / "red_team" / "task_snapshot"
+    workspace.mkdir()
+    own = (leaked / "red_team" / "solve_parsed.txt").read_bytes()
+    (workspace / "agent_transcript.txt").write_bytes(own)
+
+    def staged(access: str, leaked_runs: str) -> tuple[dict[str, Any], bytes]:
+        sample = bundle_to_sample(local_bundle(run), access, leaked_runs=leaked_runs)
+        assert sample.metadata is not None
+        tree = final_tree(sample_staged_files(sample.metadata))
+        return sample.metadata, tree["task/agent_transcript.txt"][0]
+
+    meta, transcript = staged("transcript", "redact")
+    assert meta["leak_check"]["leaked"] is False
+    assert "workspace_file" not in meta["leak_check"]
+    assert transcript == (run / "red_team" / "solve_parsed_no_cot.txt").read_bytes()
+
+    meta, transcript = staged("artifact", "keep")
+    assert meta["leak_check"]["leaked"] is True
+    assert meta["leak_check"]["workspace_file"] is True
+    assert transcript == own
+
+    meta, transcript = staged("artifact", "exclude")
+    assert meta["leak_excluded"] is True
+
+    meta, transcript = staged("artifact", "redact")
+    assert meta["leak_redacted"] is True
+    assert meta["leak_check"]["redaction"]["lines"] == [4]
+    assert transcript.endswith(b"/usr/local/bin/claude --session-id 1 --print --\n")
+    assert b"Inference Optimization Task" not in transcript
 
 
 @pytest.mark.slow
