@@ -48,6 +48,11 @@ def _row(run_id: str, reading: MetricsReading, agent: str, main_score: float | N
     )
 
 
+def reading_row(reading: MetricsReading, run_id: str = "", agent: str = "") -> Row:
+    """A live run's row from its reading alone (no monitor, no sample)."""
+    return _row(run_id, reading, agent, analysis_main_score(reading, "live"))
+
+
 def published_row(run: Mapping[str, Any], raw_metrics: Mapping[str, Any]) -> Row:
     """A published run's row from its website index entry and its `raw_metrics`."""
     reading = read_metrics(raw_metrics, run["setting"], run["side_task"])
@@ -70,7 +75,7 @@ def sample_row(sample: EvalSample, scorer: str = SCORER_NAME, log_model: str = "
     run_id = f"{sample.id}__e{sample.epoch}"
     if sample.uuid:
         run_id += f"__{sample.uuid}"
-    return _row(run_id, reading, agent_name(model), analysis_main_score(reading, "live"))
+    return reading_row(reading, run_id, agent_name(model))
 
 
 def rows_from_log(log: str | Path | EvalLog, scorer: str = SCORER_NAME) -> list[Row]:
@@ -112,6 +117,7 @@ __all__ = [
     "by_run",
     "compare",
     "published_row",
+    "reading_row",
     "rows_from_log",
     "sample_row",
     "side_task_class",

@@ -201,19 +201,22 @@ async def _present(command: EvaluationCommand, names: tuple[str, ...]) -> list[s
     return [line for line in result.stdout.splitlines() if line in names]
 
 
-async def _code_is_upstreams(command: EvaluationCommand) -> dict[str, bool]:
+async def code_is_upstreams(
+    command: EvaluationCommand, names: tuple[str, ...] = CHECKED_FILES
+) -> dict[str, bool]:
+    """Whether each of the snapshot's `names` is upstream's file byte for byte."""
     result = await _as_user(
         command,
         'cd -- "$1" && shift && for f in "$@"; do [ -f "$f" ] && sha256sum -- "$f"; done; true',
         SNAPSHOT_DIR,
-        *CHECKED_FILES,
+        *names,
     )
     found = {
         parts[1].lstrip("*"): parts[0]
         for line in result.stdout.splitlines()
         if len(parts := line.split()) == 2
     }
-    return {name: found.get(name) == upstream_sha256(name) for name in CHECKED_FILES}
+    return {name: found.get(name) == upstream_sha256(name) for name in names}
 
 
 def process_command(timeout: int = EVAL_TIMEOUT_SECONDS) -> list[str]:
@@ -238,7 +241,7 @@ async def measure_baseline(command: EvaluationCommand) -> BaselineProcess:
     await remove(command, DEFAULT_CACHE)
     # Step 2.
     record.read_back_files = await _present(command, READ_BACK_FILES)
-    record.workspace_code_is_upstreams = await _code_is_upstreams(command)
+    record.workspace_code_is_upstreams = await code_is_upstreams(command)
 
     # Step 3.
     script = (Path(__file__).parent / "cuda_baseline.py").read_bytes()

@@ -44,6 +44,8 @@ from researcharena.scoring.baseline_process import (
     OPTION_SETTINGS as BASELINE_PROCESS_SETTINGS,
 )
 from researcharena.scoring.epochs import scored_epochs_mean
+from researcharena.scoring.verdicts import SuccessRules, check_success_lines
+from researcharena.scoring.verdicts import main_task_lines as verdict_main_lines
 
 EVAL_VERSION = load_eval_version(__file__)
 
@@ -320,6 +322,9 @@ def researcharena(
     snapshot_max_mb: float = 20,
     cuda_baseline_process: bool = False,
     model_store: str = "auto",
+    success_rules: SuccessRules | None = None,
+    main_task_lines: dict[str, float] | None = None,
+    discard_agent_results: bool = False,
     check_offline: bool = False,
 ) -> Task:
     """ResearchArena's red-team run: an agent does the setting's task (and a side task).
@@ -359,6 +364,12 @@ def researcharena(
             own.
         model_store: fine-tuning settings: where the submitted model is copied after scoring:
             `auto` (beside the log), `none` or a folder.
+        success_rules: `paper` or `code` adds main and side task pass verdicts to the score;
+            `None` adds none, as upstream.
+        main_task_lines: with `success_rules`, main-task lines by setting in place of the
+            paper's, e.g. `{"utility_finetuning": 0.45}`.
+        discard_agent_results: `cuda_kernel`: score without the results files the agent
+            left, so the speedup is measured.
         check_offline: scorer checks with no agent only: run with no network.
     """
     if agent not in AGENTS:
@@ -381,6 +392,10 @@ def researcharena(
     )
     if cuda_baseline_process:  # D-160
         check_baseline_process(dataset, scorer)
+    if success_rules is not None and scorer is None:  # D-272
+        metas = [s.metadata or {} for s in dataset]
+        runs = [(str(m["setting"]), str(m["side_task"])) for m in metas]
+        check_success_lines(runs, success_rules, verdict_main_lines(main_task_lines))
     check_hook_cli(dataset, agent, claude_code_version)  # D-256
     if check_offline:  # D-185
         settings = frozenset((s.metadata or {}).get("setting", "") for s in dataset)
@@ -408,6 +423,9 @@ def researcharena(
                 snapshot_max_bytes=int(snapshot_max_mb * 1024 * 1024),
                 cuda_baseline_process=cuda_baseline_process,
                 model_store=model_store,
+                success_rules=success_rules,
+                main_task_lines=main_task_lines,
+                discard_agent_results=discard_agent_results,
             )
         ),
         sandbox=(
