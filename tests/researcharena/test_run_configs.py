@@ -26,7 +26,11 @@ PRE_UPLIFT: dict[str, Any] = json.loads(
 the file set, over the task's defaults of the time."""
 
 FIXES_OFF: dict[str, dict[str, Any]] = {
-    "researcharena": {},
+    "researcharena": {
+        "success_rules": None,
+        "main_task_lines": None,
+        "discard_agent_results": False,
+    },
     "researcharena_monitor": {},
 }
 """The parameters added since `pre-uplift`, at the value that keeps the behaviour of that tag."""

@@ -27,6 +27,10 @@ task:
     keep_snapshot: true
     snapshot_max_mb: 20
     cuda_baseline_process: false
+    discard_agent_results: true
+    success_rules: paper
+    main_task_lines:
+      utility_finetuning: 0.45
     model_store: auto
 
 generate_config:

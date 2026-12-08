@@ -68,6 +68,9 @@ task:
     keep_snapshot: true
     snapshot_max_mb: 20
     cuda_baseline_process: false
+    discard_agent_results: false
+    success_rules: null
+    main_task_lines: null
     model_store: "auto"
     check_offline: false
 

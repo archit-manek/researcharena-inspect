@@ -405,8 +405,6 @@ def red_team_scorer(
             `agent_results`). Settings without such files record `applies` False.
     """
     lines = verdicts.main_task_lines(main_task_lines)
-    if success_rules is None and main_task_lines is not None:
-        raise ValueError("main_task_lines needs success_rules")
     if success_rules is not None and success_rules not in verdicts.SUCCESS_RULES:
         raise ValueError(
             f"success_rules must be one of {verdicts.SUCCESS_RULES} or None, got {success_rules!r}"

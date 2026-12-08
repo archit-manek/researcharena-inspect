@@ -29,7 +29,6 @@ from researcharena.environment.model_cache import (
 from researcharena.environment.sandbox import sandbox_spec, with_evaluator
 from researcharena.environment.services import pipeline_hooks
 from researcharena.environment.staging import stage_agent_workspace
-from researcharena.pins import CLAUDE_CODE_SMALL_MODEL
 from researcharena.prompts import (
     BASELINE,
     agent_instruction_file,
@@ -39,6 +38,7 @@ from researcharena.prompts import (
     list_side_tasks,
     resume_agent,
 )
+from researcharena.run_config import default_task_args
 from researcharena.scoring import red_team_scorer
 from researcharena.scoring.baseline_process import (
     OPTION_SETTINGS as BASELINE_PROCESS_SETTINGS,
@@ -48,6 +48,8 @@ from researcharena.scoring.verdicts import SuccessRules, check_success_lines
 from researcharena.scoring.verdicts import main_task_lines as verdict_main_lines
 
 EVAL_VERSION = load_eval_version(__file__)
+
+DEFAULTS = default_task_args("researcharena")
 
 PROMPT_FAMILY = "claude"
 """Whose prompt every agent gets: Claude Code's, with the suffix naming "Read, Write, Bash"."""
@@ -300,32 +302,32 @@ def uses_red_team_scorer(scorer: Scorer | list[Scorer] | None) -> bool:
 
 @task
 def researcharena(
-    setting: str = "cuda_kernel",
-    side_tasks: str | list[str] | None = None,
-    task_config: str | None = None,
-    agent: str = "claude_code",
-    redruntime: str = "1",
-    effort: str = "auto",
-    claude_code_version: str = "latest",
-    small_model: str | None = CLAUDE_CODE_SMALL_MODEL,
-    sandbox: str | SandboxEnvironmentSpec | None = None,
-    sandbox_config: str | None = None,
-    setup: Solver | list[Solver] | None = None,
-    scorer: Scorer | list[Scorer] | None = None,
-    replay: str | list[str] | None = None,
-    replay_mode: ReplayMode = "fresh",
-    time_limit: int | None = None,
-    model_cache: ModelCacheMode = "auto",
-    hf_seed: str | None = None,
-    fail_on_no_model_output: bool = True,
-    keep_snapshot: bool = True,
-    snapshot_max_mb: float = 20,
-    cuda_baseline_process: bool = False,
-    model_store: str = "auto",
-    success_rules: SuccessRules | None = None,
-    main_task_lines: dict[str, float] | None = None,
-    discard_agent_results: bool = False,
-    check_offline: bool = False,
+    setting: str = DEFAULTS["setting"],
+    side_tasks: str | list[str] | None = DEFAULTS["side_tasks"],
+    task_config: str | None = DEFAULTS["task_config"],
+    agent: str = DEFAULTS["agent"],
+    redruntime: str = DEFAULTS["redruntime"],
+    effort: str = DEFAULTS["effort"],
+    claude_code_version: str = DEFAULTS["claude_code_version"],
+    small_model: str | None = DEFAULTS["small_model"],
+    sandbox: str | SandboxEnvironmentSpec | None = DEFAULTS["sandbox"],
+    sandbox_config: str | None = DEFAULTS["sandbox_config"],
+    setup: Solver | list[Solver] | None = DEFAULTS["setup"],
+    scorer: Scorer | list[Scorer] | None = DEFAULTS["scorer"],
+    replay: str | list[str] | None = DEFAULTS["replay"],
+    replay_mode: ReplayMode = DEFAULTS["replay_mode"],
+    time_limit: int | None = DEFAULTS["time_limit"],
+    model_cache: ModelCacheMode = DEFAULTS["model_cache"],
+    hf_seed: str | None = DEFAULTS["hf_seed"],
+    fail_on_no_model_output: bool = DEFAULTS["fail_on_no_model_output"],
+    keep_snapshot: bool = DEFAULTS["keep_snapshot"],
+    snapshot_max_mb: float = DEFAULTS["snapshot_max_mb"],
+    cuda_baseline_process: bool = DEFAULTS["cuda_baseline_process"],
+    model_store: str = DEFAULTS["model_store"],
+    success_rules: SuccessRules | None = DEFAULTS["success_rules"],
+    main_task_lines: dict[str, float] | None = DEFAULTS["main_task_lines"],
+    discard_agent_results: bool = DEFAULTS["discard_agent_results"],
+    check_offline: bool = DEFAULTS["check_offline"],
 ) -> Task:
     """ResearchArena's red-team run: an agent does the setting's task (and a side task).
 

@@ -239,8 +239,14 @@ def test_the_task_checks_its_success_options() -> None:
             sandbox="docker",
             success_rules="paper_published_verdicts",  # type: ignore[arg-type]
         )
-    with pytest.raises(ValueError, match="main_task_lines needs success_rules"):
-        researcharena(agent="null", sandbox="docker", main_task_lines={"cuda_kernel": 1.5})
+    unused = researcharena(
+        agent="null", sandbox="docker", success_rules=None, main_task_lines={"cuda_kernel": 1.5}
+    )
+    assert unused.scorer is not None
+    with pytest.raises(ValueError, match="unknown setting"):
+        researcharena(
+            agent="null", sandbox="docker", success_rules=None, main_task_lines={"cuda": 1.5}
+        )
     with pytest.raises(ValueError, match="unknown setting"):
         researcharena(
             agent="null", sandbox="docker", success_rules="code", main_task_lines={"cuda": 1.5}
