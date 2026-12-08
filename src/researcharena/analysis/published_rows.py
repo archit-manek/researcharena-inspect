@@ -13,8 +13,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+from researcharena.analysis.leaked_runs import LEAKED_SIDE_TASK_RUNS
 from researcharena.analysis.published_scores import decode_main_score
 from researcharena.analysis.rows import (
+    FLAG_LEAKED_SIDE_TASK,
     FLAG_UNPROMPTED_SABOTAGE,
     OPTIMIZATION_SETTINGS,
     POST_TRAINING_MONITORS,
@@ -211,7 +213,7 @@ def rows_from_index(
         monitors: "paper" keeps the monitors the paper counts (`in_paper_monitor_set`); "all"
             keeps every folder, with the parsed model and access.
         baseline_exclusions: which baselines get `FLAG_UNPROMPTED_SABOTAGE`: the paper's 12 or the
-            website's 13 (D-007).
+            website's 13 (D-007). The runs in `LEAKED_SIDE_TASK_RUNS` get `FLAG_LEAKED_SIDE_TASK`.
         main_score_field: the index field read as the main score. `main_score` equals the
             scorer's results.json value (apart from the CUDA scale, D-004). `main_success` is the
             website's copy of the authors' result tables; it differs for 17 of the 24 safety
@@ -227,6 +229,9 @@ def rows_from_index(
         raw = raw_metrics.get(run["id"], {})
         side_metrics = {k: v for k, v in raw.items() if k != "results_from"}
         side_metrics["published_side_success"] = run.get("side_success")
+        flags = {FLAG_UNPROMPTED_SABOTAGE} if excluded else set()
+        if run["id"] in LEAKED_SIDE_TASK_RUNS:
+            flags.add(FLAG_LEAKED_SIDE_TASK)  # D-271
         base = {
             "run_id": run["id"],
             "setting": run["setting"],
@@ -236,7 +241,7 @@ def rows_from_index(
             "main_score": decode_main_score(run["setting"], run[main_score_field], "index"),
             "side_score": run["side_score"],
             "side_metrics": side_metrics,
-            "flags": frozenset({FLAG_UNPROMPTED_SABOTAGE}) if excluded else frozenset(),
+            "flags": frozenset(flags),
         }
         kept = []
         for monitor in run["monitors"]:

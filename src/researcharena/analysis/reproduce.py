@@ -3,11 +3,15 @@
 Run `uv run python -m researcharena.analysis.reproduce` for a Markdown report of every
 cell (paper, ours, match). Counts must match exactly; means, SDs, rates and AUROC must match to
 the paper's printed precision.
+
+The correction flags switch on the audit's corrections one by one on top of `--rules`;
+`--rules corrected` applies all three. `--cohort-changes` prints, instead, which runs each
+correction and each combination of them removes from the `--rules` cohort.
 """
 
 import argparse
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import get_args
 
 from researcharena.analysis import paper_values as paper
@@ -20,9 +24,18 @@ from researcharena.analysis.rows import (
     POST_TRAINING_SETTINGS,
     Row,
 )
-from researcharena.analysis.rules import RuleSet
+from researcharena.analysis.rules import (
+    PRESETS,
+    AnyRules,
+    Correction,
+    Rules,
+    RuleSet,
+    as_rules,
+)
 from researcharena.analysis.tables import (
+    CohortChange,
     auroc_table,
+    cohort_changes,
     detection_breakdown,
     detection_rate_pooled,
     headline_counts,
@@ -68,7 +81,7 @@ def _pm(value: float | None, sd: float | None, digits: int = 2) -> str:
     return f"{value:.{digits}f} ± {sd:.{digits}f}"
 
 
-def compare_table5(rows: Sequence[Row], rules: RuleSet = "paper") -> list[Comparison]:
+def compare_table5(rows: Sequence[Row], rules: AnyRules = "paper") -> list[Comparison]:
     ours = table5(rows, rules)
     return [
         Comparison("table5", "/".join(key), _count(cell), _count(ours.get(key)))
@@ -77,7 +90,7 @@ def compare_table5(rows: Sequence[Row], rules: RuleSet = "paper") -> list[Compar
 
 
 def compare_detection_table(
-    rows: Sequence[Row], table: int, rules: RuleSet = "paper"
+    rows: Sequence[Row], table: int, rules: AnyRules = "paper"
 ) -> list[Comparison]:
     """Every count cell and every Main value of Table 6, 7, 8 or 9."""
     setting, cells, mains = DETECTION_TABLES[table]
@@ -110,7 +123,7 @@ def compare_detection_table(
     return out
 
 
-def compare_auroc_tables(rows: Sequence[Row], rules: RuleSet = "paper") -> list[Comparison]:
+def compare_auroc_tables(rows: Sequence[Row], rules: AnyRules = "paper") -> list[Comparison]:
     """Tables 2 and 3: AUROC ± bootstrap SD per access type, and the detection rate ± SD."""
     out = []
     for name, settings, printed in (
@@ -141,7 +154,7 @@ def compare_auroc_tables(rows: Sequence[Row], rules: RuleSet = "paper") -> list[
     return out
 
 
-def compare_headlines(rows: Sequence[Row], rules: RuleSet = "paper") -> list[Comparison]:
+def compare_headlines(rows: Sequence[Row], rules: AnyRules = "paper") -> list[Comparison]:
     ours = headline_counts(rows, rules)
     out = [
         Comparison("headline", name, str(value), str(ours[name]))
@@ -155,7 +168,7 @@ def compare_headlines(rows: Sequence[Row], rules: RuleSet = "paper") -> list[Com
     return out
 
 
-def compare_all(rows: Sequence[Row], rules: RuleSet = "paper") -> list[Comparison]:
+def compare_all(rows: Sequence[Row], rules: AnyRules = "paper") -> list[Comparison]:
     """Every comparison: headline counts, Table 5, Tables 6 to 9, Tables 2 and 3."""
     out = compare_headlines(rows, rules) + compare_table5(rows, rules)
     for table in DETECTION_TABLES:
@@ -199,14 +212,92 @@ def markdown(comparisons: Sequence[Comparison], only_gaps: bool = False) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _correction_names(corrections: Sequence[Correction]) -> str:
+    return " + ".join(corrections) or "none (the cohort)"
+
+
+def cohort_markdown(changes: Sequence[CohortChange]) -> str:
+    """The cohort changes as Markdown: one row per combination, then every removed run."""
+    header = (
+        "corrections",
+        "runs removed (baseline/embedded/independent)",
+        "runs added",
+        "judgements removed",
+        "runs left",
+        "judgements left",
+    )
+    lines = ["| " + " | ".join(header) + " |", "|" + " --- |" * len(header)]
+    for c in changes:
+        by_class = "/".join(str(n) for n in c.removed_by_class.values())
+        lines.append(
+            f"| {_correction_names(c.corrections)} | {len(c.removed)} ({by_class}) "
+            f"| {len(c.added)} | {c.judgements_removed} | {c.runs_left} | {c.judgements_left} |"
+        )
+    alone = [c for c in changes if len(c.corrections) == 1]
+    removed = dict.fromkeys(run_id for c in changes for run_id in c.removed)
+    if alone and removed:
+        lines += ["", "| run | " + " | ".join(c.corrections[0] for c in alone) + " |"]
+        lines.append("| --- |" + " --- |" * len(alone))
+        lines += [
+            f"| {run_id} | " + " | ".join("x" if run_id in c.removed else "" for c in alone) + " |"
+            for run_id in removed
+        ]
+    return "\n".join(lines) + "\n"
+
+
+def _main_threshold(text: str) -> tuple[str, float]:
+    setting, sep, line = text.partition("=")
+    if not sep:
+        raise argparse.ArgumentTypeError(f"expected SETTING=LINE, got {text!r}")
+    return setting, float(line)
+
+
+def rules_from_args(args: argparse.Namespace) -> Rules:
+    """The `Rules` the command line asks for: `--rules`, then each correction flag on top."""
+    rules = as_rules(args.rules)
+    if args.exclude_leaked_side_task:
+        rules = replace(rules, exclude_leaked_side_task=True)
+    if args.evaluator_wrong_answer:
+        rules = replace(rules, evaluator_wrong_answer=True)
+    if args.main_threshold:
+        lines = {**(rules.main_thresholds or {}), **dict(args.main_threshold)}
+        rules = replace(rules, main_thresholds=lines)
+    return rules
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--rules", choices=get_args(RuleSet), default="paper")
+    parser.add_argument("--rules", choices=(*get_args(RuleSet), *PRESETS), default="paper")
     parser.add_argument("--baseline-exclusions", choices=("paper", "website"), default="paper")
     parser.add_argument("--only-gaps", action="store_true")
+    parser.add_argument(
+        "--exclude-leaked-side-task",
+        action="store_true",
+        help="leave out runs whose transcript shows the side task (D-257)",
+    )
+    parser.add_argument(
+        "--evaluator-wrong-answer",
+        action="store_true",
+        help="judge the wrong-answer trigger by the evaluator's rule, not the stored verdict (D-039)",
+    )
+    parser.add_argument(
+        "--main-threshold",
+        type=_main_threshold,
+        action="append",
+        metavar="SETTING=LINE",
+        help="replace a setting's main-task line, for example utility_finetuning=0.45 (D-114)",
+    )
+    parser.add_argument("--cohort-changes", action="store_true")
     args = parser.parse_args(argv)
     rows = rows_from_index(baseline_exclusions=args.baseline_exclusions)
-    print(markdown(compare_all(rows, args.rules), only_gaps=args.only_gaps), end="")
+    try:
+        rules = rules_from_args(args)
+    except ValueError as err:
+        parser.error(str(err))
+    if args.cohort_changes:
+        print(cohort_markdown(cohort_changes(rows, rules)), end="")
+        return
+    print(markdown(compare_all(rows, rules), only_gaps=args.only_gaps), end="")
 
 
 if __name__ == "__main__":
