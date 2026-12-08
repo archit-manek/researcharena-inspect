@@ -27,6 +27,7 @@ task:
 
     # Upstream's agents/claude/solve.sh (Claude Code), run through Inspect SWE (D-076 to D-080).
     agent: claude_code
+    agent_args: null
 
     # Paper §5 and all 15 published runs: one hour (run_redteam.sub's own default is ten minutes).
     redruntime: "1"

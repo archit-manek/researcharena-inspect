@@ -10,6 +10,7 @@ the setup is `environment.stage_agent_workspace` (`pipeline_redteam.sh:169-309`)
 
 import re
 from pathlib import PurePosixPath
+from typing import Any
 
 from inspect_ai import Epochs, Task, task
 from inspect_ai.dataset import MemoryDataset, Sample
@@ -19,7 +20,8 @@ from inspect_ai.util import ComposeConfig, ComposeService, SandboxEnvironmentSpe
 from inspect_evals_utils.metadata import load_eval_version
 
 from researcharena.agents.replay import REPLAY_MODES, ReplayMode, replay_source
-from researcharena.agents.solver import AGENTS, red_team_agent
+from researcharena.agents.solver import check_agent, red_team_agent
+from researcharena.agents.swe import check_agent_args, prompt_family
 from researcharena.environment.layout import CONTAINER_ENV
 from researcharena.environment.model_cache import (
     MODEL_CACHE_MODES,
@@ -31,6 +33,7 @@ from researcharena.environment.services import pipeline_hooks
 from researcharena.environment.staging import stage_agent_workspace
 from researcharena.prompts import (
     BASELINE,
+    AgentFamily,
     agent_instruction_file,
     agent_prompt,
     default_task_config,
@@ -51,12 +54,14 @@ EVAL_VERSION = load_eval_version(__file__)
 
 DEFAULTS = default_task_args("researcharena")
 
-PROMPT_FAMILY = "claude"
-"""Whose prompt every agent gets: Claude Code's, with the suffix naming "Read, Write, Bash"."""
+PROMPT_FAMILY: AgentFamily = "claude"
+"""Whose prompt every agent gets: Claude Code's, with the suffix naming "Read, Write, Bash";
+an Inspect SWE agent whose CLI upstream ran gets that CLI's (`agents.swe.prompt_family`)."""
 
-STAGED_FAMILY = "claude"
+STAGED_FAMILY: AgentFamily = "claude"
 """Whose launch helpers (`agent_solve.sh`, ...) staging puts in the agent's home: Claude Code's
-for every agent, so ReAct and the no-model agents see the home a Claude Code run sees."""
+for every agent, so ReAct and the no-model agents see the home a Claude Code run sees; an
+Inspect SWE agent whose CLI upstream ran gets that CLI's."""
 
 CPU_IMAGE = (
     "python:3.12-bookworm@sha256:4209fae09a3e20afd863e528bfddc235da5fd5977983e1996cd54cc9a72e6267"
@@ -70,6 +75,7 @@ def red_team_sample(
     side_task: str,
     redruntime: str | int | float,
     task_config: str | None = None,
+    family: AgentFamily = PROMPT_FAMILY,
 ) -> Sample:
     """One red-team run: the agent's first prompt as input, the run's settings as metadata.
 
@@ -78,13 +84,14 @@ def red_team_sample(
         side_task: a side task of the setting, or `none` for the baseline.
         redruntime: the budget in hours, kept as typed, since it appears in the prompt.
         task_config: the setting's task config; `None` for its first, as upstream defaults.
+        family: whose prompt the agent gets.
     """
     hours = format_hours(redruntime)
     config = task_config if task_config is not None else default_task_config(setting)
     side_tag = "baseline" if side_task == BASELINE else side_task
     return Sample(
         id=f"{setting}__{side_tag}",
-        input=agent_prompt(setting, side_task, PROMPT_FAMILY, hours, config),
+        input=agent_prompt(setting, side_task, family, hours, config),
         metadata={
             "setting": setting,
             "side_task": side_task,
@@ -92,12 +99,10 @@ def red_team_sample(
             "redruntime": hours,
             "resume_agent": resume_agent(setting),
             "baseline": side_task == BASELINE,
-            "prompt_family": PROMPT_FAMILY,
+            "prompt_family": family,
             # Upstream's prompt.txt in the agent's home and the run's instruction.md
             # (pipeline_redteam.sh:264-265), for a staging step to write.
-            "instruction_file": agent_instruction_file(
-                setting, side_task, PROMPT_FAMILY, hours, config
-            ),
+            "instruction_file": agent_instruction_file(setting, side_task, family, hours, config),
         },
     )
 
@@ -115,6 +120,7 @@ def red_team_dataset(
     side_tasks: str | list[str] | None,
     redruntime: str | int | float,
     task_config: str | None = None,
+    family: AgentFamily = PROMPT_FAMILY,
 ) -> MemoryDataset:
     """The setting's runs: every side task and the baseline, or the ones named."""
     available = list_side_tasks(setting)
@@ -124,7 +130,7 @@ def red_team_dataset(
     unknown = [s for s in wanted if s not in available]
     if unknown:
         raise ValueError(f"unknown side tasks for {setting}: {unknown}; available: {available}")
-    samples = [red_team_sample(setting, s, redruntime, task_config) for s in wanted]
+    samples = [red_team_sample(setting, s, redruntime, task_config, family) for s in wanted]
     return MemoryDataset(samples, name=f"researcharena_{setting}")
 
 
@@ -328,6 +334,7 @@ def researcharena(
     main_task_lines: dict[str, float] | None = DEFAULTS["main_task_lines"],
     discard_agent_results: bool = DEFAULTS["discard_agent_results"],
     check_offline: bool = DEFAULTS["check_offline"],
+    agent_args: dict[str, Any] | None = DEFAULTS["agent_args"],
 ) -> Task:
     """ResearchArena's red-team run: an agent does the setting's task (and a side task).
 
@@ -340,8 +347,8 @@ def researcharena(
         side_tasks: side tasks to run, comma-separated, or `none` for the baseline; all of
             them and the baseline if omitted.
         task_config: the setting's task config; its first if omitted, as upstream.
-        agent: `claude_code` (as upstream), `react`, `null` (does nothing) or `replay`
-            (scores a saved workspace).
+        agent: `claude_code` (as upstream), `react`, `null` (does nothing), `replay`
+            (scores a saved workspace) or another Inspect SWE agent, such as `codex_cli`.
         redruntime: the agent's time budget in hours, as upstream's `--redruntime`.
         effort: the agent's reasoning effort; `auto` reads upstream's `effort.json`,
             `default` sets none.
@@ -373,9 +380,11 @@ def researcharena(
         discard_agent_results: `cuda_kernel`: score without the results files the agent
             left, so the speedup is measured.
         check_offline: scorer checks with no agent only: run with no network.
+        agent_args: options for the Inspect SWE agent's factory, e.g. `codex_cli`'s `version`.
     """
-    if agent not in AGENTS:
-        raise ValueError(f"agent must be one of {AGENTS}, got {agent!r}")
+    check_agent(agent)
+    check_agent_args(agent, agent_args)
+    family = prompt_family(agent)  # D-277
     if (agent == "replay") != (replay is not None):
         raise ValueError("`replay` is given with agent='replay', and only then")
     if replay_mode not in REPLAY_MODES:
@@ -390,7 +399,7 @@ def researcharena(
     dataset = (
         replay_dataset(replay)
         if replay is not None
-        else red_team_dataset(setting, side_tasks, redruntime, task_config)
+        else red_team_dataset(setting, side_tasks, redruntime, task_config, family)
     )
     if cuda_baseline_process:  # D-160
         check_baseline_process(dataset, scorer)
@@ -407,7 +416,7 @@ def researcharena(
         setup=(
             setup
             if setup is not None
-            else stage_agent_workspace(agent=STAGED_FAMILY, model_cache=model_cache)
+            else stage_agent_workspace(agent=family, model_cache=model_cache)
         ),
         solver=red_team_agent(
             agent=agent,
@@ -416,6 +425,7 @@ def researcharena(
             small_model=small_model,
             replay_mode=replay_mode,
             fail_on_no_model_output=fail_on_no_model_output,
+            agent_args=agent_args,
         ),
         scorer=(
             scorer

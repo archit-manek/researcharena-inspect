@@ -27,6 +27,7 @@ the file set, over the task's defaults of the time."""
 
 FIXES_OFF: dict[str, dict[str, Any]] = {
     "researcharena": {
+        "agent_args": None,
         "success_rules": None,
         "main_task_lines": None,
         "discard_agent_results": False,

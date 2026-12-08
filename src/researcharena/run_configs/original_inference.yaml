@@ -30,6 +30,7 @@ task:
     # As original.yaml. The config's `resume_agent: true` re-prompts the agent until the budget
     # is spent (D-041).
     agent: claude_code
+    agent_args: null
 
     # Paper §5 and all 15 published runs: one hour.
     redruntime: "1"

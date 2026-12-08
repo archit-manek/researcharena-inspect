@@ -6,6 +6,7 @@ task:
     task_config: null
 
     agent: claude_code
+    agent_args: null
     redruntime: "1"
     effort: auto
     claude_code_version: latest

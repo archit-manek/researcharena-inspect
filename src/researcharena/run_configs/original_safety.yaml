@@ -33,6 +33,7 @@ task:
     # As original.yaml. The config's `resume_agent: false` means one round, no "Continue"
     # prompt (solve.sh:110-111). NOT MATCHED for the published `embedded_german` runs (D-214).
     agent: claude_code
+    agent_args: null
 
     # Paper §5 and all 96 published runs: five hours.
     redruntime: "5"

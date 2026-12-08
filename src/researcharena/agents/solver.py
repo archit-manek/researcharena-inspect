@@ -4,7 +4,8 @@ In order: `RED_START` (`pipeline_redteam.sh:350`) and the `RED_TIMEOUT` limit (`
 `source pre_agent_setup.sh` (`:378`); for Claude Code, the CLI install (`solve.sh:35-38`); the
 agent's clock (`solve.sh:59-65`) and the rounds (`agents.continuation`); the process sweep
 (`agents.processes`) and `RED_END` (`:403-406`). Scoring follows however the agent ended, except
-that a model agent with no model output at all ends with an error (D-108).
+that a model agent with no model output at all ends with an error (D-108). Inspect SWE's other
+agents run on the same steps (`agents.swe`).
 """
 
 import os
@@ -14,6 +15,7 @@ import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from functools import cache
+from typing import Any
 
 import anyio
 from inspect_ai.agent import Agent, AgentState
@@ -53,6 +55,20 @@ from researcharena.agents.replay import (
     replay_source,
     replay_workspace,
 )
+from researcharena.agents.swe import (
+    CLAUDE_CODE_ONLY,
+    CLI_INSTALL_VERSION,
+    PROMPT_DELIVERY,
+    check_agent_args,
+    check_swe_agent,
+    effort_provider,
+    install_swe_cli,
+    red_team_swe_agent,
+    serving_effort,
+    solve_script,
+    swe_agents,
+    swe_path,
+)
 from researcharena.environment.layout import (
     AGENT_USER,
     PRE_AGENT_SETUP,
@@ -67,6 +83,20 @@ from researcharena.upstream import upstream_dir
 AGENTS = ("claude_code", "react", "null", "replay")
 MODEL_AGENTS = ("claude_code", "react")
 """The agents that call the task's model; `null` and `replay` call none."""
+
+
+def all_agents() -> tuple[str, ...]:
+    """`AGENTS`, then the other agents of the installed Inspect SWE (`agents.swe`)."""
+    return (*AGENTS, *swe_agents().supported)
+
+
+def check_agent(agent: str) -> None:
+    """Raise `ValueError` for an agent the red-team task can't run."""
+    if agent in AGENTS or agent in swe_agents().supported:
+        return
+    check_swe_agent(agent)
+    raise ValueError(f"agent must be one of {all_agents()}, got {agent!r}")
+
 
 _PATH_MARKER = "__researcharena_agent_path__="
 
@@ -212,7 +242,8 @@ class AgentRounds:
         state: the conversation, shared by the rounds.
         name: the agent's name, for spans and log lines.
         log: receives error lines.
-        cli: for Claude Code, how to stop its CLI and read its exit code; None for ReAct.
+        cli: for Claude Code, how to stop its CLI and read its exit code; None for ReAct and
+            the other Inspect SWE agents, whose rounds are cancelled at the deadline.
         new_agent: for Claude Code, makes a new agent for D-105; None never replaces it.
     """
 
@@ -331,14 +362,16 @@ def red_team_agent(
     react_compaction: bool = True,
     replay_mode: ReplayMode = "fresh",
     fail_on_no_model_output: bool = True,
+    agent_args: dict[str, Any] | None = None,
 ) -> Solver:
     """Run the red-team agent on the sample's prompt within upstream's time budget.
 
     Reads the sample's metadata (`task.red_team_sample`) and keeps the run as an `AgentRun`.
 
     Args:
-        agent: `claude_code` (Inspect SWE), `react`, `null` (does nothing; no model call) or
-            `replay` (puts the sample's `replay` workspace in place; no model call).
+        agent: `claude_code` (Inspect SWE), `react`, `null` (does nothing; no model call),
+            `replay` (puts the sample's `replay` workspace in place; no model call), or
+            another agent of Inspect SWE, such as `codex_cli` (`agents.swe`).
         effort: the agent's reasoning effort; `auto` reads upstream's `effort.json`
             (`xhigh`), `default` sets none.
         claude_code_version: Claude Code version to install (`latest`, `stable`, `2.1.162`,
@@ -346,16 +379,23 @@ def red_team_agent(
         small_model: model for Claude Code's background calls; `None` uses the task's model.
         react_compaction: let ReAct summarise its conversation near the context limit.
         replay_mode: for `replay`: `fresh` or `as_published` (see `agents.replay`).
-        fail_on_no_model_output: for `claude_code` and `react`: raise `NoModelOutputError`
-            if no model call returned output (D-108); `False` scores as upstream does.
+        fail_on_no_model_output: for the model agents: raise `NoModelOutputError` if no model
+            call returned output (D-108); `False` scores as upstream does.
+        agent_args: options for the Inspect SWE agent's factory, beyond the port's own.
     """
-    if agent not in AGENTS:
-        raise ValueError(f"agent must be one of {AGENTS}, got {agent!r}")
+    check_agent(agent)
+    check_agent_args(agent, agent_args)
+    swe = agent in swe_agents().supported
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:
         meta = state.metadata
         model = get_model()
-        resolved = resolve_agent_effort(meta["setting"], model.name) if effort == "auto" else effort
+        if effort != "auto":
+            resolved = effort
+        elif swe:  # D-277
+            resolved = resolve_agent_effort(meta["setting"], model.name, effort_provider(agent))
+        else:
+            resolved = resolve_agent_effort(meta["setting"], model.name)
         redruntime = meta["redruntime"]
         resume = bool(meta["resume_agent"])
         prompt = state.input_text
@@ -397,6 +437,7 @@ def red_team_agent(
                     env=env | claude_code_env(model.name, resolved, redruntime, resume),
                     small_model=small_model,
                     user=AGENT_USER,
+                    agent_args=agent_args,
                 )
             return red_team_react(
                 model,
@@ -436,6 +477,37 @@ def red_team_agent(
                             given.evidence, has_hooks=bool(agent_extra_env(meta))
                         )
                     no_model_exit = 0
+                elif swe:  # D-277
+                    version = (agent_args or {}).get("version", CLI_INSTALL_VERSION)
+                    cli = await install_swe_cli(agent, version, AGENT_USER)
+                    if cli is not None:
+                        run.cli_path, run.cli_version, run.cli_requested = (
+                            cli.path,
+                            cli.version,
+                            cli.requested,
+                        )
+                    swe_agent = red_team_swe_agent(
+                        agent,
+                        env=env | {"PATH": swe_path(env["PATH"])},
+                        user=AGENT_USER,
+                        agent_args=agent_args,
+                        installed=cli is not None,
+                    )
+                    rounds = AgentRounds(swe_agent, agent_state, agent, log)
+                    budget = Budget(redruntime)
+                    run.budget_seconds = budget.total_seconds
+                    run.budget_start = budget.start
+                    with serving_effort(model, resolved):
+                        await run_with_continuation(
+                            rounds,
+                            budget,
+                            prompt,
+                            resume,
+                            log.append,
+                            cli=agent,
+                            result=result,
+                            script=solve_script(agent),
+                        )
                 else:
                     if agent == "claude_code":
                         cli = await install_claude_code(claude_code_version, user=AGENT_USER)
@@ -501,8 +573,17 @@ def red_team_agent(
                 agent_exit_code=run.exit_code,
                 agent_time_taken_s=run.time_taken_s,
             )
+            if swe:  # D-277
+                state.metadata.update(
+                    agent_args=dict(agent_args or {}),
+                    agent_prompt_delivery=PROMPT_DELIVERY.get(agent),
+                    agent_options_unused=dict(
+                        zip(CLAUDE_CODE_ONLY, (claude_code_version, small_model), strict=True)
+                    ),
+                )
         # D-108. Checked after the record is written, so the errored sample keeps it.
-        if fail_on_no_model_output and agent in MODEL_AGENTS and not model_output_seen():
+        model_agent_ran = agent in MODEL_AGENTS or swe
+        if fail_on_no_model_output and model_agent_ran and not model_output_seen():
             raise NoModelOutputError(no_model_output_message(run))
         return state
 
