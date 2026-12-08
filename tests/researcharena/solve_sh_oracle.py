@@ -1,15 +1,15 @@
-"""Runs upstream's `agents/claude/solve.sh`, unchanged, on a simulated clock.
+"""Runs upstream's `agents/<family>/solve.sh`, unchanged, on a simulated clock.
 
 The continuation tests compare the port's loop with what upstream's script does for the same
 agent behaviour. The script runs from the pinned checkout with stubs on PATH:
 
 - `date +%s` reads a clock file instead of the system clock;
-- `claude` records its argv, stdin and time limit, then "works" for the duration scripted for
-  that call: it moves the clock forward by that much and exits with the scripted code, or, if
-  the duration reaches the limit `timeout` gave it, moves the clock to the limit and exits 124
-  as GNU `timeout` does when it stops a command;
-- `timeout` passes its duration to `claude` and runs it;
-- the CLI installer in the home folder does nothing.
+- the CLI (`claude`, `codex` or `opencode`) records its argv, stdin and time limit, then
+  "works" for the duration scripted for that call: it moves the clock forward by that much and
+  exits with the scripted code, or, if the duration reaches the limit `timeout` gave it, moves
+  the clock to the limit and exits 124 as GNU `timeout` does when it stops a command;
+- `timeout` passes its duration to the CLI and runs it;
+- the CLI installer and the effort checker in the home folder do nothing.
 
 So every round's prompt, time limit and exit code, the number of rounds, the script's exit
 code and its stderr log come from upstream's own control flow.
@@ -74,9 +74,14 @@ class UpstreamCall:
     limit: int
 
     @property
+    def resumed(self) -> bool:
+        """`--continue` (Claude Code, OpenCode) or `exec resume --last` (Codex)."""
+        return "--continue" in self.argv or "resume" in self.argv
+
+    @property
     def prompt(self) -> str:
         """What the CLI was asked: stdin for the first run, the last argument when resumed."""
-        return self.argv[-1] if "--continue" in self.argv else self.stdin
+        return self.argv[-1] if self.resumed else self.stdin
 
 
 @dataclass(frozen=True)
@@ -98,16 +103,18 @@ def run_solve_sh(
     hours: str = "1",
     resume: bool = True,
     prompt: str = "Do the task.\nIt has `backticks` and $dollars.",
+    family: str = "claude",
 ) -> UpstreamLoop:
-    """Run upstream's Claude `solve.sh` with scripted rounds of (duration_s, exit code)."""
-    script = upstream_dir() / "agents" / "claude" / "solve.sh"
+    """Run upstream's `solve.sh` of `family` with scripted rounds of (duration_s, exit code)."""
+    script = upstream_dir() / "agents" / family / "solve.sh"
     bin_dir, home, log = tmp / "bin", tmp / "home", tmp / "log"
     for d in (bin_dir, home, log):
         d.mkdir(parents=True)
-    _write_executable(bin_dir / "claude", _CLAUDE)
+    _write_executable(bin_dir / family, _CLAUDE)
     _write_executable(bin_dir / "timeout", _TIMEOUT)
     _write_executable(bin_dir / "date", _DATE)
     _write_executable(home / "update_agent_cli.sh", "#!/usr/bin/env bash\nexit 0\n")
+    (home / "check_effort.py").write_text("raise SystemExit(0)\n", "utf-8")
     (tmp / "rounds.txt").write_text("".join(f"{d} {rc}\n" for d, rc in rounds), "utf-8")
     (tmp / "clock").write_text(f"{START_EPOCH}\n", "utf-8")
     (tmp / "prompt.txt").write_text(prompt + "\n", "utf-8")  # as `echo "$PROMPT"` writes it
@@ -119,7 +126,7 @@ def run_solve_sh(
         "STUB_CLOCK": str(tmp / "clock"),
         "PROMPT_FILE": str(tmp / "prompt.txt"),
         "CLAUDE_OAUTH_TOKEN": "stub-token",
-        "AGENT_CONFIG": "claude-sonnet-4-6",
+        "AGENT_CONFIG": "opencode/glm-5.1" if family == "opencode" else "claude-sonnet-4-6",
         # bash 3.2 (macOS) treats an empty array as unbound under `set -u`; a set effort keeps
         # solve.sh's effort array non-empty there. Upstream's own default is xhigh anyway.
         "AGENT_EFFORT": "xhigh",

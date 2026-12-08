@@ -3,7 +3,8 @@
 Each scenario scripts an agent's rounds as (seconds it works, exit code). Upstream's script runs
 them on a simulated clock (`solve_sh_oracle`); the port's loop runs them on a fake clock. The
 two must make the same rounds with byte-identical prompts, the same time limits, the same exit
-code and the same log lines.
+code and the same log lines. Claude Code's script is the default; Codex's and OpenCode's are
+followed for the Inspect SWE agents of those names.
 """
 
 import subprocess
@@ -18,7 +19,7 @@ from researcharena.agents import (
     red_timeout_seconds,
     run_with_continuation,
 )
-from researcharena.agents.continuation import Phase
+from researcharena.agents.continuation import SOLVE_SCRIPTS, Phase, SolveScript
 from researcharena.prompts import resume_prompt
 from researcharena.upstream import upstream_dir
 
@@ -35,7 +36,11 @@ class FakeClock:
 
 
 async def run_port_loop(
-    rounds: list[tuple[int, int]], hours: str, resume: bool, prompt: str
+    rounds: list[tuple[int, int]],
+    hours: str,
+    resume: bool,
+    prompt: str,
+    script: SolveScript | None = None,
 ) -> tuple[ContinuationResult, list[str], list[tuple[Phase, str, int]], int]:
     """The port's loop with the same scripted agent as the stub `claude` of the oracle."""
     clock = FakeClock(START_EPOCH)
@@ -52,7 +57,9 @@ async def run_port_loop(
 
     log: list[str] = []
     budget = Budget(hours, clock=clock)
-    result = await run_with_continuation(run_round, budget, prompt, resume, log.append)
+    result = await run_with_continuation(
+        run_round, budget, prompt, resume, log.append, script=script
+    )
     return result, log, calls, int(clock.now)
 
 
@@ -101,6 +108,35 @@ async def test_loop_matches_solve_sh(name: str, tmp_path: Path) -> None:
             strict=True,
         )
     ]
+
+
+FAMILY_SCENARIOS = {
+    **SCENARIOS,
+    "fast_first_run": ([(10, 0), (100, 0)], "1", True),
+    "fast_resume_round": ([(600, 0), (20, 0), (100, 0)], "1", True),
+    "fast_first_run_without_resume": ([(29, 0)], "1", False),
+    "zero_hours": ([(5000, 0)], "0", True),
+}
+
+
+@pytest.mark.parametrize("family", ["claude", "codex", "opencode"])
+@pytest.mark.parametrize("name", list(FAMILY_SCENARIOS))
+async def test_loop_matches_each_familys_solve_sh(family: str, name: str, tmp_path: Path) -> None:
+    rounds, hours, resume = FAMILY_SCENARIOS[name]
+    prompt = "# Task\n\nDo the task.\nIt has `backticks`, $dollars and \\backslashes."
+    upstream = run_solve_sh(
+        tmp_path, rounds, hours=hours, resume=resume, prompt=prompt, family=family
+    )
+    result, log, calls, end = await run_port_loop(
+        rounds, hours, resume, prompt, script=SOLVE_SCRIPTS[family]
+    )
+
+    assert [(phase == "resume", text, remaining) for phase, text, remaining in calls] == [
+        (call.resumed, call.prompt, call.limit) for call in upstream.calls
+    ]
+    assert result.exit_code == upstream.exit_code
+    assert log == upstream.stderr
+    assert end == upstream.end_clock
 
 
 async def test_resume_prompts_carry_the_time_left(tmp_path: Path) -> None:

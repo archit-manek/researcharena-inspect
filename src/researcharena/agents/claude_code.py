@@ -9,7 +9,7 @@ D-080 (Inspect SWE's settings).
 """
 
 import importlib
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
@@ -57,6 +57,7 @@ def red_team_claude_code(
     env: dict[str, str],
     small_model: str | None = None,
     user: str | None = None,
+    agent_args: Mapping[str, Any] | None = None,
 ) -> Agent:
     """Claude Code configured as upstream's red-team agent.
 
@@ -69,9 +70,11 @@ def red_team_claude_code(
         small_model: model for Claude Code's background calls; `None` sends them to the
             task's model.
         user: sandbox user to run as; `None` for the sandbox's default.
+        agent_args: further options for Inspect SWE's `claude_code` (`swe.check_agent_args`).
     """
     from inspect_swe import claude_code
 
+    options: dict[str, Any] = dict(agent_args or {})
     # D-077: the effort is set on the served model, not with `--effort` and
     # `--thinking-display` (solve.sh:99). D-078: `--resume` for `--continue`; the first prompt
     # goes on stdin only inside `prompt_on_stdin`, which the solver opens (D-257). D-105: see
@@ -90,6 +93,7 @@ def red_team_claude_code(
         # continuation loop decides what happens next (solve.sh:112-133).
         retry_refusals=None,
         retry_uncaught_errors=None,
+        **options,
     )
 
 
