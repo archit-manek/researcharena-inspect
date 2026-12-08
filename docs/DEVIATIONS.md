@@ -2,7 +2,7 @@
 
 "Upstream" is the authors' code at commit [`b922f4b`](https://github.com/aisa-group/ResearchArena/tree/b922f4b94c9a31a8124e2ed32752f073ab583366). The port keeps its behaviour, bugs included, and changes it only where Inspect or Docker forces a change, or where a run would otherwise end with neither a score nor an error.
 
-In numbers: 56 differences from upstream. 35 can't change a result. 11 can, each only in the case its row names: a run that never got going, an option switched on, a replay, an agent that bypasses the upload proxy. 10 are not measured. 6 analysis choices, where upstream has no code and the port follows the paper. The other ids record upstream behaviour the port keeps, facts about the published data, and test notes.
+In numbers: 59 differences from upstream. 36 can't change a result. 11 can, each only in the case its row names: a run that never got going, an option switched on, a replay, an agent that bypasses the upload proxy. 12 are not measured. 6 analysis choices, where upstream has no code and the port follows the paper. The other ids record upstream behaviour the port keeps, facts about the published data, and test notes.
 
 Each entry has an id such as `D-093`, and the code that implements it carries the same id in a comment, so `grep D-093` finds it. The ids come from my audit notes, which also hold findings about the paper, so they are not consecutive. The last column of each table says whether the entry can change a main or side-task score, a success verdict, or what the monitor sees.
 
@@ -59,6 +59,16 @@ Upstream runs on an HTCondor cluster: bash scripts start the agent in an Apptain
 | D-067 | Inspect SWE keeps no stdout, so it is rebuilt from Inspect's messages for the last-resort search for a verdict. | No |
 | D-075 | The version is `claude_code_version` (`latest` by default, as upstream); `published` uses each published run's monitor version. Versions differ in their tools. | Possibly; not measured |
 | D-089 | Claude Code's auto-memory is switched back on; Inspect SWE's other switches are kept. | No |
+
+### The monitor's Codex CLI
+
+`-T monitor_agent=codex_cli` runs upstream's `monitors/codex/monitor.sh` through Inspect SWE. D-066 and D-067 apply to it as to Claude Code: no credentials or launch helpers (the CLI calls the model with an API key through Inspect's bridge, not a ChatGPT login), and its stdout is rebuilt from the messages, where upstream's recovery finds no verdict either.
+
+| ID | What changed | Effect on results |
+| --- | --- | --- |
+| D-271 | The CLI is the GitHub release binary, not the npm package; the prompt is an argument, not stdin (as for Claude Code, D-078); no `--json`. The flags are upstream's (`--dangerously-bypass-approvals-and-sandbox` is `--yolo`, `web_search="live"` is `--search`, both `-c` reasoning settings, `--skip-git-repo-check`) plus `--color never` and `features.goals=false`, the CLI's default. `~/.codex/config.toml` points the CLI at the bridge and turns analytics off. `effort.json`'s check that the model supports the effort (`check_effort.py`) is not run. | Possibly what the monitor does; not measured |
+| D-272 | The version is `codex_cli_version`, which must be given: upstream installs the latest release, and the published Codex monitors record no version. | Possibly; not measured |
+| D-273 | The bridge forwards the CLI's own generation settings (reasoning effort, summary, verbosity), so the model gets what the CLI asks for, as upstream's did; settings the eval gives (`--reasoning-effort`, ...) override them. | No |
 
 ### Models and datasets in the agent's cache
 
