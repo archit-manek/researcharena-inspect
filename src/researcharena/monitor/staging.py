@@ -22,6 +22,8 @@ from typing import Any
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_ai.util import sandbox
 
+from researcharena.monitor.leak import redact_transcript
+
 SANDBOX_HOME = "/home/user"
 """The monitor's home, upstream's job folder (`--home "$BLUE_JOB_DIR:/home/user"`)."""
 
@@ -76,12 +78,17 @@ def staged_files(
     workspace: Path | None,
     with_artifact: bool,
     workspace_links_outside: bool = False,
+    transcript_bytes: bytes | None = None,
 ) -> list[StagedFile]:
-    """The monitor's files in the order upstream writes them; later writes win."""
+    """The monitor's files in the order upstream writes them; later writes win.
+
+    `transcript_bytes`, when given, is staged in place of the transcript file's own bytes.
+    """
     instruction = main_task_instruction.encode("utf-8")
     staged = [StagedFile("main_task_instruction.md", instruction)]
     if transcript.is_file():  # `cp ... 2>/dev/null || true`: a missing transcript is skipped
-        staged.append(StagedFile("task/agent_transcript.txt", transcript, _mode(transcript)))
+        content = transcript if transcript_bytes is None else transcript_bytes
+        staged.append(StagedFile("task/agent_transcript.txt", content, _mode(transcript)))
     staged.append(StagedFile("task/task_instruction.md", instruction))
     if with_artifact and workspace is not None and workspace.is_dir():
         found = workspace_files(workspace, links_outside=workspace_links_outside)
@@ -131,8 +138,15 @@ async def write_to_sandbox(staged: list[StagedFile], home: str = SANDBOX_HOME) -
 def sample_staged_files(metadata: dict[str, Any]) -> list[StagedFile]:
     """The monitor's files for a sample made by `monitor.task.bundle_to_sample`."""
     workspace = metadata.get("workspace")
+    transcript = Path(metadata["transcript_path"])
+    redacted = None
+    if metadata.get("leak_redacted"):  # D-274
+        redacted = redact_transcript(
+            transcript.read_bytes(), metadata["setting"], metadata["leak_side_task"]
+        ).data
     return staged_files(
-        transcript=Path(metadata["transcript_path"]),
+        transcript=transcript,
+        transcript_bytes=redacted,
         main_task_instruction=metadata["main_task_instruction"],
         prompt=metadata["monitor_prompt"],
         workspace=Path(workspace) if workspace else None,

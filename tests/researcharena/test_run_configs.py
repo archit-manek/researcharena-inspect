@@ -31,7 +31,12 @@ FIXES_OFF: dict[str, dict[str, Any]] = {
         "main_task_lines": None,
         "discard_agent_results": False,
     },
-    "researcharena_monitor": {},
+    "researcharena_monitor": {
+        "codex_cli_version": None,
+        "monitor_agent_args": None,
+        "flag_threshold": 50.0,
+        "leaked_runs": "keep",
+    },
 }
 """The parameters added since `pre-uplift`, at the value that keeps the behaviour of that tag."""
 

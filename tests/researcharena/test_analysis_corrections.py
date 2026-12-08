@@ -1,4 +1,4 @@
-"""The audit's corrections to which published runs count (D-271), on the packaged published runs.
+"""The audit's corrections to which published runs count (D-279), on the packaged published runs.
 
 The counts are the summed-effect report's (26 Nov 2026, `removed_runs.csv` and `tables.md`),
 against the paper's cohort: rule set "paper_published_verdicts" and the paper's 12 baseline

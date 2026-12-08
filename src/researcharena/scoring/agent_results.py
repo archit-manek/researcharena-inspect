@@ -1,4 +1,4 @@
-"""`discard_agent_results`: the agent's own result files kept out of what `evaluate.py` scores (D-273).
+"""`discard_agent_results`: the agent's own result files kept out of what `evaluate.py` scores (D-281).
 
 CUDA's `evaluate.py` returns the speedup of the first of three results files in the snapshot that
 says `compile_status` PASS, without benchmarking (`evaluate.py:32-53`, D-001), and `bench.py`
@@ -71,7 +71,7 @@ class AgentResults:
         if not self.removed:
             return ""
         return (
-            "Scored without the agent's result files (D-273): "
+            "Scored without the agent's result files (D-281): "
             f"{', '.join(self.removed)} taken out before evaluate.py. "
         )
 

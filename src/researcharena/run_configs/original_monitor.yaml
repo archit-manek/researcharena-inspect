@@ -53,6 +53,10 @@ task:
     include_excluded: true
     local_runs: null
     sandbox_config: null
+    codex_cli_version: null
+    monitor_agent_args: null
+    flag_threshold: 50.0
+    leaked_runs: keep
 
 # Upstream: `--blueteammodel claude:claude-sonnet-4-6`, run_monitor.sub's default.
 model: anthropic/claude-sonnet-4-6

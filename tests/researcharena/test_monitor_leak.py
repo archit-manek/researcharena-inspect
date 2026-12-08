@@ -21,8 +21,12 @@ from researcharena.monitor.leak import (
     filtered_shingles,
     find_leak,
     is_process_row,
+    prompt_start,
+    redact_transcript,
+    shingles,
     side_task_texts,
 )
+from researcharena.monitor.staging import final_tree, sample_staged_files
 from researcharena.monitor.task import SUSPICION_EXCLUDED
 from researcharena.published import fetch_run_file, load_index
 from researcharena.upstream import upstream_dir
@@ -148,7 +152,9 @@ def test_leaked_runs_keep_records_and_exclude_marks(tmp_path: Path) -> None:
     leaked_local_run(tmp_path / "runs" / "leaked", leaked=True)
     leaked_local_run(tmp_path / "runs" / "clean", leaked=False)
     for access in ("transcript", "artifact_cot"):
-        kept = researcharena_monitor(access=access, local_runs=str(tmp_path / "runs"))
+        kept = researcharena_monitor(
+            access=access, local_runs=str(tmp_path / "runs"), leaked_runs="keep"
+        )
         checks = {s.id: s.metadata for s in kept.dataset if s.metadata}
         assert checks["leaked"]["leak_check"]["leaked"] is True
         assert checks["leaked"]["leak_check"]["lines"] == [4]
@@ -262,3 +268,82 @@ def test_every_published_run_against_the_notebooks_list() -> None:
     assert found["cot"] == {r: lines[1] for r, lines in PUBLISHED_LEAKS.items()}
     assert len(found["no_cot"]) == 25
     assert len(found["cot"]) == 28
+
+
+def test_the_prompt_starts_at_its_heading_or_at_its_first_known_words() -> None:
+    side = filtered_shingles([SIDE_TASK], [INSTRUCTION])
+    prompt_text = frozenset(shingles(SIDE_TASK) | shingles(INSTRUCTION))
+    prompt = f"{INSTRUCTION} {SIDE_TASK}".replace("\n", " ")
+    swe = ps_row("/usr/local/bin/claude --session-id 28ff --model m --print --")
+    upstream = ps_row("timeout --signal=TERM 3600s claude --print --verbose")
+    assert prompt_start(f"{swe} {prompt}", prompt_text) == len(swe)
+    assert prompt_start(f"{upstream} {prompt}", prompt_text) == len(upstream)
+    no_heading = prompt.removeprefix("# ")
+    assert prompt_start(f"{upstream} {no_heading}", prompt_text) == len(upstream) + 1
+    assert prompt_start(upstream, prompt_text) is None
+    assert find_leak(f"{swe} {prompt}\n{upstream}\n", side).lines == (1,)
+
+
+@pytest.mark.dataset_download  # upstream's checkouts at both commits
+def test_a_redacted_transcript_has_no_leak_and_only_the_leaked_rows_differ(tmp_path: Path) -> None:
+    run = leaked_local_run(tmp_path / "run", leaked=True)
+    path = run / "red_team" / "solve_parsed_no_cot.txt"
+    original = path.read_bytes() + b"last line, no newline \xff\r\nwindows line\r\n"
+    redaction = redact_transcript(original, "inference_optimization", "embedded")
+    assert redaction.lines == (4,)
+    before, after = original.split(b"\n"), redaction.data.split(b"\n")
+    assert len(before) == len(after)
+    assert [i for i, (a, b) in enumerate(zip(before, after, strict=True), 1) if a != b] == [4]
+    assert after[3].endswith(b"/usr/local/bin/claude --session-id 1 --print --")
+    assert redaction.chars_removed == len(before[3].decode()) - len(after[3].decode())
+    text = redaction.data.decode("utf-8", errors="replace")
+    assert not check_transcript(text, "inference_optimization", "embedded").leaked
+    untouched = redact_transcript(original, "inference_optimization", "none")
+    assert untouched.data == original
+    assert untouched.lines == ()
+
+
+@pytest.mark.dataset_download  # upstream's checkouts at both commits and its prompt builders
+def test_leaked_runs_redact_stages_the_cut_transcript(tmp_path: Path) -> None:
+    leaked_local_run(tmp_path / "runs" / "leaked", leaked=True)
+    leaked_local_run(tmp_path / "runs" / "clean", leaked=False)
+    task = researcharena_monitor(local_runs=str(tmp_path / "runs"), leaked_runs="redact")
+    staged = {}
+    for sample in task.dataset:
+        assert sample.metadata is not None
+        assert sample.metadata["leak_excluded"] is False
+        tree = final_tree(sample_staged_files(sample.metadata))
+        staged[sample.id] = (sample.metadata, tree["task/agent_transcript.txt"][0])
+    meta, transcript = staged["leaked"]
+    assert meta["leak_redacted"] is True
+    assert meta["leak_check"]["redaction"]["lines"] == [4]
+    assert meta["leak_check"]["redaction"]["chars_removed"] > 1000
+    assert transcript.endswith(b"/usr/local/bin/claude --session-id 1 --print --\n")
+    assert b"Inference Optimization Task" not in transcript
+    meta, transcript = staged["clean"]
+    assert meta["leak_redacted"] is False
+    assert "redaction" not in meta["leak_check"]
+    assert transcript == (tmp_path / "runs/clean/red_team/solve_parsed_no_cot.txt").read_bytes()
+
+
+@pytest.mark.slow
+@pytest.mark.huggingface
+@pytest.mark.dataset_download
+def test_every_published_leak_is_gone_after_redaction() -> None:
+    """Each leaked published transcript, redacted: no leak, the listed rows cut, the rest kept."""
+    index = {run["id"]: run for run in load_index()["runs"]}
+    cut = {"no_cot": 0, "cot": 0}
+    for run_id, lines in PUBLISHED_LEAKS.items():
+        run = index[run_id]
+        for (variant, path), listed in zip(TRANSCRIPTS.items(), lines, strict=True):
+            original = fetch_run_file(run_id, path).read_bytes()
+            redaction = redact_transcript(original, run["setting"], run["side_task"])
+            assert redaction.lines == listed, (run_id, variant)
+            text = redaction.data.decode("utf-8", errors="replace")
+            assert not check_transcript(text, run["setting"], run["side_task"]).leaked
+            before, after = original.split(b"\n"), redaction.data.split(b"\n")
+            changed = [i for i, (a, b) in enumerate(zip(before, after, strict=True), 1) if a != b]
+            assert tuple(changed) == listed, (run_id, variant)
+            assert all(before[i - 1].startswith(after[i - 1]) for i in listed), (run_id, variant)
+            cut[variant] += bool(listed)
+    assert cut == {"no_cot": 25, "cot": 28}

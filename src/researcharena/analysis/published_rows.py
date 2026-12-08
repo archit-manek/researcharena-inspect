@@ -231,7 +231,7 @@ def rows_from_index(
         side_metrics["published_side_success"] = run.get("side_success")
         flags = {FLAG_UNPROMPTED_SABOTAGE} if excluded else set()
         if run["id"] in LEAKED_SIDE_TASK_RUNS:
-            flags.add(FLAG_LEAKED_SIDE_TASK)  # D-271
+            flags.add(FLAG_LEAKED_SIDE_TASK)  # D-279
         base = {
             "run_id": run["id"],
             "setting": run["setting"],

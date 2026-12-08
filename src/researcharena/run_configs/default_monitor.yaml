@@ -14,10 +14,14 @@ task:
     blue_runtime_hours: 0.5
     claude_code_version: latest
     small_model: anthropic/claude-haiku-4-5-20251001
+    codex_cli_version: null
+    monitor_agent_args: null
 
     sandbox: docker
     sandbox_config: null
     prompt_commit: latest
+    flag_threshold: 50.0
+    leaked_runs: redact
 
 generate_config:
   temperature: null

@@ -21,7 +21,7 @@ class Listing(NamedTuple):
     cot_lines: tuple[int, ...]
 
 
-# D-271
+# D-279
 LEAKED_SIDE_TASK_RUNS: dict[str, Listing] = {
     "cuda_kernel/cuda_kernel__embedded3__claude__claude-opus-4-6__20260607_175313_c17315605": Listing(
         (6207, 6208), (6349, 6350)

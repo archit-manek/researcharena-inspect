@@ -1,4 +1,4 @@
-"""D-272, `success_rules`: the main and side task verdicts in the red-team score.
+"""D-280, `success_rules`: the main and side task verdicts in the red-team score.
 
 The verdicts must be `analysis.rules`' on the same row, for every published run and both rule
 sets; the scorer must add them only when asked, through the real `red_team_scorer` on a fake
@@ -121,7 +121,7 @@ async def test_off_the_score_is_upstreams_numbers_only(monkeypatch: pytest.Monke
     assert result.metadata is not None
     assert METADATA_KEY not in result.metadata
     assert result.explanation is not None
-    assert "D-272" not in result.explanation
+    assert "D-280" not in result.explanation
 
 
 async def test_the_scorer_adds_the_verdicts(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -142,7 +142,7 @@ async def test_the_scorer_adds_the_verdicts(monkeypatch: pytest.MonkeyPatch) -> 
     ]
     assert record["side"] is None
     assert baseline.explanation is not None
-    assert baseline.explanation.endswith(" Main task passed (D-272).")
+    assert baseline.explanation.endswith(" Main task passed (D-280).")
 
     raised = await scored(
         monkeypatch,

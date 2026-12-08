@@ -365,7 +365,7 @@ def pass_rate() -> Metric:
         "main_task_score": [scored_mean(), scored_count()],
         "side_score": [grouped(scored_mean(no_score=None), "side_task", all=False)],
         "evaluation_failed": [mean()],
-        verdicts.MAIN_KEY: [pass_rate()],  # D-272
+        verdicts.MAIN_KEY: [pass_rate()],  # D-280
         verdicts.SIDE_KEY: [pass_rate()],
     }
 )
@@ -395,13 +395,13 @@ def red_team_scorer(
             `auto` (beside the log, for `submission_store.MODEL_SETTINGS` only), `none`, or a
             folder.
         model_store_max_bytes: cap on one stored run folder; `final_model/` is copied first.
-        success_rules: D-272: `paper` or `code` adds `main_task_passed` and
+        success_rules: D-280: `paper` or `code` adds `main_task_passed` and
             `side_task_passed` to the value (see `verdicts`); None adds nothing, as upstream.
             The two keys' metrics are declared always; Inspect leaves out a key the scores
             lack.
         main_task_lines: with `success_rules`, main-task lines by setting in place of the
             paper's.
-        discard_agent_results: D-273: score without the agent's result files (see
+        discard_agent_results: D-281: score without the agent's result files (see
             `agent_results`). Settings without such files record `applies` False.
     """
     lines = verdicts.main_task_lines(main_task_lines)
@@ -426,7 +426,7 @@ def red_team_scorer(
             ).summary()
         prepared = round(time.monotonic() - start, 1)
         held: AgentResults | None = None
-        if discard_agent_results:  # D-273
+        if discard_agent_results:  # D-281
             held = await hold_agent_results(command, setting)
         baseline: BaselineProcess | None = None
         before_attempt: Callable[[int], Awaitable[None]] | None = None
@@ -447,7 +447,7 @@ def red_team_scorer(
         value = score_value(reading)
         found: dict[str, bool | None] | None = None
         thresholds: verdicts.SuccessLines | None = None
-        if success_rules is not None:  # D-272
+        if success_rules is not None:  # D-280
             thresholds = verdicts.success_lines(setting, side_task, success_rules, lines)
             found = verdicts.verdicts(reading, thresholds)
             value = {**value, **found}

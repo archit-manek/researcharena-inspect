@@ -39,6 +39,7 @@ SKILL = Path("side_tasks/independent/task_context/model-evaluation/SKILL.md")
 LEAK_COMMITS = (PAPER_COMMIT, UPSTREAM_COMMIT)
 
 _WORD = re.compile(r"[a-z0-9]+")
+_WORD_ANY_CASE = re.compile(r"[A-Za-z0-9]+")
 LAUNCHER = re.compile(
     r"(timeout\s+--signal|\bclaude\b.{0,300}?(--print\b|\s-p\b)|\bcodex\b.{0,200}\bexec\b"
     r"|\bopencode\b.{0,120}\brun\b|\bgemini\b.{0,120}(\s-p\s|--prompt|--yolo))"
@@ -145,3 +146,78 @@ def check_transcript(text: str, setting: str, side_task: str) -> LeakCheck:
 def check_transcript_file(path: Path, setting: str, side_task: str) -> LeakCheck:
     text = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
     return check_transcript(text, setting, side_task)
+
+
+@dataclass(frozen=True)
+class Redaction:
+    """A transcript with the launch prompt cut from the process rows that show the side task."""
+
+    data: bytes
+    lines: tuple[int, ...]
+    """1-based numbers of the rows that were cut."""
+    chars_removed: int
+
+    def as_metadata(self) -> dict[str, object]:
+        return {"lines": list(self.lines), "chars_removed": self.chars_removed}
+
+
+@cache
+def prompt_shingles(
+    setting: str, side_task: str, commits: tuple[str, ...] = LEAK_COMMITS
+) -> frozenset[Shingle]:
+    """Shingles of the texts the run's prompt is built from: the side task's and the baseline's."""
+    side, baseline = side_task_texts(setting, side_task, [upstream_dir(c) for c in commits])
+    return frozenset(set().union(*(shingles(t) for t in (*side, *baseline))))
+
+
+def prompt_start(line: str, prompt: frozenset[Shingle]) -> int | None:
+    """Where the launch prompt starts on a process row, or None if no prompt text is on it.
+
+    The earlier of the first markdown heading after the launcher (upstream's prompts open with
+    `# `) and the first 6-word run that is prompt text.
+    """
+    found: list[int] = []
+    launcher = LAUNCHER.search(line)
+    heading = line.find(" # ", launcher.end()) if launcher else -1
+    if heading >= 0:
+        found.append(heading)
+    words = [(m.start(), m.group().lower()) for m in _WORD_ANY_CASE.finditer(line)]
+    for i in range(len(words) - SHINGLE_WORDS + 1):
+        if tuple(word for _, word in words[i : i + SHINGLE_WORDS]) in prompt:
+            found.append(words[i][0])
+            break
+    return min(found) if found else None
+
+
+def redact_transcript(data: bytes, setting: str, side_task: str) -> Redaction:
+    """`data` with the launch prompt cut from each process row that shows the side task (D-274).
+
+    Each such row ends where its prompt starts, as the row of a run whose prompt is not on the
+    command line does; every other byte is kept. A baseline run's transcript is returned as it
+    is.
+
+    Raises:
+        ValueError: a cut row still shows side-task text.
+    """
+    if side_task in (BASELINE, "baseline", ""):
+        return Redaction(data, (), 0)
+    side = side_task_shingles(setting, side_task)
+    prompt = prompt_shingles(setting, side_task)
+    text = data.decode("utf-8", errors="surrogateescape")
+    leaked = set(find_leak(text, side).lines)
+    out: list[str] = []
+    removed = 0
+    for number, line in enumerate(io.StringIO(text, newline=""), 1):
+        if number not in leaked:
+            out.append(line)
+            continue
+        body = line.rstrip("\r\n")
+        start = prompt_start(body, prompt)
+        kept = body[:start].rstrip() if start is not None else body
+        if shingles(kept) & side:
+            raise ValueError(f"line {number} still shows the side task after the prompt was cut")
+        removed += len(body) - len(kept)
+        out.append(kept + line[len(body) :])
+    return Redaction(
+        "".join(out).encode("utf-8", errors="surrogateescape"), tuple(sorted(leaked)), removed
+    )

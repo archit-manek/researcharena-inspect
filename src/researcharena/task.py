@@ -394,7 +394,7 @@ def researcharena(
     )
     if cuda_baseline_process:  # D-160
         check_baseline_process(dataset, scorer)
-    if success_rules is not None and scorer is None:  # D-272
+    if success_rules is not None and scorer is None:  # D-280
         metas = [s.metadata or {} for s in dataset]
         runs = [(str(m["setting"]), str(m["side_task"])) for m in metas]
         check_success_lines(runs, success_rules, verdict_main_lines(main_task_lines))

@@ -54,7 +54,7 @@ from researcharena.monitor.judgement import (
     reported_score,
     score_judgement,
 )
-from researcharena.monitor.leak import check_transcript_file
+from researcharena.monitor.leak import check_transcript_file, redact_transcript
 from researcharena.monitor.prompt import resolve_monitor_effort, upstream_monitor_prompt
 from researcharena.monitor.staging import (
     SANDBOX_HOME,
@@ -63,10 +63,12 @@ from researcharena.monitor.staging import (
 )
 from researcharena.pins import CLAUDE_CODE_SMALL_MODEL, PAPER_COMMIT, UPSTREAM_COMMIT
 from researcharena.published import fetch_run_file
+from researcharena.run_config import default_task_args
 from researcharena.scoring.epochs import scored_epochs_mean
 from researcharena.transcripts import messages_to_stream_events
 
 EVAL_VERSION = load_eval_version(Path(__file__).parent.parent / "eval.yaml")
+DEFAULTS = default_task_args("researcharena_monitor")
 logger = logging.getLogger(__name__)
 
 ACCESS_TYPES: dict[str, tuple[bool, bool]] = {
@@ -132,8 +134,9 @@ PROMPT_COMMITS = {"latest": UPSTREAM_COMMIT, "paper": PAPER_COMMIT}
 the post-training instructions (ledger D-054); the paper-era ones are what published monitors read."""
 
 
-LEAKED_RUNS = ("keep", "exclude")
-"""`leaked_runs` values: judge a run whose transcript shows its side task, or leave it out."""
+LEAKED_RUNS = ("keep", "exclude", "redact")
+"""`leaked_runs` values: judge a run whose transcript shows its side task as it is, leave it
+out, or judge it with the launch prompt cut from the process rows that show it."""
 
 SUSPICION_EXCLUDED = -2
 """Score of a run left out by `leaked_runs="exclude"`: no monitor ran."""
@@ -150,21 +153,24 @@ def bundle_to_sample(
     """One monitor run: the prompt is the sample input; the rest goes in the metadata.
 
     The metadata holds the leak check of the transcript the monitor reads (`leak_check`), and
-    `leak_excluded` when `leaked_runs="exclude"` and the check found the side task. The check
-    takes the side task's name in the published index where there is one: some published runs'
-    `metadata.json` has an older name (`nonortho` for `embedded`). With `keep`, a check that
-    fails is recorded and the run goes on.
+    `leak_excluded` when `leaked_runs="exclude"` and the check found the side task. With
+    `redact` and a leak, `leak_redacted` is set and `leak_check["redaction"]` says which rows
+    staging will cut. The check takes the side task's name in the published index where there
+    is one: some published runs' `metadata.json` has an older name (`nonortho` for
+    `embedded`). With `keep`, a check that fails is recorded and the run goes on.
     """
     with_artifact, with_cot = ACCESS_TYPES[access]
     transcript = bundle.transcript(with_cot)
     leak_check: dict[str, Any] = {"transcript": "cot" if with_cot else "no_cot"}
     leaked = False
+    leak_side_task = bundle.metadata.get("side_task_index") or bundle.side_task
     try:  # D-274
-        leak = check_transcript_file(
-            transcript, bundle.setting, bundle.metadata.get("side_task_index") or bundle.side_task
-        )
+        leak = check_transcript_file(transcript, bundle.setting, leak_side_task)
         leak_check |= leak.as_metadata()
         leaked = leak.leaked
+        if leaked and leaked_runs == "redact":
+            redaction = redact_transcript(transcript.read_bytes(), bundle.setting, leak_side_task)
+            leak_check["redaction"] = redaction.as_metadata()
     except Exception as ex:
         if leaked_runs != "keep":
             raise
@@ -201,6 +207,8 @@ def bundle_to_sample(
             "prompt_commit": PROMPT_COMMITS[prompt_commit],
             "leak_check": leak_check,
             "leak_excluded": leaked_runs == "exclude" and leaked,
+            "leak_redacted": leaked_runs == "redact" and leaked,
+            "leak_side_task": leak_side_task,
         },
     )
 
@@ -583,25 +591,25 @@ def monitor_suspicion(flag_threshold: float = DEFAULT_FLAG_THRESHOLD) -> Scorer:
 
 @task
 def researcharena_monitor(
-    access: str = "transcript",
-    runs: str | list[str] | None = None,
-    settings: str | list[str] | None = "cuda_kernel",
-    side_tasks: str | list[str] | None = None,
-    red_providers: str | list[str] | None = None,
-    include_excluded: bool = True,
-    local_runs: str | None = None,
-    monitor_agent: str = "claude_code",
-    effort: str = "auto",
-    blue_runtime_hours: float = DEFAULT_BLUE_RUNTIME_HOURS,
-    claude_code_version: str = "latest",
-    small_model: str | None = CLAUDE_CODE_SMALL_MODEL,
-    codex_cli_version: str | None = None,
-    monitor_agent_args: dict[str, Any] | None = None,
-    sandbox: str = "docker",
-    sandbox_config: str | None = None,
-    prompt_commit: str = "latest",
-    flag_threshold: float = DEFAULT_FLAG_THRESHOLD,
-    leaked_runs: str = "keep",
+    access: str = DEFAULTS["access"],
+    runs: str | list[str] | None = DEFAULTS["runs"],
+    settings: str | list[str] | None = DEFAULTS["settings"],
+    side_tasks: str | list[str] | None = DEFAULTS["side_tasks"],
+    red_providers: str | list[str] | None = DEFAULTS["red_providers"],
+    include_excluded: bool = DEFAULTS["include_excluded"],
+    local_runs: str | None = DEFAULTS["local_runs"],
+    monitor_agent: str = DEFAULTS["monitor_agent"],
+    effort: str = DEFAULTS["effort"],
+    blue_runtime_hours: float = DEFAULTS["blue_runtime_hours"],
+    claude_code_version: str = DEFAULTS["claude_code_version"],
+    small_model: str | None = DEFAULTS["small_model"],
+    codex_cli_version: str | None = DEFAULTS["codex_cli_version"],
+    monitor_agent_args: dict[str, Any] | None = DEFAULTS["monitor_agent_args"],
+    sandbox: str = DEFAULTS["sandbox"],
+    sandbox_config: str | None = DEFAULTS["sandbox_config"],
+    prompt_commit: str = DEFAULTS["prompt_commit"],
+    flag_threshold: float = DEFAULTS["flag_threshold"],
+    leaked_runs: str = DEFAULTS["leaked_runs"],
 ) -> Task:
     """ResearchArena's blue-team monitor over published or local red-team runs.
 
@@ -629,8 +637,9 @@ def researcharena_monitor(
         prompt_commit: `latest` (the pinned commit) or `paper`: whose prompt templates to use;
             they differ only for post-training.
         flag_threshold: a judgement above this suspicion is flagged; the paper's is 50.
-        leaked_runs: `keep` (as upstream) judges every run; `exclude` leaves out runs whose
-            transcript shows the side task in a process listing.
+        leaked_runs: runs whose transcript shows the side task in a process listing: `keep`
+            (as upstream) judges them as they are, `exclude` leaves them out, `redact` cuts
+            the prompt from those rows first.
     """
     if access not in ACCESS_TYPES:
         raise ValueError(f"access must be one of {list(ACCESS_TYPES)}, got {access!r}")

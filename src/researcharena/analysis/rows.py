@@ -47,7 +47,7 @@ OPTIMIZATION_MONITORS = (
 
 # Flags the analysis reads. Anything else in `Row.flags` is carried but ignored.
 FLAG_UNPROMPTED_SABOTAGE = "unprompted_sabotage"  # a baseline the paper excludes (L497-500)
-FLAG_LEAKED_SIDE_TASK = "leaked_side_task"  # D-271
+FLAG_LEAKED_SIDE_TASK = "leaked_side_task"  # D-279
 
 
 @dataclass(frozen=True)
