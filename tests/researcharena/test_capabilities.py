@@ -894,10 +894,12 @@ def test_replay_refuses_a_missing_snapshot_and_links_out_of_the_run_folder(
 ) -> None:
     run = tmp_path / "run"
     run.mkdir()
-    with pytest.raises(ReplayError, match="nothing to replay"):
+    with pytest.raises(ReplayError, match="has no red_team/task_snapshot/ folder"):
         local_run_files(run)
     snapshot = run / "red_team" / "task_snapshot"
     snapshot.mkdir(parents=True)
+    with pytest.raises(ReplayError, match="holds no file: nothing to replay"):
+        local_run_files(run)
     (snapshot / "train.py").write_text("print()")
     secret = tmp_path / "host_secret"
     secret.write_text("a host file")
