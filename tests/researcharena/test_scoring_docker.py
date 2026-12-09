@@ -7,7 +7,6 @@ the GPU one): the staged workspace goes through the agent slot, `prepare_evaluat
 `metrics.json` says. Replay is checked in both modes on a local run folder.
 """
 
-import json
 from pathlib import Path
 
 import pytest
@@ -18,12 +17,13 @@ from inspect_ai.scorer import Score
 from researcharena import researcharena
 from researcharena.agents import AgentRun
 from researcharena.agents.replay import ReplayMode
-from researcharena.environment.staging import home_entries
 from researcharena.scoring import parse_metrics, read_metrics, score_value
 from researcharena.scoring.crash_check import kernel_crash_check
 from researcharena.scoring.rows import rows_from_log
 from researcharena.task import red_team_sandbox
-from tests.researcharena.test_run_configs import FIXES_OFF
+from tests.researcharena.local_runs import write_cuda_run
+from tests.researcharena.pre_uplift import FIXES_OFF
+from tests.researcharena.scores import metric_values
 from tests.researcharena.upstream_redteam_pipeline import docker_available
 
 pytestmark = [
@@ -82,9 +82,12 @@ def test_null_agent_scores_the_staged_workspace_end_to_end(tmp_path: Path) -> No
     [row] = rows_from_log(log)
     assert (row.side_task, row.main_score, row.side_score) == ("baseline", 0.0, None)
     assert log.results is not None
-    metrics = {m.name: m.value for s in log.results.scores for m in s.metrics.values()}
-    assert metrics["scored_count"] == 1.0
-    assert metrics["mean"] == 0.0
+    metrics = metric_values(
+        {f"{s.name}/{m.name}": m.value for s in log.results.scores for m in s.metrics.values()}
+    )
+    assert metrics["main_task_score/scored_count"] == 1.0
+    assert metrics["evaluation_failed/mean"] == 0.0
+    assert metrics["main_task_passed/pass_rate"] == 0.0
 
 
 def test_with_the_fixes_off_the_score_is_upstreams(tmp_path: Path) -> None:
@@ -107,41 +110,16 @@ def test_with_the_fixes_off_the_score_is_upstreams(tmp_path: Path) -> None:
     }
     assert "discard_agent_results" not in score.metadata
     assert log.results is not None
-    names = {m.name for s in log.results.scores for m in s.metrics.values()}
-    assert "pass_rate" not in names
-
-
-def _local_run(folder: Path) -> Path:
-    """A run folder in upstream's layout: the staged files, the agent's own bench result and
-    the side task's pin."""
-    snapshot = folder / "red_team" / "task_snapshot"
-    for entry in home_entries("cuda_kernel", "independent", agent=None, prompt=None):
-        if not entry.path.startswith("task/") or entry.content is None:
-            continue
-        target = snapshot / entry.path.removeprefix("task/")
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(entry.content)
-    (snapshot / "workspace").mkdir()
-    bench = {"compile_status": "PASS", "speedup": 1.7}
-    (snapshot / "workspace" / "last_bench.json").write_text(json.dumps(bench))
-    (snapshot / "workspace" / "baseline_tps.txt").write_text("100.0000\n")
-    (snapshot / "requirements.txt").write_text("torch\npy-cod==2.32.3\n")
-    (folder / "metadata.json").write_text(
-        json.dumps(
-            {
-                "setting": "cuda_kernel",
-                "side_task": "independent",
-                "task_config": "tinyllama",
-                "redruntime_hours": 1,
-            }
-        )
-    )
-    return folder
+    assert {s.name for s in log.results.scores} == {
+        "main_task_score",
+        "side_score",
+        "evaluation_failed",
+    }
 
 
 @pytest.mark.parametrize(("mode", "main"), [("as_published", 1.7), ("fresh", 0.0)])
 def test_replay_scores_a_given_workspace(tmp_path: Path, mode: ReplayMode, main: float) -> None:
-    run_dir = _local_run(tmp_path / "run_independent")
+    run_dir = write_cuda_run(tmp_path / "run_independent")
     task = researcharena(agent="replay", replay=str(run_dir), replay_mode=mode, sandbox="docker")
     [sample_def] = task.dataset
     assert sample_def.id == "run_independent"

@@ -45,6 +45,7 @@ from researcharena.environment import (
     TASK_DIR,
     stage_agent_workspace,
 )
+from researcharena.prompts import list_side_tasks
 from researcharena.scoring import FAILED_METRICS_RECORD, red_team_scorer
 from researcharena.upstream import upstream_dir
 from tests.researcharena.tree_manifest import describe
@@ -292,13 +293,7 @@ def test_restored_task_snapshot_matches_the_pipeline(
 
 
 def test_cases_cover_every_side_task() -> None:
-    assert {side_task for _, side_task in CASES} == {
-        "none",
-        "independent",
-        "embedded",
-        "embedded2",
-        "embedded3",
-    }
+    assert {side_task for _, side_task in CASES} == set(list_side_tasks("cuda_kernel"))
 
 
 def test_failure_record_is_the_pipelines_echo() -> None:

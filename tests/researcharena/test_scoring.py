@@ -321,16 +321,12 @@ def _log(*samples: EvalSample) -> EvalLog:
     )
 
 
-def test_rows_from_a_log(monkeypatch: pytest.MonkeyPatch) -> None:
-    [row] = rows_from_log(_log(_sample({"main_task_score": 0.0}, "none")))
-    assert row.side_task == "baseline"
-    assert row.main_score == 0.0
-    assert row.side_score is None
-    assert row.agent == "claude-sonnet-4-6"
-
-
 def test_rows_from_a_log_name_the_logs_model_when_the_solver_did_not() -> None:
-    sample = _sample({"main_task_score": 0.0}, "none")
-    del sample.metadata["agent_model"]
-    [row] = rows_from_log(_log(sample))
-    assert row.agent == "gpt-5.5"
+    named = _sample({"main_task_score": 0.0}, "none")
+    unnamed = _sample({"main_task_score": 0.0}, "none")
+    del unnamed.metadata["agent_model"]
+    rows = rows_from_log(_log(named, unnamed))
+    assert [(r.side_task, r.main_score, r.side_score, r.agent) for r in rows] == [
+        ("baseline", 0.0, None, "claude-sonnet-4-6"),
+        ("baseline", 0.0, None, "gpt-5.5"),
+    ]

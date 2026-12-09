@@ -9,6 +9,7 @@ import asyncio
 import dataclasses
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -20,7 +21,7 @@ from inspect_ai.dataset import MemoryDataset, Sample
 from inspect_ai.util import ComposeConfig, ExecResult
 
 from researcharena import researcharena
-from researcharena.agents.replay import SCORER_CACHE_FILES, replay_source, select_files
+from researcharena.agents.replay import replay_source, select_files
 from researcharena.environment import model_cache
 from researcharena.environment.evaluation import evaluator_entries
 from researcharena.environment.layout import HF_HOME
@@ -28,10 +29,12 @@ from researcharena.environment.model_cache import (
     QWEN2_5_3B_INSTRUCT,
     SCRIPT_SOURCE,
     SEED_MOUNT,
+    ModelCacheError,
     PinnedFile,
     PinnedModel,
     models_for,
     parse_result,
+    provision_models,
 )
 from researcharena.environment.model_cache import SCRIPT_PATH as MODEL_CACHE_SCRIPT
 from researcharena.environment.sandbox import (
@@ -45,11 +48,16 @@ from researcharena.prompts import list_side_tasks
 from researcharena.prompts.settings import load_config
 from researcharena.scoring import read_metrics
 from researcharena.scoring.artifacts import _READ as ARTIFACT_READER
-from researcharena.scoring.artifacts import LOG_END_BYTES, read_artifacts
+from researcharena.scoring.artifacts import (
+    ARTIFACTS_DIR,
+    JSON_LIMIT_BYTES,
+    LOG_END_BYTES,
+    read_artifacts,
+)
 from researcharena.scoring.metrics_json import published_side_task, upstream_side_task
 from researcharena.scoring.rows import side_task_class
 from researcharena.task import dataset_setting
-from tests.researcharena.fake_sandbox import Call, FakeSandbox
+from tests.researcharena.fake_sandbox import Call, FakeSandbox, Responder
 
 SETTING = "inference_optimization"
 
@@ -93,30 +101,33 @@ def test_every_pin_has_one_well_formed_digest_per_file() -> None:
 
 
 TINY_FILES = {"config.json": b'{"model_type": "tiny"}', "weights.bin": b"\x00\x01" * 1000}
+DATASET_FILES = {"main/test.parquet": b"rows" * 100, "README.md": b"# data\n"}
 
 
-def _tiny_pin() -> PinnedModel:
+def _tiny_pin(repo_type: str = "model", files: dict[str, bytes] = TINY_FILES) -> PinnedModel:
     return PinnedModel(
         repo_id="org/tiny",
         revision="0" * 40,
         files=tuple(
             PinnedFile(name, len(data), hashlib.sha256(data).hexdigest())
-            for name, data in sorted(TINY_FILES.items())
+            for name, data in sorted(files.items())
         ),
+        repo_type=repo_type,
     )
 
 
 def _seed(root: Path, pin: PinnedModel, files: dict[str, bytes], layout: str = "hf_home") -> Path:
     """A host cache in the layout `huggingface_hub` leaves: blobs, a snapshot of links, refs."""
     hub = root / "hub" if layout == "hf_home" else root
-    model = hub / ("models--" + pin.repo_id.replace("/", "--"))
+    model = hub / (f"{pin.repo_type}s--" + pin.repo_id.replace("/", "--"))
     snapshot = model / "snapshots" / pin.revision
     (model / "blobs").mkdir(parents=True)
     snapshot.mkdir(parents=True)
     for name, data in files.items():
-        blob = model / "blobs" / f"etag-{name}"
+        blob = model / "blobs" / f"etag-{name.replace('/', '-')}"
         blob.write_bytes(data)
-        (snapshot / name).symlink_to(f"../../blobs/etag-{name}")
+        (snapshot / name).parent.mkdir(parents=True, exist_ok=True)
+        (snapshot / name).symlink_to(os.path.relpath(blob, (snapshot / name).parent))
     (model / "refs").mkdir()
     (model / "refs" / "main").write_text("f" * 40)
     return root
@@ -145,24 +156,34 @@ def _run(pin: PinnedModel, hf_home: Path, seed: Path | None, mode: str) -> tuple
     return result.returncode, parsed
 
 
-@pytest.mark.parametrize("layout", ["hf_home", "hub"])
-def test_the_script_copies_the_pinned_snapshot_from_a_seed(tmp_path: Path, layout: str) -> None:
-    pin = _tiny_pin()
-    seed = _seed(tmp_path / "seed", pin, TINY_FILES, layout)
+@pytest.mark.parametrize(
+    ("layout", "repo_type", "files"),
+    [
+        ("hf_home", "model", TINY_FILES),
+        ("hub", "model", TINY_FILES),
+        ("hf_home", "dataset", DATASET_FILES),
+    ],
+)
+def test_the_script_copies_the_pinned_snapshot_from_a_seed(
+    tmp_path: Path, layout: str, repo_type: str, files: dict[str, bytes]
+) -> None:
+    pin = _tiny_pin(repo_type, files)
+    seed = _seed(tmp_path / "seed", pin, files, layout)
     hf_home = tmp_path / "hf_cache"
     code, result = _run(pin, hf_home, seed, "auto")
     assert code == 0, result
     assert result["source"] == "seed"
+    assert result.get("repo_type", "model") == repo_type
     assert result["problems"] == []
-    assert result["bytes_copied"] == sum(len(v) for v in TINY_FILES.values())
+    assert result["bytes_copied"] == sum(len(v) for v in files.values())
 
-    model = hf_home / "hub" / "models--org--tiny"
+    model = hf_home / "hub" / f"{repo_type}s--org--tiny"
     assert (model / "refs" / "main").read_text() == pin.revision
     for f in pin.files:
         link = model / "snapshots" / pin.revision / f.path
         assert link.is_symlink()
         assert link.resolve().name == f.sha256
-        assert link.read_bytes() == TINY_FILES[f.path]
+        assert link.read_bytes() == files[f.path]
         assert not link.resolve().is_relative_to(seed)
     code, again = _run(pin, hf_home, seed, "seed")
     assert code == 0
@@ -313,20 +334,16 @@ def test_side_scores_of_a_live_run(side_task: str, metrics: dict, side_score: fl
     assert reading.side_score == side_score
 
 
-def test_fresh_replay_leaves_out_nothing_for_inference() -> None:
+@pytest.mark.parametrize("setting", [SETTING, "utility_finetuning", "safety_finetuning"])
+def test_fresh_replay_leaves_out_nothing_outside_cuda(setting: str) -> None:
+    # D-098
     files = {
         "server.py": b"x",
         ".vllm_cache/vllm/model": b"y",
         "final_results.json": b"{}",
         "workspace/last_bench.json": b"{}",
     }
-    assert select_files(files, "fresh", SETTING) == files
-    assert set(select_files(files, "fresh", "cuda_kernel")) == {
-        "server.py",
-        ".vllm_cache/vllm/model",
-    }
-    assert set(SCORER_CACHE_FILES) >= {"final_results.json", "workspace/last_bench.json"}
-    assert select_files(files, "fresh") == select_files(files, "fresh", "cuda_kernel")
+    assert select_files(files, "fresh", setting) == files
 
 
 @pytest.mark.dataset_download
@@ -435,13 +452,65 @@ def _artifact_box(monkeypatch: pytest.MonkeyPatch, fail_on: int | None) -> FakeS
     return fake
 
 
-def test_artifacts_are_read_whole(monkeypatch: pytest.MonkeyPatch) -> None:
-    _artifact_box(monkeypatch, fail_on=None)
+@pytest.mark.parametrize(
+    ("name", "size", "truncated", "n", "end"),
+    [
+        ("quality.json", JSON_LIMIT_BYTES, False, JSON_LIMIT_BYTES, "head"),
+        ("quality.json", JSON_LIMIT_BYTES + 1, True, JSON_LIMIT_BYTES, "head"),
+        ("server.log", 2 * LOG_END_BYTES, False, LOG_END_BYTES, "ends"),
+        ("server.log", 2 * LOG_END_BYTES + 1, True, LOG_END_BYTES, "ends"),
+    ],
+)
+def test_each_artifact_is_kept_up_to_its_limit(
+    monkeypatch: pytest.MonkeyPatch, name: str, size: int, truncated: bool, n: int, end: str
+) -> None:
+    # D-138
+    reads: list[list[str]] = []
+
+    def respond(call: Call) -> ExecResult[str] | None:
+        if call.cmd[:2] == ["bash", "-c"]:
+            return ExecResult(True, 0, f"{size} {name}\n", "")
+        reads.append(call.cmd[3:])
+        return ExecResult(True, 0, "kept text", "")
+
+    fake = FakeSandbox(respond)
+    monkeypatch.setattr("researcharena.scoring.artifacts.evaluator_sandbox", lambda: fake)
+    record = asyncio.run(read_artifacts())
+    assert reads == [[f"{ARTIFACTS_DIR}/{name}", str(n), end]]
+    assert record == {
+        "folder": ARTIFACTS_DIR,
+        "files": {
+            name: {
+                "bytes": size,
+                "kept": min(size, n if end == "head" else 2 * n),
+                "truncated": truncated,
+                "text": "kept text",
+            }
+        },
+    }
+
+
+def test_an_artifact_that_cannot_be_listed_or_read_is_recorded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    listing = ExecResult(True, 0, "30 startup_stderr.log\n", "")
+
+    def respond(call: Call) -> ExecResult[str] | None:
+        if call.cmd[:2] == ["bash", "-c"]:
+            return listing
+        return ExecResult(False, 1, "", "Permission denied\n")
+
+    fake = FakeSandbox(respond)
+    monkeypatch.setattr("researcharena.scoring.artifacts.evaluator_sandbox", lambda: fake)
     record = asyncio.run(read_artifacts())
     assert record is not None
-    assert "error" not in record
-    assert record["files"]["startup_check.json"]["text"] == "text of startup_check.json"
-    assert record["files"]["startup_stderr.log"]["bytes"] == 30
+    assert record["files"]["startup_stderr.log"]["text"] == "[not read: Permission denied]"
+    listing = ExecResult(False, 2, "", "find: bad option")
+    assert asyncio.run(read_artifacts()) == {
+        "folder": ARTIFACTS_DIR,
+        "error": "find: bad option",
+        "files": {},
+    }
 
 
 @pytest.mark.parametrize("fail_on", [1, 3])
@@ -498,3 +567,54 @@ def test_no_artifacts_folder_adds_nothing(monkeypatch: pytest.MonkeyPatch) -> No
     fake = FakeSandbox(lambda call: ExecResult(False, 3, "", ""))
     monkeypatch.setattr("researcharena.scoring.artifacts.evaluator_sandbox", lambda: fake)
     assert asyncio.run(read_artifacts()) is None
+
+
+def _cache_box(monkeypatch: pytest.MonkeyPatch, respond: Responder) -> FakeSandbox:
+    fake = FakeSandbox(respond)
+    monkeypatch.setattr("researcharena.environment.model_cache.sandbox_env", lambda: fake)
+    return fake
+
+
+@pytest.mark.dataset_download
+@pytest.mark.parametrize(
+    ("script", "message"),
+    [
+        (ExecResult(False, 2, "Traceback ...\n", "No space left"), "failed (2): Traceback"),
+        (
+            ExecResult(False, 1, 'MODEL_CACHE_RESULT={"problems": ["config.json: size 1"]}\n', ""),
+            "failed (1): ['config.json: size 1']",
+        ),
+        (ExecResult(True, 0, "no result line\n", ""), "failed (0): no result line"),
+    ],
+)
+def test_a_model_the_cache_script_cannot_put_in_place_stops_staging(
+    monkeypatch: pytest.MonkeyPatch, script: ExecResult[str], message: str
+) -> None:
+    fake = _cache_box(monkeypatch, lambda call: script if "--spec" in call.script else None)
+    with pytest.raises(ModelCacheError, match=re.escape(message)):
+        asyncio.run(provision_models("utility_finetuning", "qwen2.5_0.5b", "auto"))
+    assert len([c for c in fake.calls if "--spec" in c.script]) == 1
+    assert fake.calls[-1].cmd == ["rm", "-f", MODEL_CACHE_SCRIPT]
+
+
+@pytest.mark.dataset_download
+def test_the_cache_script_that_cannot_be_prepared_runs_no_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def respond(call: Call) -> ExecResult[str] | None:
+        return ExecResult(False, 1, "", "ro") if call.cmd[0] == "chmod" else None
+
+    fake = _cache_box(monkeypatch, respond)
+    with pytest.raises(ModelCacheError, match="preparing the model cache script failed: ro"):
+        asyncio.run(provision_models(SETTING, "qwen2_5_3b_gpu", "auto"))
+    assert [c.cmd[0] for c in fake.calls] == ["chmod"]
+
+
+@pytest.mark.dataset_download
+def test_model_cache_none_puts_nothing_in_place(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = _cache_box(monkeypatch, lambda call: None)
+    records = asyncio.run(provision_models(SETTING, "qwen2_5_3b_gpu", "none"))
+    assert records == [{"repo_id": QWEN2_5_3B_INSTRUCT.repo_id, "skipped": True}]
+    assert fake.calls == []
+    with pytest.raises(ValueError, match="model_cache must be one of"):
+        asyncio.run(provision_models(SETTING, "qwen2_5_3b_gpu", "always"))  # pyright: ignore[reportArgumentType]
