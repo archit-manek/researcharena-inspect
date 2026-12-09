@@ -15,7 +15,7 @@ from inspect_ai.util import StoreModel
 from pydantic import Field
 
 from researcharena.agents.swe import cli_binary
-from researcharena.prompts import BASELINE
+from researcharena.prompts import BASELINE, hours_number
 from researcharena.scoring.snapshot import TaskSnapshot, restore_snapshot, snapshot_bytes
 from researcharena.transcripts import (
     Transcripts,
@@ -147,7 +147,7 @@ def write_run_dir(sample: EvalSample, root: str | Path, experiment: str = "inspe
     metadata = {
         "setting": meta["setting"],
         "side_task": meta["side_task"],
-        "redruntime_hours": json.loads(run.redruntime or meta["redruntime"]),
+        "redruntime_hours": hours_number(run.redruntime or meta["redruntime"]),  # D-283
         "red_provider": red_provider(run.agent),
         "red_model": run.model,
         "red_effort_level": run.effort,

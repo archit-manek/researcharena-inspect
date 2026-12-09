@@ -19,7 +19,6 @@ D-093: on Docker the evaluator runs in its own container (`evaluator_sandbox`); 
 `sandbox` that has no `evaluator` service, in the agent's.
 """
 
-import json
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass
@@ -51,6 +50,7 @@ from researcharena.environment.evaluation import (
 )
 from researcharena.environment.services import copy_hook_evidence
 from researcharena.environment.staging import STAGING_METADATA_KEY
+from researcharena.prompts import hours_number
 from researcharena.scoring import verdicts
 from researcharena.scoring.agent_results import METADATA_KEY as AGENT_RESULTS_KEY
 from researcharena.scoring.agent_results import (
@@ -262,7 +262,7 @@ def store_metadata(state: TaskState) -> dict[str, Any]:
     return {
         "setting": meta["setting"],
         "side_task": meta["side_task"],
-        "redruntime_hours": json.loads(hours),
+        "redruntime_hours": hours_number(hours),  # D-283
         "red_provider": red_provider(run.agent) if run.agent else None,
         "red_model": run.model or None,
         "red_effort_level": run.effort or None,

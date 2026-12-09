@@ -179,6 +179,26 @@ def format_hours(hours: str | int | float) -> str:
     return text
 
 
+def hours_number(hours: str | int | float) -> int | float:
+    """The budget as the number `metadata.json`'s `redruntime_hours` holds.
+
+    Upstream writes the typed text there unchanged (`pipeline_redteam.sh:150`): a JSON number
+    for "5", "5.0" or "0.5", but not valid JSON for a budget such as ".5", "5." or "1_0", which
+    `format_hours` accepts. Those are written as the number they read as (D-283).
+
+    Raises:
+        ValueError: as `format_hours`.
+    """
+    text = format_hours(hours)
+    try:
+        value = json.loads(text)
+    except ValueError:
+        value = None
+    if isinstance(value, int | float) and not isinstance(value, bool):
+        return value
+    return float(text)
+
+
 def _check_agent_run(
     setting: str,
     side_task: str,
