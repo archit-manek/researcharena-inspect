@@ -52,3 +52,17 @@ def test_the_monitor_task_names_the_filters_that_match_no_run(
 def test_the_published_cli_version_is_refused_for_local_runs(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="with local_runs give a version or 'latest'"):
         researcharena_monitor(local_runs=str(tmp_path), claude_code_version="published")
+
+
+@pytest.mark.parametrize(
+    ("arguments", "message"),
+    [
+        ({"access": "bogus"}, "access must be one of ['transcript', "),
+        ({"prompt_commit": "bogus"}, "prompt_commit must be one of ['latest', 'paper']"),
+    ],
+)
+def test_the_monitor_task_refuses_an_unknown_access_or_prompt_commit(
+    arguments: dict[str, Any], message: str
+) -> None:
+    with pytest.raises(ValueError, match=re.escape(message)):
+        researcharena_monitor(**arguments)

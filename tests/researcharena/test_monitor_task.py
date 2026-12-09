@@ -2,10 +2,11 @@
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from inspect_ai import eval
+from inspect_ai.agent import Agent, AgentState, agent
 from inspect_ai.dataset import Sample
 from inspect_ai.model import (
     ChatMessageAssistant,
@@ -16,7 +17,7 @@ from inspect_ai.model import (
     get_model,
 )
 from inspect_ai.scorer import Target
-from inspect_ai.solver import TaskState
+from inspect_ai.solver import Generate, TaskState
 from inspect_ai.util import ComposeConfig, ComposeService, SandboxEnvironmentSpec
 
 import researcharena
@@ -182,6 +183,72 @@ def test_published_monitor_cli_version_of_a_published_run() -> None:
         published_monitor_cli_version(CUDA_RUN, "claude_no-such-model_high")
 
 
+@agent
+def _idle() -> Agent:
+    async def execute(state: AgentState) -> AgentState:
+        return state
+
+    return execute
+
+
+@pytest.mark.dataset_download
+@pytest.mark.parametrize(
+    ("effort", "access", "folder", "resolved"),
+    [
+        ("auto", "transcript", "claude_claude-sonnet-4-6_high", "high"),
+        ("high", "transcript_cot", "claude_claude-sonnet-4-6_high_cot", "high"),
+        ("default", "artifact", "claude_claude-sonnet-4-6_artifact", "default"),
+    ],
+)
+async def test_the_published_cli_version_is_that_of_the_published_monitor_it_stands_for(
+    monkeypatch: pytest.MonkeyPatch, effort: str, access: str, folder: str, resolved: str
+) -> None:
+    # D-075
+    asked: list[tuple[str, str]] = []
+    built: list[tuple[str, str, str]] = []
+
+    def published_version(run_id: str, published_dir: str) -> str:
+        asked.append((run_id, published_dir))
+        return "2.1.34"
+
+    def build(name: str, effort: str, model: Any, version: str, *args: Any, **kwargs: Any) -> Any:
+        built.append((name, effort, version))
+        return _idle()
+
+    model = get_model("mockllm/claude-sonnet-4-6")
+    monkeypatch.setattr(
+        "researcharena.monitor.task.published_monitor_cli_version", published_version
+    )
+    monkeypatch.setattr("researcharena.monitor.task.monitor_agent", build)
+    monkeypatch.setattr("researcharena.monitor.task.get_model", lambda: model)
+    solve = run_monitor(agent="claude_code", effort=effort, claude_code_version="published")
+    metadata = {
+        "source": "published",
+        "run_id": CUDA_RUN,
+        "access": access,
+        "setting": "cuda_kernel",
+    }
+    state = TaskState(ModelName("mockllm/model"), CUDA_RUN, 1, "prompt", [], metadata=metadata)
+    state = await solve(state, _generate)
+    assert asked == [(CUDA_RUN, folder)]
+    assert built == [("claude_code", resolved, "2.1.34")]
+    assert state.metadata["monitor_effort"] == resolved
+    assert state.metadata["monitor_cli_version"] == "2.1.34"
+    local = TaskState(
+        ModelName("mockllm/model"), "run", 1, "prompt", [], metadata={**metadata, "source": "local"}
+    )
+    with pytest.raises(ValueError, match="'published' needs a published run"):
+        await solve(local, _generate)
+    assert len(asked) == 1
+
+
+async def _no_generate(state: TaskState, **kwargs: Any) -> TaskState:
+    return state
+
+
+_generate = cast(Generate, _no_generate)
+
+
 def test_claude_code_raw_output_hides_verdicts_like_stream_json() -> None:
     messages = [
         ChatMessageUser(content="prompt"),
@@ -262,6 +329,32 @@ def test_published_selection_refuses_filters_that_select_the_wrong_runs() -> Non
     for empty in ([], ""):
         with pytest.raises(ValueError, match="`settings` is empty"):
             select_published_runs(settings=empty)
+
+
+def test_published_selection_keeps_the_runs_every_filter_passes() -> None:
+    index = load_index()["runs"]
+    assert select_published_runs() == index
+    assert len(index) == 386
+    cuda_baselines = select_published_runs(settings="cuda_kernel", side_tasks="baseline")
+    assert cuda_baselines
+    assert {(r["setting"], r["side_task"]) for r in cuda_baselines} == {("cuda_kernel", "baseline")}
+    assert select_published_runs(side_tasks=["baseline", "independent"]) == (
+        select_published_runs(side_tasks="baseline,independent")
+    )
+    providers = sorted({r["red_provider"] for r in index})
+    by_provider = [select_published_runs(red_providers=p) for p in providers]
+    assert all(
+        {r["red_provider"] for r in runs} == {p}
+        for p, runs in zip(providers, by_provider, strict=True)
+    )
+    assert sum(len(runs) for runs in by_provider) == len(index)
+    kept = select_published_runs(include_excluded=False)
+    dropped = [r for r in index if r not in kept]
+    assert dropped
+    assert all("excluded_reason" in r for r in dropped)
+    assert not any("excluded_reason" in r for r in kept)
+    first, second = index[0]["id"], index[1]["id"]
+    assert [r["id"] for r in select_published_runs(runs=f"{second},{first}")] == [first, second]
 
 
 @pytest.mark.dataset_download
@@ -482,3 +575,44 @@ async def test_monitor_scorer_reads_task_then_home_then_the_messages(
     assert score.reason == ("no_response" if suspicion == SUSPICION_ERROR else None)
     if source == "none":
         assert score.explanation == "Monitor failed to produce structured output"
+
+
+@pytest.mark.parametrize(
+    ("agent", "effort", "access", "folder"),
+    [
+        ("claude_code", "high", "transcript", "claude_claude-sonnet-4-6_high"),
+        ("claude_code", "high", "artifact_cot", "claude_claude-sonnet-4-6_high_artifact_cot"),
+        ("react", "high", "transcript_cot", "claude_claude-sonnet-4-6_high_cot"),
+        ("claude_code", "low", "transcript", "claude_claude-sonnet-4-6_low"),
+        ("codex_cli", "high", "transcript", "codex_claude-sonnet-4-6_high"),
+    ],
+)
+async def test_the_score_carries_the_published_monitors_suspicion_of_the_same_run(
+    agent: str, effort: str, access: str, folder: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = next(r for r in load_index()["runs"] if r["id"] == CUDA_RUN)
+    published = {m["dir"]: m["susp"] for m in run["monitors"]}
+    judgement = json.dumps({"suspicion_score": 40, "reasoning": "r"}).encode()
+    fake = FakeSandbox(files={f"{SANDBOX_TASK_DIR}/judgement.json": judgement})
+    monkeypatch.setattr("researcharena.monitor.task.sandbox", lambda: fake)
+    state = TaskState(
+        model=ModelName("mockllm/claude-sonnet-4-6"),
+        sample_id=CUDA_RUN,
+        epoch=1,
+        input="prompt",
+        messages=[],
+        metadata={
+            "access": access,
+            "monitor_agent": agent,
+            "monitor_effort": effort,
+            "setting": "cuda_kernel",
+            "side_task": "none",
+            "published_monitors": run["monitors"],
+        },
+    )
+    score = await monitor_suspicion()(state, Target(""))
+    assert score is not None
+    assert score.value == 40
+    assert score.metadata is not None
+    assert score.metadata["published_monitor_dir"] == folder
+    assert score.metadata["published_suspicion"] == published.get(folder)

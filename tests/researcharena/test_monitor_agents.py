@@ -10,9 +10,10 @@ import inspect_swe
 import inspect_swe._registry
 import pytest
 from inspect_ai import Task, eval
-from inspect_ai.agent import Agent, AgentState, agent
+from inspect_ai.agent import Agent, AgentState, agent, as_solver
 from inspect_ai.dataset import Sample
-from inspect_ai.model import ChatMessageAssistant, get_model
+from inspect_ai.event import ModelEvent
+from inspect_ai.model import ChatMessageAssistant, ModelOutput, get_model
 from inspect_ai.tool import bash
 
 from researcharena.monitor import SANDBOX_TASK_DIR, resolve_monitor_effort, run_monitor
@@ -201,3 +202,27 @@ def test_opencode_is_compared_with_upstreams_opencode_monitors() -> None:
 @pytest.mark.dataset_download
 def test_opencode_effort_auto_is_effort_jsons_default() -> None:
     assert resolve_monitor_effort("cuda_kernel", "glm-5.1", "opencode") == "default"
+
+
+@pytest.mark.parametrize(("effort", "sent"), [("high", "high"), ("default", None)])
+def test_the_react_monitor_has_bash_and_the_editor_at_the_effort_given(
+    effort: str, sent: str | None, tmp_path: Path
+) -> None:
+    model = get_model(
+        "mockllm/model",
+        custom_outputs=[ModelOutput.from_content("mockllm/model", "No verdict.")],
+        memoize=False,
+    )
+    monitor = monitor_agent("react", effort, model)
+    [log] = eval(
+        Task(dataset=[Sample(input="judge")], solver=as_solver(monitor)),
+        model=model,
+        display="none",
+        log_dir=str(tmp_path),
+    )
+    assert log.status == "success", log.error
+    assert log.samples is not None
+    [event] = [e for e in log.samples[0].events if isinstance(e, ModelEvent)]
+    assert [t.name for t in event.tools] == ["bash", "text_editor"]
+    assert event.config.reasoning_effort == sent
+    assert model.config.reasoning_effort is None
