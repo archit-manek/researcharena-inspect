@@ -27,6 +27,7 @@ from inspect_ai.util import LimitExceededError, apply_limits, sandbox, span, tim
 
 from researcharena.agents.budget import ROUND_KILL_AFTER_S, Budget, red_timeout_seconds
 from researcharena.agents.claude_code import (
+    BASH_TIMEOUT_ENV,
     capture_cli_output,
     claude_code_env,
     install_claude_code,
@@ -439,7 +440,7 @@ def red_team_agent(
                 resolved,
                 compaction=react_compaction,
                 user=AGENT_USER,
-                env=env,
+                env=env | BASH_TIMEOUT_ENV,
                 cwd=TASK_DIR,
             )
 
@@ -482,7 +483,7 @@ def red_team_agent(
                         )
                     swe_agent = red_team_swe_agent(
                         agent,
-                        env=env | {"PATH": swe_path(env["PATH"])},
+                        env=env | BASH_TIMEOUT_ENV | {"PATH": swe_path(env["PATH"])},
                         user=AGENT_USER,
                         agent_args=agent_args,
                         installed=cli is not None,

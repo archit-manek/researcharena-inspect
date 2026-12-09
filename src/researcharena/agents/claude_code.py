@@ -25,6 +25,9 @@ CLI_INSTALL_PATH = "/usr/local/bin/claude"
 `$HOME/.agent_cli/bin` first, `solve.sh:37`) and Inspect SWE finds it without reinstalling."""
 
 BASH_TIMEOUT_ENV = {"BASH_MAX_TIMEOUT_MS": "36000000", "BASH_DEFAULT_TIMEOUT_MS": "3600000"}
+"""The agent's shell limits once `solve.sh` has started: every upstream `agents/<family>/solve.sh`
+exports `BASH_MAX_TIMEOUT_MS=36000000` (claude `:26`, codex `:22`, opencode `:27`) after
+`pre_agent_setup.sh`, over the container's 3600000; the default stays the container's."""
 
 
 AUTO_MEMORY_ENV = {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "0"}

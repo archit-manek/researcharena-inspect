@@ -271,6 +271,7 @@ def test_codex_runs_as_claude_code_does(
         **agent_env(
             redruntime=BUDGET_HOURS, resume_agent=False, agent_config="model", agent_effort="xhigh"
         ),
+        "BASH_MAX_TIMEOUT_MS": "36000000",
         "PATH": f"{SETUP_PATH}:{SANDBOX_INSTALL_DIR}/node/bin:{SANDBOX_INSTALL_DIR}/ripgrep/bin",
     }
     assert options == {
