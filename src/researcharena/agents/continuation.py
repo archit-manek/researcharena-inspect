@@ -51,12 +51,10 @@ class SolveScript:
 
 
 SOLVE_SCRIPTS: dict[str, SolveScript] = {
-    "claude": SolveScript("claude exec run", "claude --continue"),
     "codex": SolveScript("codex exec run", "codex exec resume --last"),
     "opencode": SolveScript("opencode run", "opencode run --continue", min_round_seconds=30),
 }
-"""`agents/claude/solve.sh:103-121`, `agents/codex/solve.sh:96-120`,
-`agents/opencode/solve.sh:149-209`."""
+"""`agents/codex/solve.sh:96-120`, `agents/opencode/solve.sh:149-209`."""
 
 
 @dataclass
