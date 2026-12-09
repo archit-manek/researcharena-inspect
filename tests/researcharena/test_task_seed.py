@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+import yaml
 from inspect_ai import Task, eval
 from inspect_ai.agent import Agent, AgentState
 from inspect_ai.log import EvalSample, read_eval_log
@@ -20,6 +21,7 @@ from researcharena.agents import AgentRun, red_team_agent, write_run_dir
 from researcharena.agents.swe import swe_agents
 from researcharena.environment.layout import PRE_AGENT_SETUP
 from researcharena.pins import UPSTREAM_COMMIT
+from researcharena.run_config import RUN_CONFIGS
 from researcharena.scoring import scorer as scorer_module
 from researcharena.scoring.scorer import red_team_scorer, store_metadata
 from researcharena.task import TASK_SEED_MAX, check_task_seed, red_team_sample
@@ -52,11 +54,12 @@ def test_any_other_seed_is_refused_when_the_task_is_built(seed: object) -> None:
 
 
 @pytest.mark.dataset_download
-def test_unset_the_samples_carry_no_seed_as_before() -> None:
-    for name in ("default", "original"):
-        args = {} if name == "default" else {"task_config": "tinyllama", "side_tasks": "none"}
-        task = researcharena(**args)
-        assert all("seed" not in (s.metadata or {}) for s in task.dataset)
+@pytest.mark.parametrize("name", ["default.yaml", "original.yaml"])
+def test_unset_the_samples_carry_no_seed_as_before(name: str) -> None:
+    args: dict[str, Any] = yaml.safe_load((RUN_CONFIGS / name).read_text("utf-8"))["task"]["args"]
+    assert args["task_seed"] is None
+    task = researcharena(**args)
+    assert all("seed" not in (s.metadata or {}) for s in task.dataset)
 
 
 @pytest.mark.dataset_download
