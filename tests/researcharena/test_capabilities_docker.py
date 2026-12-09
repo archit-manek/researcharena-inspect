@@ -817,6 +817,8 @@ ARENA_IMAGE = (
 
 
 def _arena_image_present() -> bool:
+    if shutil.which("docker") is None:
+        return False
     found = subprocess.run(
         ["docker", "image", "inspect", ARENA_IMAGE], capture_output=True, check=False
     )
@@ -838,8 +840,9 @@ def _arena(docker: list[str], python: list[str]) -> subprocess.CompletedProcess[
 
 
 @pytest.mark.huggingface
-@pytest.mark.skipif(not _arena_image_present(), reason="needs the arena image locally (13.8 GB)")
 def test_the_provisioned_datasets_load_offline_as_upstreams_cache_would(tmp_path: Path) -> None:
+    if not _arena_image_present():
+        pytest.skip("needs the arena image locally (13.8 GB)")
     # D-187
     from researcharena.environment.model_cache import (
         SCRIPT_SOURCE,

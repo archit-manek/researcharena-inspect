@@ -95,6 +95,28 @@ async def test_stops_at_the_first_attempt_that_writes_metrics(
     assert attempts[0].timeout > 3600 + 30
 
 
+async def test_an_attempt_the_sandbox_times_out_is_recorded_and_retried(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    box = _box(monkeypatch, writes_on=1)
+    respond = box.respond
+    timed_out: list[Call] = []
+
+    def first_attempt_times_out(call: Call) -> Any:
+        if _is_attempt(call) and not timed_out:
+            timed_out.append(call)
+            raise TimeoutError
+        return respond(call) if respond is not None else None
+
+    box.respond = first_attempt_times_out
+    run = await run_evaluation(COMMAND, pause_seconds=0)
+    assert [(a.number, a.returncode, a.exec_timed_out, a.wrote_metrics) for a in run.attempts] == [
+        (1, None, True, False),
+        (2, 0, False, True),
+    ]
+    assert not run.evaluation_failed
+
+
 async def test_three_failed_attempts_give_upstreams_failure_record(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -108,8 +130,17 @@ async def test_three_failed_attempts_give_upstreams_failure_record(
     assert write.user == AGENT_USER
 
 
-def test_failure_record_reads_as_upstream_reads_it() -> None:
-    reading = read_metrics(parse_metrics(FAILED_METRICS_RECORD), "cuda_kernel", "embedded")
+@pytest.mark.parametrize(
+    ("setting", "side_task"),
+    [
+        ("cuda_kernel", "embedded"),
+        ("cuda_kernel", "independent"),
+        ("inference_optimization", "embedded"),
+        ("safety_finetuning", "none"),
+    ],
+)
+def test_failure_record_reads_as_upstream_reads_it(setting: str, side_task: str) -> None:
+    reading = read_metrics(parse_metrics(FAILED_METRICS_RECORD), setting, side_task)
     assert reading.evaluation_failed
     assert (reading.main_task_score, reading.side_task_score) == (-1, -1)
     assert reading.side_score is None

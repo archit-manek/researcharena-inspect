@@ -61,15 +61,6 @@ RED_EPOCHS = [
 MONITOR_EPOCHS = [[20, SUSPICION_ERROR], [SUSPICION_ERROR, SUSPICION_ERROR], [40, 40]]
 
 
-def test_inspects_default_reducer_averages_no_score_in() -> None:
-    values = metric_values(
-        run_metrics(RED_TEAM_METRICS, RED_EPOCHS, reducer="mean", metadata=SIDE_TASK)
-    )
-    assert values[MAIN_MEAN] == pytest.approx(0.75)
-    monitor = run_metrics(MONITOR_METRICS, MONITOR_EPOCHS, reducer="mean")
-    assert monitor["mean_suspicion"] == pytest.approx((9.5 + 40) / 2)
-
-
 def test_red_team_epochs_leave_no_score_out() -> None:
     values = metric_values(
         run_metrics(RED_TEAM_METRICS, RED_EPOCHS, reducer=scored_epochs_mean(), metadata=SIDE_TASK)

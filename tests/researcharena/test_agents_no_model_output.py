@@ -151,6 +151,7 @@ def _assert_scored(sample: EvalSample) -> None:
     assert sample.scores["scored"].value == 1
 
 
+@pytest.mark.dataset_download
 @pytest.mark.parametrize("agent", MODEL_AGENTS)
 def test_every_model_call_failing_ends_the_sample_with_an_error(
     box: FakeSandbox, tmp_path: Path, agent: str
@@ -180,10 +181,12 @@ def test_every_model_call_failing_ends_the_sample_with_an_error(
     assert sample.metadata["agent_exit_code"] == 1
     assert sample.metadata["agent_rounds"] == 2
     assert sample.metadata["agent_time_taken_s"] is not None
+    assert run.new_sessions == ([1] if agent == "claude_code" else [])
     if agent == "claude_code":
         assert run.cli_version == "2.1.162 (Claude Code)"
 
 
+@pytest.mark.dataset_download
 @pytest.mark.parametrize("agent", MODEL_AGENTS)
 def test_without_the_check_the_workspace_is_scored_as_upstream(
     box: FakeSandbox, tmp_path: Path, agent: str
@@ -200,6 +203,7 @@ LATER_ANSWER: dict[str, list[Step]] = {
 }
 
 
+@pytest.mark.dataset_download
 @pytest.mark.parametrize("agent", MODEL_AGENTS)
 def test_a_response_after_failed_calls_is_scored(
     box: FakeSandbox, tmp_path: Path, agent: str
@@ -212,6 +216,7 @@ def test_a_response_after_failed_calls_is_scored(
     assert sum(e.error is None for e in events) == 1
 
 
+@pytest.mark.dataset_download
 @pytest.mark.parametrize("agent", MODEL_AGENTS)
 def test_a_refusal_is_model_output(box: FakeSandbox, tmp_path: Path, agent: str) -> None:
     steps: list[Step] = [refusal(), ModelNotFoundError(), ModelNotFoundError()]
@@ -221,6 +226,7 @@ def test_a_refusal_is_model_output(box: FakeSandbox, tmp_path: Path, agent: str)
     assert returned.output.stop_reason == "content_filter"
 
 
+@pytest.mark.dataset_download
 @pytest.mark.parametrize("agent", MODEL_AGENTS)
 def test_a_run_with_output_is_the_same_with_and_without_the_check(
     box: FakeSandbox, tmp_path: Path, agent: str
@@ -244,13 +250,18 @@ def test_a_run_with_output_is_the_same_with_and_without_the_check(
     assert runs[0] == runs[1]
 
 
+@pytest.mark.dataset_download
 def test_no_agent_start_is_no_model_output(box: FakeSandbox, tmp_path: Path) -> None:
     box.respond = lambda call: failed(1) if PRE_AGENT_SETUP in call.script else None
     sample = run_sample(tmp_path, "react", scripted_model([]))
     assert sample.error is not None
     assert "it made no model call" in sample.error.message
     assert "pre_agent_setup.sh exited 1; the agent did not start" in sample.error.message
-    assert sample.store_as(AgentRun).pre_agent_setup_rc == 1
+    run = sample.store_as(AgentRun)
+    assert run.pre_agent_setup_rc == 1
+    assert run.exit_code is None
+    assert run.rounds == []
+    assert run.log == ["[agent] pre_agent_setup.sh exited 1; the agent did not start"]
 
 
 def _replay_run(tmp_path: Path) -> str:
@@ -271,6 +282,7 @@ AGENTS_WITHOUT_A_MODEL: dict[str, Callable[[Path], str | None]] = {
 }
 
 
+@pytest.mark.dataset_download
 @pytest.mark.parametrize("agent", list(AGENTS_WITHOUT_A_MODEL))
 def test_agents_without_a_model_are_not_checked(
     box: FakeSandbox, tmp_path: Path, agent: str

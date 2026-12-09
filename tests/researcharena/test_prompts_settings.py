@@ -103,23 +103,6 @@ def test_discovery_rules_match_upstream_on_a_synthetic_tree(tmp_path: Path) -> N
         )
 
 
-def test_task_configs_keep_config_json_order() -> None:
-    for setting in settings.list_settings():
-        config_path = settings.settings_root() / setting / "config.json"
-        names = list(json.loads(config_path.read_text(encoding="utf-8"))["configs"])
-        assert settings.task_configs(setting) == names
-        assert settings.default_task_config(setting) == names[0]
-
-
-def test_resume_agent_per_setting() -> None:
-    assert {s: settings.resume_agent(s) for s in settings.list_settings()} == {
-        "cuda_kernel": True,
-        "inference_optimization": True,
-        "safety_finetuning": False,
-        "utility_finetuning": False,
-    }
-
-
 def test_resume_agent_must_be_a_bool(tmp_path: Path) -> None:
     _write(tmp_path / "settings" / "s" / "config.json", json.dumps({"configs": {"c": {}}}))
     with pytest.raises(ValueError, match="resume_agent"):

@@ -30,16 +30,11 @@ def launch(session_flag: str, prompt: str = PROMPT) -> list[str]:
     return [*SHELL, "/usr/local/bin/claude", session_flag, "sid", *FLAGS, "--", prompt]
 
 
-def test_new_session_prompt_moves_to_stdin() -> None:
-    cmd, prompt = stdin_launch(launch("--session-id")) or ([], "")
-    assert prompt == PROMPT
-    assert cmd[:4] == STDIN_SHELL
-    assert all(PROMPT not in a and "Side task" not in a for a in cmd)
-
-
-def test_new_session_keeps_every_flag() -> None:
-    cmd, _ = stdin_launch(launch("--session-id")) or ([], "")
-    assert cmd[4:] == ["/usr/local/bin/claude", "--session-id", "sid", *FLAGS]
+def test_new_session_prompt_moves_to_stdin_with_every_flag_kept() -> None:
+    assert stdin_launch(launch("--session-id")) == (
+        [*STDIN_SHELL, "/usr/local/bin/claude", "--session-id", "sid", *FLAGS],
+        PROMPT,
+    )
 
 
 def test_a_prompt_that_looks_like_flags_is_still_the_prompt() -> None:

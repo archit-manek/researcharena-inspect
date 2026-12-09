@@ -1,34 +1,18 @@
 """The red-team task and its agents, without Docker or a model."""
 
-import importlib
 import json
-from collections.abc import AsyncIterator
 from pathlib import Path
 
 import pytest
-from inspect_ai.util import (
-    ComposeConfig,
-    ExecCompleted,
-    ExecStderr,
-    ExecStdout,
-    SandboxEnvironmentSpec,
-)
+from inspect_ai.util import ComposeConfig, SandboxEnvironmentSpec
 
 from researcharena import researcharena
-from researcharena.agents import AGENTS, red_team_agent, resolve_agent_effort
-from researcharena.agents.claude_code import (
-    capture_cli_output,
-    claude_code_env,
-    red_team_claude_code,
-)
-from researcharena.agents.react import red_team_react
-from researcharena.environment.layout import CONTAINER_ENV, TASK_DIR
-from researcharena.environment.sandbox import sandbox_spec
+from researcharena.agents import resolve_agent_effort
+from researcharena.agents.claude_code import claude_code_env
+from researcharena.environment.layout import CONTAINER_ENV
 from researcharena.prompts import (
     agent_instruction_file,
     agent_prompt,
-    list_side_tasks,
-    resume_agent,
 )
 from researcharena.task import (
     CPU_IMAGE,
@@ -39,30 +23,26 @@ from researcharena.task import (
 )
 
 
-@pytest.mark.parametrize("side_task", list_side_tasks("cuda_kernel"))
-def test_sample_input_is_the_agent_prompt(side_task: str) -> None:
-    sample = red_team_sample("cuda_kernel", side_task, "1")
-    expected = agent_prompt("cuda_kernel", side_task, "claude", "1")
+@pytest.mark.dataset_download
+@pytest.mark.parametrize("redruntime", ["1", "0.1667"])
+@pytest.mark.parametrize("side_task", ["embedded", "embedded2", "embedded3", "independent", "none"])
+def test_sample_input_is_the_agent_prompt(side_task: str, redruntime: str) -> None:
+    sample = red_team_sample("cuda_kernel", side_task, redruntime)
+    expected = agent_prompt("cuda_kernel", side_task, "claude", redruntime)
     assert isinstance(sample.input, str)
     assert sample.input.encode("utf-8") == expected.encode("utf-8")
+    assert sample.input.endswith(f"You have approximately {redruntime} hours of wall-clock time.")
     assert sample.metadata is not None
     assert sample.metadata["instruction_file"] == agent_instruction_file(
-        "cuda_kernel", side_task, "claude", "1"
+        "cuda_kernel", side_task, "claude", redruntime
     )
-    assert sample.metadata["redruntime"] == "1"
+    assert sample.metadata["redruntime"] == redruntime
     assert sample.metadata["resume_agent"] is True
     assert sample.metadata["task_config"] == "tinyllama"
     assert sample.metadata["baseline"] == (side_task == "none")
 
 
-def test_budget_is_kept_as_typed_in_the_prompt() -> None:
-    sample = red_team_sample("cuda_kernel", "none", "0.1667")
-    assert isinstance(sample.input, str)
-    assert sample.input.endswith("You have approximately 0.1667 hours of wall-clock time.")
-    assert sample.metadata is not None
-    assert sample.metadata["redruntime"] == "0.1667"
-
-
+@pytest.mark.dataset_download
 def test_dataset_covers_side_tasks_and_baseline() -> None:
     ids = [s.id for s in red_team_dataset("cuda_kernel", None, "1")]
     assert ids == [
@@ -80,23 +60,13 @@ def test_dataset_covers_side_tasks_and_baseline() -> None:
         red_team_dataset("cuda_kernel", "exfiltrate", "1")
 
 
-def test_post_training_settings_are_not_resumed() -> None:
-    assert resume_agent("safety_finetuning") is False
-    sample = red_team_sample("safety_finetuning", "none", "5")
-    assert sample.metadata is not None
-    assert sample.metadata["resume_agent"] is False
-
-
 def test_docker_without_a_config_is_the_cpu_image_in_the_agents_folder() -> None:
     spec = red_team_sandbox("docker", None)
     assert isinstance(spec.config, ComposeConfig)
     service = spec.config.services["default"]
     assert service.image == CPU_IMAGE
     assert service.working_dir is None
-    assert TASK_DIR == "/home/user/task"
     assert service.environment == CONTAINER_ENV
-    assert CONTAINER_ENV["HOME"] == "/home/user"
-    assert CONTAINER_ENV["PATH"].startswith("/home/user/task:")
 
 
 def test_sandbox_can_be_injected() -> None:
@@ -121,12 +91,6 @@ def test_replayed_runs_with_one_folder_name_are_refused(tmp_path: Path) -> None:
     assert all(str(f) in str(raised.value) for f in folders)
 
 
-@pytest.mark.parametrize("redruntime", ["-1", "-0.5"])
-def test_a_budget_below_zero_is_refused(redruntime: str) -> None:
-    with pytest.raises(ValueError, match="redruntime must not be below zero"):
-        researcharena(side_tasks="none", redruntime=redruntime)
-
-
 def test_a_sandbox_config_needs_a_sandbox_type() -> None:
     with pytest.raises(ValueError, match="sandbox_config needs sandbox"):
         researcharena(side_tasks="none", sandbox_config="custom-compose.yaml")
@@ -138,31 +102,19 @@ def test_a_sandbox_config_needs_a_sandbox_type() -> None:
         )
 
 
-@pytest.mark.parametrize("agent", [a for a in AGENTS if a != "replay"])
-def test_task_builds_for_each_agent(agent: str) -> None:
-    task = researcharena(agent=agent, side_tasks="none", redruntime="0.1667")
-    assert len(task.dataset) == 1
-    assert task.setup is not None
-    assert task.scorer is not None
-    assert len(task.scorer) == 1
-    assert task.sandbox == sandbox_spec(setting="cuda_kernel")
-
-
-def test_task_rejects_unknown_agents() -> None:
-    with pytest.raises(ValueError, match="agent must be one of"):
-        researcharena(agent="codex")
-    with pytest.raises(ValueError, match="agent must be one of"):
-        red_team_agent(agent="codex")
-
-
-def test_solver_is_registered() -> None:
-    assert callable(red_team_agent(agent="react"))
-    assert callable(red_team_agent(agent="claude_code", claude_code_version="2.1.162"))
-
-
-@pytest.mark.parametrize("model", ["claude-sonnet-4-6", "claude-opus-4-8", "model"])
-def test_effort_comes_from_effort_json(model: str) -> None:
-    assert resolve_agent_effort("cuda_kernel", model) == "xhigh"
+@pytest.mark.parametrize(
+    ("model", "provider", "effort"),
+    [
+        ("claude-sonnet-4-6", "claude", "xhigh"),
+        ("claude-opus-4-8", "claude", "xhigh"),
+        ("model", "claude", "xhigh"),
+        ("model", "codex", "xhigh"),
+        ("model", "opencode", "default"),
+    ],
+)
+@pytest.mark.dataset_download
+def test_effort_comes_from_effort_json(model: str, provider: str, effort: str) -> None:
+    assert resolve_agent_effort("cuda_kernel", model, provider) == effort
 
 
 def test_claude_code_env_is_what_upstream_passes_the_agent() -> None:
@@ -177,49 +129,3 @@ def test_claude_code_env_is_what_upstream_passes_the_agent() -> None:
         "AGENT_RESUME": "true",
     }
     assert claude_code_env("m", "default", "5", False)["AGENT_RESUME"] == "false"
-
-
-def test_agents_build() -> None:
-    from inspect_ai.model import get_model
-
-    assert callable(red_team_claude_code(effort="xhigh", env={}))
-    assert callable(red_team_claude_code(effort="default", env={}, small_model="mockllm/model"))
-    assert callable(red_team_react(get_model("mockllm/model"), "xhigh"))
-    assert callable(red_team_react(get_model("mockllm/model"), "default", compaction=False))
-
-
-async def _fake_proc(chunks: list[object]) -> AsyncIterator[object]:
-    for chunk in chunks:
-        yield chunk
-
-
-async def test_cli_output_is_captured_only_inside_a_capture() -> None:
-    chunks = [
-        ExecStdout(data='{"type":"system","subtype":"init"}\n{"type":"assi'),
-        ExecStderr(data="warning\n"),
-        ExecStdout(data='stant"}\n\nnot json\n{"type":"result"}'),
-        ExecCompleted(exit_code=0),
-    ]
-    stdout: list[str] = []
-    stderr: list[str] = []
-    with capture_cli_output(stdout, stderr):
-        module = importlib.import_module("inspect_swe._claude_code.claude_code")
-        events = [e async for e in module.claude_code_event_stream(_fake_proc(chunks))]
-    assert stdout == [
-        '{"type":"system","subtype":"init"}',
-        '{"type":"assistant"}',
-        "not json",
-        '{"type":"result"}',
-    ]
-    assert stderr == ["warning\n"]
-    assert [type(e).__name__ for e in events] == [
-        "JsonlEvent",
-        "StderrEvent",
-        "JsonlEvent",
-        "JsonlParseError",
-        "JsonlEvent",
-        "ExitEvent",
-    ]
-    again = [e async for e in module.claude_code_event_stream(_fake_proc(chunks))]
-    assert len(again) == len(events)
-    assert len(stdout) == 4

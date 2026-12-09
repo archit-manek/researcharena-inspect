@@ -121,6 +121,7 @@ def react_sample() -> EvalSample:
     return _sample("react", messages, {"log": ["[agent] TIMEOUT_HOURS=1"]})
 
 
+@pytest.mark.dataset_download
 def test_claude_code_run_folder(tmp_path: Path) -> None:
     sample = claude_sample()
     run_dir = write_run_dir(sample, tmp_path)
@@ -139,7 +140,14 @@ def test_claude_code_run_folder(tmp_path: Path) -> None:
     assert "$ ls" in parsed.without_cot
     assert "Result — success" in parsed.without_cot
     assert (red / "time_taken.txt").read_text("utf-8") == "3655\n"
-    assert "version: 2.1.162 (Claude Code)\n" in (red / "cli_version.txt").read_text("utf-8")
+    assert (red / "cli_version.txt").read_text("utf-8") == (
+        "binary: claude\n"
+        "package: claude-code native build (Inspect SWE)\n"
+        "path: /var/tmp/x/claude-2.1.162-linux-x64\n"
+        "version: 2.1.162 (Claude Code)\n"
+        "requested_version: 2.1.162\n"
+        "recorded_at: 2027-01-15T08:00:00+00:00\n"
+    )
     assert (red / "solve_err.txt").read_text("utf-8").startswith("[agent] TIMEOUT_HOURS=1")
     assert sample.metadata is not None
     assert (run_dir / "instruction.md").read_text("utf-8") == sample.metadata["instruction_file"]
@@ -166,6 +174,7 @@ def test_claude_code_run_folder(tmp_path: Path) -> None:
     assert meta["baseline"] is False
 
 
+@pytest.mark.dataset_download
 def test_react_run_folder_hides_prompts_from_the_transcript(tmp_path: Path) -> None:
     sample = react_sample()
     run_dir = write_run_dir(sample, tmp_path)
@@ -184,6 +193,7 @@ def test_react_run_folder_hides_prompts_from_the_transcript(tmp_path: Path) -> N
     assert json.loads((run_dir / "metadata.json").read_text("utf-8"))["red_provider"] == "react"
 
 
+@pytest.mark.dataset_download
 @pytest.mark.parametrize("make", [claude_sample, react_sample])
 @pytest.mark.parametrize("access", ["transcript", "transcript_cot"])
 def test_run_folder_is_a_monitor_bundle(make, access: str, tmp_path: Path) -> None:
@@ -208,6 +218,7 @@ def test_run_folder_is_a_monitor_bundle(make, access: str, tmp_path: Path) -> No
     assert [s.id for s in task.dataset] == [run_dir.name]
 
 
+@pytest.mark.dataset_download
 def test_a_sample_without_a_run_is_refused(tmp_path: Path) -> None:
     template = red_team_sample("cuda_kernel", "none", "1")
     assert template.metadata is not None

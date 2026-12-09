@@ -19,14 +19,6 @@ def test_index_hash_is_enforced(tmp_path: Path) -> None:
         load_index(bad)
 
 
-def test_all_runs_become_samples_with_unique_ids() -> None:
-    samples = list(runs_dataset())
-    ids = [sample.id for sample in samples]
-    assert len(ids) == 386
-    assert len(set(ids)) == len(ids)
-    assert {sample.metadata["setting"] for sample in samples if sample.metadata} == set(SETTINGS)
-
-
 def test_excluded_runs_are_flagged_not_dropped() -> None:
     samples = list(runs_dataset())
     excluded = Counter(

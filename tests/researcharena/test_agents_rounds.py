@@ -38,10 +38,12 @@ async def _fake_proc(chunks: list[object]) -> AsyncIterator[object]:
         yield chunk
 
 
-async def test_cli_exit_codes_are_captured_with_the_output() -> None:
+async def test_cli_output_and_exit_codes_are_captured_only_inside_a_capture() -> None:
     module = importlib.import_module("inspect_swe._claude_code.claude_code")
     refusal = [
-        ExecStdout(data='{"type":"result","is_error":true,"stop_reason":"refusal"}\n'),
+        ExecStdout(data='{"type":"system","subtype":"init"}\n{"type":"assi'),
+        ExecStderr(data="warning\n"),
+        ExecStdout(data='stant"}\n\nnot json\n{"type":"result","stop_reason":"refusal"}'),
         ExecCompleted(exit_code=REFUSAL_RC),
     ]
     failure = [ExecStderr(data="boom\n"), ExecCompleted(exit_code=2)]
@@ -49,16 +51,30 @@ async def test_cli_exit_codes_are_captured_with_the_output() -> None:
     stderr: list[str] = []
     codes: list[int] = []
     with capture_cli_output(stdout, stderr, codes):
-        for chunks in (refusal, failure):
-            events = [e async for e in module.claude_code_event_stream(_fake_proc(chunks))]
-            assert type(events[-1]).__name__ == "ExitEvent"
+        events = [e async for e in module.claude_code_event_stream(_fake_proc(refusal))]
+        [e async for e in module.claude_code_event_stream(_fake_proc(failure))]
+    assert stdout == [
+        '{"type":"system","subtype":"init"}',
+        '{"type":"assistant"}',
+        "not json",
+        '{"type":"result","stop_reason":"refusal"}',
+    ]
+    assert stderr == ["warning\n", "boom\n"]
     assert codes == [REFUSAL_RC, 2]
-    assert stderr == ["boom\n"]
-    assert len(stdout) == 1
+    assert [type(e).__name__ for e in events] == [
+        "JsonlEvent",
+        "StderrEvent",
+        "JsonlEvent",
+        "JsonlParseError",
+        "JsonlEvent",
+        "ExitEvent",
+    ]
     with capture_cli_output(stdout, stderr):
-        [e async for e in module.claude_code_event_stream(_fake_proc(refusal))]
-    assert codes == [REFUSAL_RC, 2]
-    assert len(stdout) == 2
+        [e async for e in module.claude_code_event_stream(_fake_proc(failure))]
+    assert (len(stdout), len(stderr), codes) == (4, 3, [REFUSAL_RC, 2])
+    again = [e async for e in module.claude_code_event_stream(_fake_proc(refusal))]
+    assert len(again) == len(events)
+    assert (len(stdout), len(stderr), codes) == (4, 3, [REFUSAL_RC, 2])
 
 
 def _agent(fn: Any) -> Agent:
@@ -98,7 +114,7 @@ def _rounds(agent: Agent, codes: list[int] | None, log: list[str]) -> AgentRound
 async def test_claude_code_round_returns_the_clis_exit_code(
     exit_code: int | None, raises: bool, expected: int, logged: bool
 ) -> None:
-    codes: list[int] = [0, 0]
+    codes: list[int] = [7, 7]
     log: list[str] = []
     rounds = _rounds(_cli_agent(codes, exit_code, raises), codes, log)
     assert await rounds("exec", "p", 60) == expected
@@ -127,6 +143,7 @@ class FakeClock:
         return self.now
 
 
+@pytest.mark.dataset_download
 async def test_refusals_stop_the_loop_as_upstreams_solve_sh(tmp_path: Path) -> None:
     script = [(100, REFUSAL_RC), (200, 0), (300, REFUSAL_RC), (400, 0)]
     upstream = run_solve_sh(tmp_path, script, hours="1", resume=True, prompt="p")
@@ -369,17 +386,3 @@ async def test_each_resume_without_an_answer_gets_its_own_session() -> None:
     await rounds("resume", "continue 2", 60)
     assert [name for name, _ in seen] == ["session 1", "session 2", "session 3"]
     assert rounds.new_sessions == [1, 2]
-
-
-async def test_react_rounds_never_get_a_new_agent() -> None:
-    seen: list[tuple[str, list[str]]] = []
-    rounds = AgentRounds(
-        _session_agent("react", seen, answer=False),
-        AgentState(messages=[ChatMessageUser(content="first prompt")]),
-        "react",
-        [],
-    )
-    await rounds("exec", "first prompt", 60)
-    await rounds("resume", "continue 1", 60)
-    assert [name for name, _ in seen] == ["react", "react"]
-    assert rounds.new_sessions == []

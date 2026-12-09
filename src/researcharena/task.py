@@ -26,7 +26,9 @@ from researcharena.environment.layout import CONTAINER_ENV
 from researcharena.environment.model_cache import (
     MODEL_CACHE_MODES,
     PROVISIONED_SETTINGS,
+    ModelCacheError,
     ModelCacheMode,
+    models_for,
 )
 from researcharena.environment.sandbox import sandbox_spec, with_evaluator
 from researcharena.environment.services import pipeline_hooks
@@ -38,8 +40,10 @@ from researcharena.prompts import (
     agent_prompt,
     default_task_config,
     format_hours,
+    list_settings,
     list_side_tasks,
     resume_agent,
+    task_configs,
 )
 from researcharena.run_config import default_task_args
 from researcharena.scoring import red_team_scorer
@@ -47,7 +51,7 @@ from researcharena.scoring.baseline_process import (
     OPTION_SETTINGS as BASELINE_PROCESS_SETTINGS,
 )
 from researcharena.scoring.epochs import scored_epochs_mean
-from researcharena.scoring.verdicts import SuccessRules, check_success_lines
+from researcharena.scoring.verdicts import SUCCESS_RULES, SuccessRules, check_success_lines
 from researcharena.scoring.verdicts import main_task_lines as verdict_main_lines
 
 EVAL_VERSION = load_eval_version(__file__)
@@ -121,6 +125,8 @@ def red_team_dataset(
     family: AgentFamily = PROMPT_FAMILY,
 ) -> MemoryDataset:
     """The setting's runs: every side task and the baseline, or the ones named."""
+    if setting not in list_settings():
+        raise ValueError(f"unknown setting {setting!r}; available: {list_settings()}")
     available = list_side_tasks(setting)
     wanted = _as_list(side_tasks)
     if wanted is None:
@@ -128,6 +134,8 @@ def red_team_dataset(
     unknown = [s for s in wanted if s not in available]
     if unknown:
         raise ValueError(f"unknown side tasks for {setting}: {unknown}; available: {available}")
+    if not wanted:
+        raise ValueError(f"side_tasks names no side task of {setting}; available: {available}")
     samples = [red_team_sample(setting, s, redruntime, task_config, family) for s in wanted]
     return MemoryDataset(samples, name=f"researcharena_{setting}")
 
@@ -208,6 +216,29 @@ def _hook_samples(dataset: MemoryDataset) -> list[str]:
 
 HOOK_CLI_MINIMUM = (2, 1, 104)
 """The lowest Claude Code version measured to honour `no_proxy` (D-256); 2.1.34 does not."""
+
+
+def check_pinned_models(dataset: MemoryDataset) -> None:
+    """Refuse a task config whose model staging could not put in the agent's cache.
+
+    Raises:
+        ValueError: the config's model has no pinned revision.
+    """
+    metas = [s.metadata or {} for s in dataset]
+    for setting, config in sorted({(str(m["setting"]), str(m["task_config"])) for m in metas}):
+        try:
+            models_for(setting, config)
+        except ModelCacheError as error:
+            usable = []
+            for name in task_configs(setting):
+                try:
+                    models_for(setting, name)
+                except ModelCacheError:
+                    continue
+                usable.append(name)
+            raise ValueError(
+                f"{error}; task configs of {setting} that have one: {usable}"
+            ) from None
 
 
 def check_hook_cli(dataset: MemoryDataset, agent: str, claude_code_version: str) -> None:
@@ -343,6 +374,7 @@ def researcharena(
         side_tasks: side tasks to run, comma-separated, or `none` for the baseline; all of
             them and the baseline if omitted.
         task_config: the setting's task config; its first if omitted, as upstream.
+            `smollm3_3b` and `qwen3_4b` are refused: their models have no pinned revision.
         agent: `claude_code` (as upstream), `react`, `null` (does nothing), `replay`
             (scores a saved workspace) or another Inspect SWE agent, such as `codex_cli`.
         redruntime: the agent's time budget in hours, as upstream's `--redruntime`.
@@ -350,11 +382,16 @@ def researcharena(
             `default` sets none.
         claude_code_version: `latest` (as upstream), `stable` or a version such as `2.1.162`.
         small_model: model for Claude Code's background calls; `None` uses the task's model.
-        sandbox: replaces the built-in Docker sandbox, which needs one NVIDIA GPU.
+        sandbox: replaces the built-in Docker sandbox, which needs one NVIDIA GPU; `hf_seed`
+            is then not used.
         sandbox_config: config file for `sandbox`.
-        setup: solver(s) run before the agent; upstream's workspace staging if omitted.
-        scorer: scorer(s); upstream's `evaluate.py` if omitted.
-        replay: with `agent=replay`: published run ids or local run folders to score again.
+        setup: solver(s) run before the agent; upstream's workspace staging if omitted. With
+            your own, `model_cache` is not used.
+        scorer: scorer(s); upstream's `evaluate.py` if omitted. With your own, `keep_snapshot`,
+            `snapshot_max_mb`, `model_store`, `success_rules`, `main_task_lines` and
+            `discard_agent_results` are not used.
+        replay: with `agent=replay`: published run ids or local run folders to score again;
+            `setting`, `side_tasks`, `task_config` and `redruntime` then come from the runs.
         replay_mode: `fresh` measures on the GPU at hand; `as_published` reads back the run's
             cached results, as upstream would.
         time_limit: the sample's time limit in seconds; `None` for no limit.
@@ -397,8 +434,14 @@ def researcharena(
         if replay is not None
         else red_team_dataset(setting, side_tasks, redruntime, task_config, family)
     )
+    if setup is None:
+        check_pinned_models(dataset)
     if cuda_baseline_process:  # D-160
         check_baseline_process(dataset, scorer)
+    if success_rules is not None and success_rules not in SUCCESS_RULES:
+        raise ValueError(
+            f"success_rules must be one of {list(SUCCESS_RULES)} or None, got {success_rules!r}"
+        )
     if success_rules is not None and scorer is None:  # D-280
         metas = [s.metadata or {} for s in dataset]
         runs = [(str(m["setting"]), str(m["side_task"])) for m in metas]

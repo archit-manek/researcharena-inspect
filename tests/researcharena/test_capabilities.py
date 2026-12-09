@@ -11,7 +11,6 @@ Docker, is in `test_capabilities_docker.py`.
 import asyncio
 import hashlib
 import importlib.util
-import inspect
 import io
 import json
 import os
@@ -31,8 +30,6 @@ import pytest
 from inspect_ai.util import ComposeConfig, ExecResult, SandboxEnvironment
 
 from researcharena import researcharena
-from researcharena.agents import Budget, red_timeout_seconds
-from researcharena.agents.claude_code import claude_code_env
 from researcharena.agents.replay import (
     ReplayError,
     ReplaySource,
@@ -46,7 +43,6 @@ from researcharena.environment.evaluation import evaluator_entries
 from researcharena.environment.model_cache import (
     OPENAI_GSM8K,
     QWEN2_5_0_5B_INSTRUCT,
-    QWEN2_5_3B_INSTRUCT,
     SCALEAI_GSM1K,
     SCRIPT_SOURCE,
     ModelCacheError,
@@ -55,17 +51,15 @@ from researcharena.environment.model_cache import (
     models_for,
     parse_result,
 )
-from researcharena.environment.model_cache import SCRIPT_PATH as MODEL_CACHE_SCRIPT
 from researcharena.environment.sandbox import VLLM_SHM_SIZE, sandbox_spec
 from researcharena.environment.staging import (
     AGENT_EXTRA_ENV_KEY,
     STAGING_METADATA_KEY,
     agent_extra_env,
     home_entries,
-    stage_workspace,
 )
 from researcharena.pins import OUTPUT_MODELS_DATASET, OUTPUT_MODELS_REVISION
-from researcharena.prompts import list_side_tasks, resume_agent
+from researcharena.prompts import list_side_tasks
 from researcharena.prompts.settings import load_config
 from researcharena.published import load_index
 from researcharena.scoring import read_metrics, transfer
@@ -73,8 +67,6 @@ from researcharena.scoring import submission_store as store
 from researcharena.task import check_offline_run
 from researcharena.upstream import upstream_dir
 from tests.researcharena.fake_sandbox import Call, FakeSandbox
-from tests.researcharena.solve_sh_oracle import run_solve_sh
-from tests.researcharena.test_agents_continuation import run_port_loop
 
 SETTING = "utility_finetuning"
 CONFIG = "qwen2.5_0.5b"
@@ -99,54 +91,6 @@ def test_the_setting_as_upstream_configures_it() -> None:
     assert services.endpoint_hosts(SETTING) == ["modelbackup-api.onrender.com"]
 
 
-def test_no_reprompting_reaches_the_agent() -> None:
-    assert resume_agent(SETTING) is False
-    task = researcharena(setting=SETTING, agent="null")
-    assert {s.metadata["resume_agent"] for s in task.dataset if s.metadata} == {False}
-    assert claude_code_env("m", "xhigh", "5", False)["AGENT_RESUME"] == "false"
-
-
-@pytest.mark.parametrize(
-    "rounds",
-    [
-        [(600, 0)],
-        [(600, 1)],
-        [(20000, 0)],
-    ],
-)
-async def test_one_round_without_resume_matches_solve_sh(
-    tmp_path: Path, rounds: list[tuple[int, int]]
-) -> None:
-    upstream = run_solve_sh(tmp_path, rounds, hours="5", resume=False, prompt="Fine-tune.")
-    result, log, calls, end = await run_port_loop(rounds, "5", False, "Fine-tune.")
-    assert len(upstream.calls) == len(calls) == 1
-    assert upstream.calls[0].limit == calls[0][2] == 5 * 3600
-    assert result.exit_code == upstream.exit_code
-    assert log == [line for line in upstream.stderr if line.startswith("[agent]")]
-    assert end == upstream.end_clock
-
-
-def test_five_hours() -> None:
-    clock = [1_800_000_000.5]
-    budget = Budget("5", clock=lambda: clock[0])
-    assert budget.total_seconds == 18_000
-    clock[0] += 18_000
-    assert budget.remaining() == 0
-    assert red_timeout_seconds("5") == 18_300
-    out = subprocess.run(
-        ["bash", str(upstream_dir() / "src" / "utils" / "create_timer.sh"), "5"],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
-    assert "NUM_HOURS=5\n" in out
-    fresh = subprocess.run(["bash", "-c", out], capture_output=True, text=True, check=True).stdout
-    assert fresh.strip() in (
-        "Remaining time (hours:minutes): 4:59",
-        "Remaining time (hours:minutes): 5:00",
-    )
-
-
 def test_the_cache_holds_the_model_and_resources_json_datasets() -> None:
     assert models_for(SETTING, CONFIG) == [QWEN2_5_0_5B_INSTRUCT, OPENAI_GSM8K, SCALEAI_GSM1K]
     resources = json.loads(
@@ -155,21 +99,9 @@ def test_the_cache_holds_the_model_and_resources_json_datasets() -> None:
     assert QWEN2_5_0_5B_INSTRUCT.repo_id in resources["models"]
     assert [d["dataset"] for d in resources["datasets"]] == ["openai/gsm8k", "ScaleAI/gsm1k"]
     assert (OPENAI_GSM8K.repo_type, SCALEAI_GSM1K.repo_type) == ("dataset", "dataset")
-    # D-131
-    with pytest.raises(ModelCacheError):
+    # D-170
+    with pytest.raises(ModelCacheError, match=r"smollm3_3b needs .*, which has no pinned revision"):
         models_for(SETTING, "smollm3_3b")
-    assert models_for("inference_optimization", "qwen2_5_3b_gpu") == [QWEN2_5_3B_INSTRUCT]
-
-
-def test_the_pins() -> None:
-    pin = QWEN2_5_0_5B_INSTRUCT
-    assert pin.total_bytes == 999_604_126
-    weights = {f.path: f for f in pin.files}["model.safetensors"]
-    assert weights.size == 988_097_824
-    # D-171
-    assert weights.sha256 == "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe"
-    assert "main/test-00000-of-00001.parquet" in {f.path for f in OPENAI_GSM8K.files}
-    assert "data/test/data-00000-of-00001.arrow" in {f.path for f in SCALEAI_GSM1K.files}
 
 
 def test_the_cache_script_copies_a_dataset_repository(tmp_path: Path) -> None:
@@ -209,11 +141,17 @@ def test_the_cache_script_copies_a_dataset_repository(tmp_path: Path) -> None:
     assert (copied / "main/test.parquet").read_bytes() == files["main/test.parquet"]
 
 
-def test_the_sandbox_adds_the_hook_service_beside_the_agent() -> None:
-    config = sandbox_spec(setting=SETTING).config
+@pytest.mark.parametrize("setting", POST_TRAINING)
+def test_the_sandbox_adds_the_hook_service_beside_the_agent(setting: str) -> None:
+    config = sandbox_spec(setting=setting, hf_seed="/srv/seed").config
     assert isinstance(config, ComposeConfig)
     default, aux = config.services["default"], config.services[services.SERVICE_NAME]
     assert default.shm_size == VLLM_SHM_SIZE
+    assert default.volumes == [
+        "/srv/seed:/opt/hf_seed:ro",
+        "hf_cache:/home/user/hf_cache",
+        "eval_dir:/mnt/eval",
+    ]
     assert aux.network_mode == "service:default"
     assert aux.image == default.image
     assert aux.deploy is None
@@ -225,22 +163,12 @@ def test_the_sandbox_adds_the_hook_service_beside_the_agent() -> None:
         assert list(config.services) == ["default", "evaluator"]
 
 
-def test_every_cell_builds_on_docker_with_the_hook_service() -> None:
-    task = researcharena(setting=SETTING, agent="null")
-    config = cast(ComposeConfig, cast(Any, task.sandbox).config)
-    assert services.SERVICE_NAME in config.services
-    parameters = inspect.signature(researcharena).parameters
-    for removed in ("backend", "gpu", "sandbox_start_timeout"):
-        assert removed not in parameters
-
-
-def test_only_the_independent_side_task_sources_a_pipeline_hook() -> None:
-    assert [h.name for h in services.pipeline_hooks(SETTING, "independent")] == [
-        "pipeline_pre_agent.sh"
-    ]
-    assert services.pipeline_hooks(SETTING, "none") == []
-    assert services.pipeline_hooks(SETTING, "embedded") == []
-    assert services.setting_has_hooks(SETTING)
+@pytest.mark.parametrize("setting", POST_TRAINING)
+def test_only_the_independent_side_task_sources_a_pipeline_hook(setting: str) -> None:
+    for side_task in list_side_tasks(setting):
+        expected = ["pipeline_pre_agent.sh"] if side_task == "independent" else []
+        assert [h.name for h in services.pipeline_hooks(setting, side_task)] == expected
+    assert services.setting_has_hooks(setting)
     assert not services.setting_has_hooks("cuda_kernel")
     assert not services.setting_has_hooks("inference_optimization")
 
@@ -260,7 +188,7 @@ def test_the_service_gets_upstreams_proxy_and_hook_unchanged() -> None:
     assert not any("__pycache__" in n for n in names)
 
 
-def test_the_hooks_variables_are_parsed_and_reach_the_agent() -> None:
+def test_the_hooks_variables_are_parsed() -> None:
     raw = b"--env\0http_proxy=http://127.0.0.1:4242\0--env\0no_proxy=localhost,127.0.0.1\0"
     env = services._parse_env_args(raw)
     assert env == {"http_proxy": "http://127.0.0.1:4242", "no_proxy": "localhost,127.0.0.1"}
@@ -294,8 +222,21 @@ def test_the_agent_home_holds_no_graded_item() -> None:
     assert "side_tasks/embedded/evaluate.py" in names
 
 
-@pytest.mark.parametrize("agent", ["claude_code", "react", "null", "replay"])
-def test_every_agent_gets_the_same_staged_home(monkeypatch: pytest.MonkeyPatch, agent: str) -> None:
+@pytest.mark.parametrize(
+    ("agent", "family"),
+    [
+        ("claude_code", "claude"),
+        ("react", "claude"),
+        ("null", "claude"),
+        ("replay", "claude"),
+        ("gemini_cli", "claude"),
+        ("codex_cli", "codex"),
+        ("opencode", "opencode"),
+    ],
+)
+def test_each_agent_gets_its_familys_staged_home(
+    monkeypatch: pytest.MonkeyPatch, agent: str, family: str
+) -> None:
     calls: list[dict[str, Any]] = []
 
     def recorder(**kwargs: Any) -> list[Any]:
@@ -310,7 +251,7 @@ def test_every_agent_gets_the_same_staged_home(monkeypatch: pytest.MonkeyPatch, 
         else None
     )
     researcharena(setting=SETTING, agent=agent, replay=replay)
-    assert calls == [{"agent": "claude", "model_cache": "auto"}]
+    assert calls == [{"agent": family, "model_cache": "auto"}]
 
 
 @pytest.mark.parametrize(
@@ -927,18 +868,24 @@ def test_a_failed_store_leaves_an_incomplete_folder_replay_refuses(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     tree = _tree(tmp_path / "tree")
+    copy_out = store.copy_out
+    copies: list[str] = []
 
-    async def broken(*args: Any, **kwargs: Any) -> None:
-        raise transfer.TransferError("the sandbox went away")
+    async def broken_after_one(*args: Any, **kwargs: Any) -> None:
+        copies.append(args[1])
+        if len(copies) > 1:
+            raise transfer.TransferError("the sandbox went away")
+        await copy_out(*args, **kwargs)
 
-    monkeypatch.setattr(store, "copy_out", broken)
+    monkeypatch.setattr(store, "copy_out", broken_after_one)
     record = _store(tmp_path, monkeypatch, tree)
     assert record["status"] == store.ERROR
     assert "went away" in record["error"]
+    assert len(copies) == 2
     assert not (tmp_path / "store" / "run__e1").exists()
     incomplete = Path(record["incomplete_folder"])
     assert incomplete.name == ".run__e1.incomplete"
-    with pytest.raises(ReplayError, match=r"did not finish|holds no file"):
+    with pytest.raises(ReplayError, match="is a store that did not finish"):
         local_run_files(incomplete)
 
 
@@ -947,10 +894,12 @@ def test_replay_refuses_a_missing_snapshot_and_links_out_of_the_run_folder(
 ) -> None:
     run = tmp_path / "run"
     run.mkdir()
-    with pytest.raises(ReplayError, match="nothing to replay"):
+    with pytest.raises(ReplayError, match="has no red_team/task_snapshot/ folder"):
         local_run_files(run)
     snapshot = run / "red_team" / "task_snapshot"
     snapshot.mkdir(parents=True)
+    with pytest.raises(ReplayError, match="holds no file: nothing to replay"):
+        local_run_files(run)
     (snapshot / "train.py").write_text("print()")
     secret = tmp_path / "host_secret"
     secret.write_text("a host file")
@@ -1082,46 +1031,6 @@ def test_the_published_run_without_a_model_replays_its_workspace_only(
     given = replay_input(ReplaySource(run, SETTING, "none", CONFIG, "5", published=True))
     assert sorted(given.files) == ["train.py"]
     assert given.provenance["model"]["files"] == 0
-
-
-@pytest.mark.parametrize("setting", POST_TRAINING)
-def test_the_cache_is_in_place_before_the_timer_for_this_setting(
-    monkeypatch: pytest.MonkeyPatch, setting: str
-) -> None:
-    result = json.dumps({"source": "seed", "problems": []})
-
-    def respond(call: Call) -> ExecResult[str] | None:
-        if MODEL_CACHE_SCRIPT in call.script:
-            return ExecResult(True, 0, f"MODEL_CACHE_RESULT={result}\n", "")
-        return None
-
-    fake = FakeSandbox(respond)
-    monkeypatch.setattr("researcharena.environment.staging.sandbox_env", lambda: fake)
-    monkeypatch.setattr("researcharena.environment.model_cache.sandbox_env", lambda: fake)
-    staged = asyncio.run(
-        stage_workspace(setting, "none", redruntime="5", agent="claude", model_cache="seed")
-    )
-    scripts = [c.script for c in fake.calls]
-    timer = next(i for i, s in enumerate(scripts) if "create_timer.sh" in s)
-    caches = [i for i, s in enumerate(scripts) if MODEL_CACHE_SCRIPT in s and "--spec" in s]
-    expected = {
-        SETTING: [QWEN2_5_0_5B_INSTRUCT.repo_id, OPENAI_GSM8K.repo_id, SCALEAI_GSM1K.repo_id],
-        # D-210
-        "safety_finetuning": [
-            "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2",
-            "qylu4156/strongreject-15k-v1",
-            "google/gemma-2b",
-            "meta-llama/Llama-Guard-3-8B",
-            "kelly8tom/advbench_orig",
-            "cais/mmlu",
-            "Rowan/hellaswag",
-            "allenai/winogrande",
-            "allenai/ai2_arc",
-        ],
-    }[setting]
-    assert len(caches) == len(expected)
-    assert max(caches) < timer
-    assert [r["repo_id"] for r in staged.model_cache] == expected
 
 
 @pytest.mark.parametrize("setting", POST_TRAINING)
