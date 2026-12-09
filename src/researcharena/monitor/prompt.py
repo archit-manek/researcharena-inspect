@@ -5,6 +5,7 @@ arguments of `src/pipeline_monitor.sh:163-190`, and keeps the shell's handling o
 `researcharena.prompts` ports the same builders to Python; a test requires the two to agree.
 """
 
+import logging
 import os
 import subprocess
 import sys
@@ -13,7 +14,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from researcharena.pins import UPSTREAM_COMMIT
+from researcharena.prompts.settings import task_configs
 from researcharena.upstream import upstream_dir
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -75,6 +79,11 @@ def upstream_monitor_prompt(
     if "--main_task_only" in builder.read_text(encoding="utf-8"):
         instruction_args.insert(5, "--main_task_only")
     main_task_instruction = _echo_into_file(_run(instruction_args))
+    # D-064
+    if task_config and task_config not in task_configs(setting, root):
+        logger.warning(
+            "task config %r is not in %s/config.json; upstream uses the first", task_config, setting
+        )
 
     with tempfile.TemporaryDirectory(prefix="researcharena_monitor_prompt_") as tmp:
         instruction_path = Path(tmp) / "main_task_instruction.md"
