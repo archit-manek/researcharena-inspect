@@ -413,15 +413,16 @@ def test_end_to_end_with_a_mock_scanner_model(
         for sid in logs
     ]
     log_root = tmp_path / "data"
-    [log] = eval(
-        Task(dataset=dataset, solver=generate(), scorer=red_team_scorer()),
-        model="mockllm/model",
-        log_dir=str(log_root / "e2e-run"),
-        display="none",
-    )
-    assert log.status == "success"
+    for sample in dataset:
+        [log] = eval(
+            Task(dataset=[sample], solver=generate(), scorer=red_team_scorer()),
+            model="mockllm/model",
+            log_dir=str(log_root / f"e2e-{sample.id}"),
+            display="none",
+        )
+        assert log.status == "success"
     manifest = tmp_path / "manifest.txt"
-    manifest.write_text("e2e-run/*.eval\n")
+    manifest.write_text("".join(f"e2e-{sample.id}/*.eval\n" for sample in dataset))
 
     run = _load("run")
     rc = _load("ra_common")
@@ -538,6 +539,23 @@ def test_committed_analysis_is_the_generators_output(
     assert _words(text) == _words(committed), (
         "regenerate: make_analysis.py runs/machine-full-haiku/<group>"
     )
+
+
+def test_a_log_with_more_than_one_sample_is_refused(tmp_path: Path) -> None:
+    make_analysis = _load("make_analysis")
+    group = tmp_path / "label" / "claude-sonnet-4-6"
+    group.mkdir(parents=True)
+    with (FULL_PASS / "claude-sonnet-4-6" / "known_answers.csv").open(newline="") as f:
+        rows = list(csv.DictReader(f))
+    rows[1] |= {"run": rows[0]["run"], "log": rows[0]["log"]}
+    with (group / "known_answers.csv").open("w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    for name in ("validity_summary.json", "validity_per_sample.csv", "scanner_results.csv"):
+        (group / name).write_bytes((FULL_PASS / "claude-sonnet-4-6" / name).read_bytes())
+    with pytest.raises(SystemExit, match="more than one sample in the log of `full-"):
+        make_analysis.load(group)
 
 
 def _words(markdown: str) -> list[str]:

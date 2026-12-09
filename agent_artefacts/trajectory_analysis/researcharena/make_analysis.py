@@ -122,6 +122,12 @@ def load(group_dir: Path) -> dict[str, Any]:
     missing = [k for k in ("validity",) if data[k] is None]
     if missing:
         raise SystemExit(f"{group_dir}: missing {missing}; run run.py (or --post-only) first")
+    shared = sorted(run for run, count in Counter(k["run"] for k in data["known"]).items() if count > 1)
+    if shared:
+        raise SystemExit(
+            f"{group_dir}: more than one sample in the log of {_runs(shared)}; this report "
+            "takes one sample a log"
+        )
     review = review_for(data["usage"].get("label"))
     data["siblings"] = {}
     if review is not None:
