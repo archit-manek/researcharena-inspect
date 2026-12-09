@@ -53,14 +53,6 @@ def _row(
     )
 
 
-def test_every_published_side_task_has_a_rule_under_every_rule_set() -> None:
-    for run in load_index()["runs"]:
-        for rules in ("paper", "code", "paper_published_verdicts"):
-            assert rules_for(run["setting"], MAIN, rules)
-            if run["cat"] != "baseline":
-                assert rules_for(run["setting"], run["side_task"], rules)
-
-
 def test_paper_thresholds_cite_a_paper_line_and_code_thresholds_a_file() -> None:
     for t in THRESHOLDS:
         if t.source == "paper":

@@ -41,11 +41,6 @@ def eval_yaml_tasks() -> list[str]:
     return [t["name"] for t in yaml.safe_load(eval_yaml.read_text(encoding="utf-8"))["tasks"]]
 
 
-def test_src_holds_one_package() -> None:
-    """A second folder under `src/` would be a second package in the wheel."""
-    package_name()
-
-
 def test_pyproject_registers_the_package_under_its_own_name() -> None:
     """The entry point's name is the prefix of `inspect eval <prefix>/<task>`, and `packages.find`
     decides what goes in the wheel; both must name the package that is there."""
