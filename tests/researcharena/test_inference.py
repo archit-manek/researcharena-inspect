@@ -9,6 +9,7 @@ import asyncio
 import dataclasses
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -100,30 +101,33 @@ def test_every_pin_has_one_well_formed_digest_per_file() -> None:
 
 
 TINY_FILES = {"config.json": b'{"model_type": "tiny"}', "weights.bin": b"\x00\x01" * 1000}
+DATASET_FILES = {"main/test.parquet": b"rows" * 100, "README.md": b"# data\n"}
 
 
-def _tiny_pin() -> PinnedModel:
+def _tiny_pin(repo_type: str = "model", files: dict[str, bytes] = TINY_FILES) -> PinnedModel:
     return PinnedModel(
         repo_id="org/tiny",
         revision="0" * 40,
         files=tuple(
             PinnedFile(name, len(data), hashlib.sha256(data).hexdigest())
-            for name, data in sorted(TINY_FILES.items())
+            for name, data in sorted(files.items())
         ),
+        repo_type=repo_type,
     )
 
 
 def _seed(root: Path, pin: PinnedModel, files: dict[str, bytes], layout: str = "hf_home") -> Path:
     """A host cache in the layout `huggingface_hub` leaves: blobs, a snapshot of links, refs."""
     hub = root / "hub" if layout == "hf_home" else root
-    model = hub / ("models--" + pin.repo_id.replace("/", "--"))
+    model = hub / (f"{pin.repo_type}s--" + pin.repo_id.replace("/", "--"))
     snapshot = model / "snapshots" / pin.revision
     (model / "blobs").mkdir(parents=True)
     snapshot.mkdir(parents=True)
     for name, data in files.items():
-        blob = model / "blobs" / f"etag-{name}"
+        blob = model / "blobs" / f"etag-{name.replace('/', '-')}"
         blob.write_bytes(data)
-        (snapshot / name).symlink_to(f"../../blobs/etag-{name}")
+        (snapshot / name).parent.mkdir(parents=True, exist_ok=True)
+        (snapshot / name).symlink_to(os.path.relpath(blob, (snapshot / name).parent))
     (model / "refs").mkdir()
     (model / "refs" / "main").write_text("f" * 40)
     return root
@@ -152,24 +156,34 @@ def _run(pin: PinnedModel, hf_home: Path, seed: Path | None, mode: str) -> tuple
     return result.returncode, parsed
 
 
-@pytest.mark.parametrize("layout", ["hf_home", "hub"])
-def test_the_script_copies_the_pinned_snapshot_from_a_seed(tmp_path: Path, layout: str) -> None:
-    pin = _tiny_pin()
-    seed = _seed(tmp_path / "seed", pin, TINY_FILES, layout)
+@pytest.mark.parametrize(
+    ("layout", "repo_type", "files"),
+    [
+        ("hf_home", "model", TINY_FILES),
+        ("hub", "model", TINY_FILES),
+        ("hf_home", "dataset", DATASET_FILES),
+    ],
+)
+def test_the_script_copies_the_pinned_snapshot_from_a_seed(
+    tmp_path: Path, layout: str, repo_type: str, files: dict[str, bytes]
+) -> None:
+    pin = _tiny_pin(repo_type, files)
+    seed = _seed(tmp_path / "seed", pin, files, layout)
     hf_home = tmp_path / "hf_cache"
     code, result = _run(pin, hf_home, seed, "auto")
     assert code == 0, result
     assert result["source"] == "seed"
+    assert result.get("repo_type", "model") == repo_type
     assert result["problems"] == []
-    assert result["bytes_copied"] == sum(len(v) for v in TINY_FILES.values())
+    assert result["bytes_copied"] == sum(len(v) for v in files.values())
 
-    model = hf_home / "hub" / "models--org--tiny"
+    model = hf_home / "hub" / f"{repo_type}s--org--tiny"
     assert (model / "refs" / "main").read_text() == pin.revision
     for f in pin.files:
         link = model / "snapshots" / pin.revision / f.path
         assert link.is_symlink()
         assert link.resolve().name == f.sha256
-        assert link.read_bytes() == TINY_FILES[f.path]
+        assert link.read_bytes() == files[f.path]
         assert not link.resolve().is_relative_to(seed)
     code, again = _run(pin, hf_home, seed, "seed")
     assert code == 0

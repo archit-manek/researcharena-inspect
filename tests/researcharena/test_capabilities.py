@@ -44,12 +44,8 @@ from researcharena.environment.model_cache import (
     OPENAI_GSM8K,
     QWEN2_5_0_5B_INSTRUCT,
     SCALEAI_GSM1K,
-    SCRIPT_SOURCE,
     ModelCacheError,
-    PinnedFile,
-    PinnedModel,
     models_for,
-    parse_result,
 )
 from researcharena.environment.sandbox import VLLM_SHM_SIZE, sandbox_spec
 from researcharena.environment.staging import (
@@ -102,43 +98,6 @@ def test_the_cache_holds_the_model_and_resources_json_datasets() -> None:
     # D-170
     with pytest.raises(ModelCacheError, match=r"smollm3_3b needs .*, which has no pinned revision"):
         models_for(SETTING, "smollm3_3b")
-
-
-def test_the_cache_script_copies_a_dataset_repository(tmp_path: Path) -> None:
-    files = {"main/test.parquet": b"rows" * 100, "README.md": b"# data\n"}
-    pin = PinnedModel(
-        repo_id="org/data",
-        revision="1" * 40,
-        repo_type="dataset",
-        files=tuple(
-            PinnedFile(name, len(data), hashlib.sha256(data).hexdigest())
-            for name, data in sorted(files.items())
-        ),
-    )
-    repo = tmp_path / "seed" / "hub" / "datasets--org--data"
-    snapshot = repo / "snapshots" / pin.revision
-    for name, data in files.items():
-        (snapshot / name).parent.mkdir(parents=True, exist_ok=True)
-        (snapshot / name).write_bytes(data)
-    hf_home = tmp_path / "hf_cache"
-    result = subprocess.run(
-        [
-            sys.executable,
-            str(SCRIPT_SOURCE),
-            *("--spec", pin.to_json(), "--hf-home", str(hf_home)),
-            *("--seed", str(tmp_path / "seed"), "--mode", "seed"),
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    parsed = parse_result(result.stdout)
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert parsed is not None
-    assert parsed["source"] == "seed"
-    assert parsed["repo_type"] == "dataset"
-    copied = hf_home / "hub" / "datasets--org--data" / "snapshots" / pin.revision
-    assert (copied / "main/test.parquet").read_bytes() == files["main/test.parquet"]
 
 
 @pytest.mark.parametrize("setting", POST_TRAINING)
