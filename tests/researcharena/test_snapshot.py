@@ -30,7 +30,7 @@ from researcharena.scoring.snapshot import (
 )
 from researcharena.scoring.submission_store import MODEL_FOLDER
 from tests.researcharena.fake_sandbox import Call, FakeSandbox
-from tests.researcharena.test_agents_record import claude_sample
+from tests.researcharena.logged_samples import claude_sample
 from tests.researcharena.tree_manifest import describe
 
 
