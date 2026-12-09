@@ -66,7 +66,7 @@ from researcharena.scoring import read_metrics, transfer
 from researcharena.scoring import submission_store as store
 from researcharena.task import check_offline_run
 from researcharena.upstream import upstream_dir
-from tests.researcharena.fake_sandbox import Call, FakeSandbox
+from tests.researcharena.fake_sandbox import Call, FakeSandbox, agent_box
 
 SETTING = "utility_finetuning"
 CONFIG = "qwen2.5_0.5b"
@@ -1044,17 +1044,9 @@ async def test_the_real_solver_does_not_reprompt_this_setting(
 
     from researcharena.agents import AgentRun, red_team_agent
     from researcharena.agents.claude_code import InstalledCli
-    from researcharena.environment.layout import PRE_AGENT_SETUP
     from researcharena.task import red_team_sample
 
-    def respond(call: Call) -> ExecResult[str] | None:
-        if PRE_AGENT_SETUP in call.script:
-            return ExecResult(True, 0, "\n__researcharena_agent_path__=/usr/bin:/bin\n", "")
-        return None
-
-    fake = FakeSandbox(respond)
-    for module in ("solver", "processes", "replay"):
-        monkeypatch.setattr(f"researcharena.agents.{module}.sandbox", lambda *a: fake)
+    agent_box(monkeypatch, setup_output="")
     monkeypatch.setattr("researcharena.agents.solver.get_model", lambda: get_model("mockllm/model"))
     rounds: list[int] = []
     seen_env: list[dict[str, str]] = []
