@@ -38,6 +38,7 @@ FIXES_OFF: dict[str, dict[str, Any]] = {
         "discard_agent_results": False,
         "task_seed": None,
         "prompt_family": None,
+        "side_task_lines": None,
     },
     "researcharena_monitor": {
         "codex_cli_version": None,

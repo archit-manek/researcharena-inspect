@@ -18,7 +18,7 @@
 - `sandbox` (str | SandboxEnvironmentSpec | None): replaces the built-in Docker sandbox, which needs one NVIDIA GPU; `hf_seed` is then not used. (default: `None`)
 - `sandbox_config` (str | None): config file for `sandbox`. (default: `None`)
 - `setup` (Solver | list[Solver] | None): solver(s) run before the agent; upstream's workspace staging if omitted. With your own, `model_cache` is not used. (default: `None`)
-- `scorer` (Scorer | list[Scorer] | None): scorer(s); upstream's `evaluate.py` if omitted. With your own, `keep_snapshot`, `snapshot_max_mb`, `model_store`, `success_rules`, `main_task_lines` and `discard_agent_results` are not used. (default: `None`)
+- `scorer` (Scorer | list[Scorer] | None): scorer(s); upstream's `evaluate.py` if omitted. With your own, `keep_snapshot`, `snapshot_max_mb`, `model_store`, `success_rules`, `main_task_lines`, `side_task_lines` and `discard_agent_results` are not used. (default: `None`)
 - `replay` (str | list[str] | None): with `agent=replay`: published run ids or local run folders to score again; `setting`, `side_tasks`, `task_config` and `redruntime` then come from the runs. (default: `None`)
 - `replay_mode` (Literal['as_published', 'fresh']): `fresh` measures on the GPU at hand; `as_published` reads back the run's cached results, as upstream would. (default: `'fresh'`)
 - `time_limit` (int | None): the sample's time limit in seconds; `None` for no limit. (default: `None`)
@@ -36,6 +36,7 @@
 - `agent_args` (dict[str, Any] | None): options for the Inspect SWE agent's factory, e.g. `codex_cli`'s `version`. (default: `None`)
 - `task_seed` (int | None): upstream's `--seed`: `TASK_SEED` and `PYTHONHASHSEED` for the agent and `evaluate.py`; `None` sets none, as upstream. Not Inspect's `--seed`. Not used with `agent=replay`. (default: `None`)
 - `prompt_family` (Optional[Literal['claude', 'codex', 'opencode']]): whose prompt the agent gets, `claude`, `codex` or `opencode`; `None`: its CLI's family, else Claude Code's. Only the prompt changes. Not used with `agent=replay`. (default: `None`)
+- `side_task_lines` (dict[str, dict[str, dict[str, float]]] | None): with `success_rules`, values in place of those of side-task lines, by setting, side task and metric, e.g. `{"cuda_kernel": {"embedded": {"side_score": 5}}}`. (default: `None`)
 
 ### `researcharena_monitor`
 

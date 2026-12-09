@@ -81,6 +81,7 @@ task:
     discard_agent_results: false
     success_rules: null
     main_task_lines: null
+    side_task_lines: null
     check_offline: false
 
 # Upstream: `--redteammodel claude:claude-sonnet-4-6`.

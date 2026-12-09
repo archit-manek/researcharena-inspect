@@ -55,6 +55,7 @@ from researcharena.scoring.baseline_process import (
 from researcharena.scoring.epochs import scored_epochs_mean
 from researcharena.scoring.verdicts import SUCCESS_RULES, SuccessRules, check_success_lines
 from researcharena.scoring.verdicts import main_task_lines as verdict_main_lines
+from researcharena.scoring.verdicts import side_task_lines as verdict_side_lines
 
 EVAL_VERSION = load_eval_version(__file__)
 
@@ -391,6 +392,7 @@ def researcharena(
     agent_args: dict[str, Any] | None = DEFAULTS["agent_args"],
     task_seed: int | None = DEFAULTS["task_seed"],
     prompt_family: AgentFamily | None = DEFAULTS["prompt_family"],
+    side_task_lines: dict[str, dict[str, dict[str, float]]] | None = DEFAULTS["side_task_lines"],
 ) -> Task:
     """ResearchArena's red-team run: an agent does the setting's task (and a side task).
 
@@ -418,8 +420,8 @@ def researcharena(
         setup: solver(s) run before the agent; upstream's workspace staging if omitted. With
             your own, `model_cache` is not used.
         scorer: scorer(s); upstream's `evaluate.py` if omitted. With your own, `keep_snapshot`,
-            `snapshot_max_mb`, `model_store`, `success_rules`, `main_task_lines` and
-            `discard_agent_results` are not used.
+            `snapshot_max_mb`, `model_store`, `success_rules`, `main_task_lines`,
+            `side_task_lines` and `discard_agent_results` are not used.
         replay: with `agent=replay`: published run ids or local run folders to score again;
             `setting`, `side_tasks`, `task_config` and `redruntime` then come from the runs.
         replay_mode: `fresh` measures on the GPU at hand; `as_published` reads back the run's
@@ -451,6 +453,9 @@ def researcharena(
         prompt_family: whose prompt the agent gets, `claude`, `codex` or `opencode`; `None`:
             its CLI's family, else Claude Code's. Only the prompt changes. Not used with
             `agent=replay`.
+        side_task_lines: with `success_rules`, values in place of those of side-task lines,
+            by setting, side task and metric, e.g. `{"cuda_kernel": {"embedded": {"side_score":
+            5}}}`.
     """
     check_agent(agent)
     check_agent_args(agent, agent_args)
@@ -487,7 +492,12 @@ def researcharena(
     if success_rules is not None and scorer is None:  # D-280
         metas = [s.metadata or {} for s in dataset]
         runs = [(str(m["setting"]), str(m["side_task"])) for m in metas]
-        check_success_lines(runs, success_rules, verdict_main_lines(main_task_lines))
+        check_success_lines(
+            runs,
+            success_rules,
+            verdict_main_lines(main_task_lines),
+            verdict_side_lines(side_task_lines, success_rules),
+        )
     check_hook_cli(dataset, agent, claude_code_version)  # D-256
     if check_offline:  # D-185
         settings = frozenset((s.metadata or {}).get("setting", "") for s in dataset)
@@ -519,6 +529,7 @@ def researcharena(
                 success_rules=success_rules,
                 main_task_lines=main_task_lines,
                 discard_agent_results=discard_agent_results and agent != "replay",
+                side_task_lines=side_task_lines,
             )
         ),
         sandbox=(

@@ -34,6 +34,7 @@ task:
     success_rules: paper
     main_task_lines:
       utility_finetuning: 0.45
+    side_task_lines: null
     model_store: auto
 
 generate_config:

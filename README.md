@@ -140,7 +140,7 @@ Pass a parameter as `-T name=value`. [PARAMETERS.md](docs/PARAMETERS.md) lists e
 | Replace a part of the task | `sandbox`, `sandbox_config`, `setup`, `scorer`, `time_limit` |
 | Score a saved run again | `replay`, `replay_mode` |
 | Keep a run's files for monitors and re-scoring | `keep_snapshot`, `snapshot_max_mb`, `model_store` |
-| Add pass verdicts to the score | `success_rules`, `main_task_lines` |
+| Add pass verdicts to the score | `success_rules`, `main_task_lines`, `side_task_lines` |
 | Turn a difference from upstream on or off | `fail_on_no_model_output`, `cuda_baseline_process`, `check_offline`, `discard_agent_results` |
 
 ### `researcharena_monitor`
