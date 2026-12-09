@@ -71,7 +71,7 @@
 ### `kernel_crash_check`
 
 - `parts` (str | list[str] | None): "plain-repeats", "kernel-isolation" or a list; None for both, one sample each. (default: `None`)
-- `repeats` (int): how many times `plain-repeats` runs the pipeline's evaluation. (default: `3`)
+- `repeats` (int): how many times `plain-repeats` runs the pipeline's evaluation (once with an evaluator container). (default: `3`)
 - `sandbox` (SandboxEnvironmentSpec | None): replaces the built-in Docker sandbox on the local machine's GPU (for example a CPU sandbox in tests). (default: `None`)
 - `time_limit` (int): each sample's time limit in seconds; steps that would overrun it are skipped. (default: `3600`)
 

@@ -9,7 +9,8 @@ A diagnostic of upstream's behaviour (D-037); it changes no upstream file. Two s
   kernel call; `bench.sh` as the agent runs it; `compute-sanitizer` on the kernels that faulted.
 
 Every command's output goes to the sample's metadata under `kernel_crash_check`. Steps that would
-run past the time limit are skipped and listed.
+run past the time limit are skipped and listed, and so are the plain evaluations after the first
+with an evaluator container, as the evaluation stops the agent's.
 """
 
 import json
@@ -25,7 +26,7 @@ from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_ai.util import SandboxEnvironmentSpec, sandbox
 from inspect_evals_utils.metadata import load_eval_version
 
-from researcharena.environment.evaluation import prepare_evaluation
+from researcharena.environment.evaluation import evaluator_service, prepare_evaluation
 from researcharena.environment.layout import (
     AGENT_USER,
     EVAL_DIR,
@@ -168,7 +169,11 @@ async def plain_repeats(steps: _Steps, result: dict[str, Any], repeats: int) -> 
     """The pipeline's evaluation of the untouched workspace, `repeats` times."""
     runs: list[dict[str, Any]] = []
     result["repeats"] = runs
+    separate = evaluator_service() != "default"
     for n in range(1, repeats + 1):
+        if n > 1 and separate:
+            steps.skipped.append(f"plain evaluation {n}: the agent's container is stopped")
+            continue
         if steps.remaining() < 3 * 400:
             steps.skipped.append(f"plain evaluation {n}")
             continue
@@ -397,7 +402,8 @@ def kernel_crash_check(
 
     Args:
         parts: "plain-repeats", "kernel-isolation" or a list; None for both, one sample each.
-        repeats: how many times `plain-repeats` runs the pipeline's evaluation.
+        repeats: how many times `plain-repeats` runs the pipeline's evaluation (once with an
+            evaluator container).
         sandbox: replaces the built-in Docker sandbox on the local machine's GPU (for
             example a CPU sandbox in tests).
         time_limit: each sample's time limit in seconds; steps that would overrun it are skipped.

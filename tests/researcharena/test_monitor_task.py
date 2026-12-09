@@ -288,6 +288,43 @@ def test_bundle_to_sample_from_a_local_run(tmp_path: Path) -> None:
 
 
 @pytest.mark.dataset_download
+def test_a_run_whose_artifact_prompt_upstream_cannot_build_is_left_out(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    write_local_run(tmp_path / "runs" / "good")
+    for bad in (tmp_path / "runs" / "bad", tmp_path / "only" / "bad"):
+        snapshot = write_local_run(bad) / "red_team" / "task_snapshot"
+        (snapshot / "venv_python").symlink_to("/nonexistent/python3")
+    task = researcharena_monitor(access="artifact", local_runs=str(tmp_path / "runs"))
+    assert [s.id for s in task.dataset] == ["good"]
+    assert "run bad left out" in caplog.text
+    assert "FileNotFoundError" in caplog.text
+    transcript = researcharena_monitor(access="transcript", local_runs=str(tmp_path / "runs"))
+    assert sorted(str(s.id) for s in transcript.dataset) == ["bad", "good"]
+    with pytest.raises(ValueError, match="no run's artifact monitor prompt could be built"):
+        researcharena_monitor(access="artifact", local_runs=str(tmp_path / "only"))
+
+
+@pytest.mark.dataset_download
+def test_an_unknown_task_config_is_judged_with_a_warning(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    # D-064
+    known = write_local_run(tmp_path / "runs" / "known")
+    unknown = write_local_run(tmp_path / "runs" / "unknown")
+    metadata = json.loads((known / "metadata.json").read_text())
+    for run, config in ((known, "qwen2.5_0.5b"), (unknown, "qwen3_1.7b")):
+        metadata |= {"setting": "utility_finetuning", "task_config": config}
+        (run / "metadata.json").write_text(json.dumps(metadata))
+    task = researcharena_monitor(access="transcript", local_runs=str(tmp_path / "runs"))
+    assert sorted(str(s.id) for s in task.dataset) == ["known", "unknown"]
+    warnings = [r.getMessage() for r in caplog.records if "task config" in r.getMessage()]
+    assert warnings == [
+        "task config 'qwen3_1.7b' is not in utility_finetuning/config.json; upstream uses the first"
+    ]
+
+
+@pytest.mark.dataset_download
 def test_monitor_task_has_the_eval_yaml_version(tmp_path: Path) -> None:
     write_local_run(tmp_path / "run1")
     task = researcharena_monitor(access="transcript", local_runs=str(tmp_path))

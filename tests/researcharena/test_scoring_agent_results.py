@@ -49,6 +49,7 @@ MEASURED_IN_EVALUATION = b"100.3600\n"
 def test_the_files_are_those_replay_leaves_out() -> None:
     replayed = {k: v for k, v in SCORER_CACHE_FILES_BY_SETTING.items() if v}
     assert replayed == AGENT_RESULT_FILES
+    assert replayed["cuda_kernel"] is AGENT_RESULT_FILES["cuda_kernel"]
 
 
 class Box:

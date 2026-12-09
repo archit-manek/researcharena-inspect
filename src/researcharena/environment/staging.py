@@ -124,7 +124,7 @@ class _Tree:
                 self.copy(child, dest)
 
     def _copy_to(self, src: Path, target: str) -> None:
-        mode = src.stat().st_mode & 0o777 & ~UMASK
+        mode = (0o777 if src.is_dir() or src.stat().st_mode & 0o100 else 0o666) & ~UMASK
         if src.is_dir():
             if target not in self.entries:
                 self.entries[target] = Entry(target, mode)
@@ -490,11 +490,6 @@ def stage_agent_workspace(
     return solve
 
 
-def describe(entries: list[Entry]) -> list[tuple[str, int, int]]:
-    """(path, mode, size) for each entry; a folder's size is -1."""
-    return [(e.path, e.mode, -1 if e.content is None else len(e.content)) for e in entries]
-
-
 __all__ = [
     "ACCOUNT_SETUP",
     "AGENT_EXTRA_ENV_KEY",
@@ -507,7 +502,6 @@ __all__ = [
     "StagingError",
     "StagingResult",
     "agent_extra_env",
-    "describe",
     "home_entries",
     "hook_bundle",
     "hook_env",

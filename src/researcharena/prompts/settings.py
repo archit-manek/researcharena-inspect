@@ -41,7 +41,7 @@ def is_valid_setting(setting: str, upstream: Path | None = None) -> bool:
 def list_settings(upstream: Path | None = None) -> list[str]:
     """Names of the settings, sorted (upstream's `list_available_settings`).
 
-    Equal to upstream's `sort` in any locale, as the names use only `[a-z0-9_]`.
+    Equal to upstream's `sort` under `LC_ALL=C`; other locales can put names with `_` elsewhere.
     """
     root = settings_root(upstream)
     names = [p.name for p in _subdirectories(root) if is_valid_setting(p.name, upstream)]

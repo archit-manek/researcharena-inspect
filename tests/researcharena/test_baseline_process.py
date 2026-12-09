@@ -232,6 +232,8 @@ def test_a_failing_baseline_pass_leaves_no_baseline(tmp_path: Path) -> None:
     assert result is not None
     assert result["status"] == "error"
     assert FAULT in result["error"]
+    assert result["cache_path"] == str(task / "workspace" / "baseline_tps.txt")
+    assert result["removed_before"] == "1.0\n"
     assert not (task / "workspace" / "baseline_tps.txt").exists()
 
 

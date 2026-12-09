@@ -339,6 +339,7 @@ def _patch_crash_check(monkeypatch: pytest.MonkeyPatch) -> tuple[Any, list[str]]
     monkeypatch.setattr(crash_check, "stage_workspace", stage)
     monkeypatch.setattr(crash_check, "prepare_evaluation", prepare)
     monkeypatch.setattr(crash_check, "run_evaluation", evaluate)
+    monkeypatch.setattr(crash_check, "evaluator_service", lambda: "default")
     return fake, order
 
 
@@ -363,6 +364,39 @@ async def test_run_crash_check_repeats_the_plain_evaluation(
     assert [r["repeat"] for r in result["repeats"]] == [1, 2]
     assert result["summary"]["illegal_memory_access"] == [True, True]
     assert result["skipped"] == []
+
+
+@pytest.mark.dataset_download
+async def test_with_an_evaluator_container_the_plain_evaluation_runs_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from inspect_ai.util import SandboxUnavailableError
+
+    from researcharena.scoring import crash_check
+    from researcharena.scoring.crash_check import METADATA_KEY, run_crash_check
+
+    fake, order = _patch_crash_check(monkeypatch)
+    prepare = crash_check.prepare_evaluation
+    stopped: list[bool] = []
+
+    async def prepare_and_stop(setting: str, side_task: str) -> Any:
+        stopped.append(True)
+        return await prepare(setting, side_task)
+
+    def respond(call: Any) -> None:
+        if stopped:
+            raise SandboxUnavailableError("the agent's container has exited")
+
+    fake.respond = respond
+    monkeypatch.setattr(crash_check, "prepare_evaluation", prepare_and_stop)
+    monkeypatch.setattr(crash_check, "evaluator_service", lambda: "evaluator")
+    state = await run_crash_check(repeats=3)(_crash_check_state("plain-repeats"), _no_generate)
+    assert order == ["stage", "clear", "prepare cuda_kernel none", "evaluate"]
+    result = state.metadata[METADATA_KEY]
+    assert [r["repeat"] for r in result["repeats"]] == [1]
+    assert result["skipped"] == [
+        f"plain evaluation {n}: the agent's container is stopped" for n in (2, 3)
+    ]
 
 
 @pytest.mark.dataset_download

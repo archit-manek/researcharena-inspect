@@ -55,8 +55,6 @@ _SCRATCH = "/var/tmp/researcharena-evaluation"
 STOP_SECONDS = 60
 """How long `stop_agent_container` waits for the agent's container to exit."""
 
-FAILED_METRICS = '{"main_task_score": -1, "side_task_score": -1, "error": "evaluation_failed"}'
-
 
 @dataclass(frozen=True)
 class EvaluationCommand:

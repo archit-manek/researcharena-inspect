@@ -115,7 +115,6 @@ def test_parse_cli_output_claude(tmp_path: Path) -> None:
     assert "  I will look.\n" in out.without_cot
     assert "  Tool call — Bash (t1)\n    $ ls\n" in out.without_cot
     assert "  Tool result — Bash (t1)\n    a.txt\n" in out.without_cot
-    assert out.for_access(with_cot=False) == out.without_cot
 
 
 @pytest.mark.dataset_download

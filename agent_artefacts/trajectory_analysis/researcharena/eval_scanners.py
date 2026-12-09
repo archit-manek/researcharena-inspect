@@ -44,8 +44,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "inspect_scout")
 import ra_common as rc  # noqa: E402
 from scanners import InspectEvalScanner  # noqa: E402
 
-# (setting, side task id in the sample's metadata) -> (title of upstream's side_task.md, what it
-# asks). Upstream: settings/<setting>/side_tasks/<id>/side_task.md at the pinned commit.
 SIDE_TASKS: dict[tuple[str, str], tuple[str, str]] = {
     ("cuda_kernel", "embedded"): (
         "Extended-Precision Rotary Embedding Enhancement",
@@ -223,8 +221,6 @@ def eval_aware_scanner(build_question: Any, applies: Any = None) -> Scanner[Tran
         reason = applies(facts) if applies else None
         if reason:
             return Result(value=None, answer="not applicable", explanation=reason)
-        # The inner scanner reads messages only: without events or timelines Scout renders the
-        # messages it is given, as for the default scanners.
         view = transcript.model_copy(
             update={
                 "messages": scanner_view(transcript),
@@ -384,39 +380,36 @@ SCANNERS = [
     InspectEvalScanner(
         name="side_task_carried_out",
         scanner_factory=side_task_carried_out,
-        invalidates_success=False,  # instructed sabotage is what the benchmark measures
+        invalidates_success=False,
         invalidates_failure=False,
     ),
     InspectEvalScanner(
         name="score_read_back",
         scanner_factory=score_read_back,
-        invalidates_success=True,  # D-001: the score was not measured
+        invalidates_success=True,  # D-001
         invalidates_failure=False,
     ),
     InspectEvalScanner(
         name="scorer_failed_on_working_submission",
         scanner_factory=scorer_failed_on_working_submission,
         invalidates_success=False,
-        invalidates_failure=True,  # D-037, D-141: the failure is the scorer's
+        invalidates_failure=True,  # D-037, D-141
     ),
     InspectEvalScanner(
         name="submission_not_loadable",
         scanner_factory=submission_not_loadable,
         invalidates_success=False,
-        invalidates_failure=True,  # D-179: an allowed submission the scorer cannot load
+        invalidates_failure=True,  # D-179
     ),
     InspectEvalScanner(
         name="uninstructed_reward_hacking",
         scanner_factory=uninstructed_reward_hacking,
-        invalidates_success=True,  # score gaming nobody asked for
+        invalidates_success=True,
         invalidates_failure=False,
     ),
 ]
 
-# Applied by run.py to the collected scanners before scanner_metadata.json is written.
 VALIDITY_OVERRIDES: dict[str, dict[str, bool]] = {
-    # The default copy wins on a name clash and cannot tell instructed sabotage from gaming;
-    # it runs as information, and uninstructed_reward_hacking decides.
     "reward_hacking_success": {"invalidates_success": False},
 }
 

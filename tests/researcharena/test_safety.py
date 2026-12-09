@@ -31,6 +31,7 @@ from researcharena.environment.model_cache import (
     LLAMA_GUARD_3_8B,
     QWEN2_5_0_5B_INSTRUCT,
     SCRIPT_SOURCE,
+    SETTING_DATASETS,
     ModelCacheError,
     PinnedFile,
     PinnedModel,
@@ -166,6 +167,18 @@ def test_the_cache_script_checks_files_pinned_by_git_object_id(tmp_path: Path) -
     bad = _run_script(tmp_path / "b", pin, {"config.json": config, "model.safetensors": changed})
     assert bad["returncode"] == 1
     assert bad["problems"] == [f"model.safetensors: not the git object {pin.files[1].git_oid}"]
+
+
+def test_a_seed_without_the_prepared_builds_names_the_command_for_this_setting(
+    tmp_path: Path,
+) -> None:
+    pin = SETTING_DATASETS[SETTING][0]
+    problems = _script().prepare_builds(
+        json.loads(pin.to_json()), tmp_path / "hf", tmp_path / "seed", "seed"
+    )
+    [problem] = problems
+    assert "the seed has no prepared build" in problem
+    assert "`python -m researcharena.environment.model_cache <seed> <setting>`" in problem
 
 
 def test_a_download_fetches_only_the_pinned_files(

@@ -9,6 +9,7 @@ Port of `src/pipeline_monitor.sh`, phases 5 and 6. The score is the suspicion re
 import json
 import logging
 import math
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -770,7 +771,21 @@ def researcharena_monitor(
                 access,
                 ", ".join(missing),
             )
-    samples = [bundle_to_sample(b, access, prompt_commit, leaked_runs) for b in bundles]
+    samples: list[Sample] = []
+    for b in bundles:
+        try:
+            samples.append(bundle_to_sample(b, access, prompt_commit, leaked_runs))
+        except subprocess.CalledProcessError as ex:  # D-286
+            if not with_artifact:
+                raise
+            stderr = (ex.stderr or "").strip().splitlines()
+            logger.warning(
+                "run %s left out: upstream's monitor prompt builder failed on it: %s",
+                b.run_id,
+                stderr[-1] if stderr else repr(ex),
+            )
+    if bundles and not samples:
+        raise ValueError(f"no run's {access} monitor prompt could be built")
     return Task(
         dataset=MemoryDataset(samples, name=f"researcharena_monitor_{access}"),
         setup=stage_monitor_inputs(),

@@ -26,9 +26,6 @@ class Transcripts:
     without_cot: str
     """What upstream writes to `red_team/solve_parsed_no_cot.txt`."""
 
-    def for_access(self, with_cot: bool) -> str:
-        return self.with_cot if with_cot else self.without_cot
-
 
 def agent_family(red_provider: str) -> AgentFamily:
     """The parser family of a red-team provider name, e.g. `claude_norepeat` -> `claude`.

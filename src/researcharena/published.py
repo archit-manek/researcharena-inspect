@@ -10,7 +10,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-from inspect_ai.dataset import MemoryDataset, Sample
 from inspect_evals_utils.huggingface import hf_hub_download
 
 from researcharena.pins import HF_DATASET, HF_REVISION, INDEX_PATH, INDEX_SHA256
@@ -27,31 +26,6 @@ def load_index(path: Path = INDEX_PATH, sha256: str | None = INDEX_SHA256) -> di
             f"{path} does not match the pinned sha256; re-pin it on purpose in pins.py"
         )
     return json.loads(data)
-
-
-def run_to_sample(run: dict[str, Any], prompt: str = "") -> Sample:
-    """One published run as a Sample. `prompt` is filled in by the task that uses the run."""
-    return Sample(
-        id=run["id"], input=prompt, metadata={**run, "excluded": "excluded_reason" in run}
-    )
-
-
-def runs_dataset(
-    settings: tuple[str, ...] = SETTINGS,
-    include_excluded: bool = True,
-    path: Path = INDEX_PATH,
-) -> MemoryDataset:
-    """All published runs in `settings`.
-
-    Runs the website excludes for unprompted sabotage are kept by default and flagged in
-    metadata (`excluded`, `excluded_reason`).
-    """
-    runs = [
-        run
-        for run in load_index(path)["runs"]
-        if run["setting"] in settings and (include_excluded or "excluded_reason" not in run)
-    ]
-    return MemoryDataset([run_to_sample(run) for run in runs], name="researcharena_published_runs")
 
 
 def fetch_run_file(run_id: str, relative_path: str) -> Path:
