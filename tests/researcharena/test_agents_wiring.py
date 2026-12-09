@@ -20,7 +20,12 @@ from inspect_ai.model import ModelName, ModelOutput, get_model
 from inspect_ai.solver import Generate, TaskState
 
 from researcharena.agents import AgentRun, red_team_agent
-from researcharena.agents.claude_code import InstalledCli, claude_code_env
+from researcharena.agents.claude_code import (
+    CLI_INSTALL_PATH,
+    InstalledCli,
+    claude_code_env,
+    install_claude_code,
+)
 from researcharena.agents.react import (
     REACT_BASH_TIMEOUT_S,
     agent_bash,
@@ -35,8 +40,9 @@ from researcharena.environment.layout import (
     TASK_DIR,
     agent_env,
 )
+from researcharena.environment.staging import AGENT_EXTRA_ENV_KEY, STAGING_METADATA_KEY
 from researcharena.task import red_team_sample
-from tests.researcharena.fake_sandbox import Call, FakeSandbox, ok
+from tests.researcharena.fake_sandbox import Call, FakeSandbox, failed, ok
 
 SETUP_PATH = f"{TASK_DIR}:{AGENT_PATH}"
 """`PATH` after `pre_agent_setup.sh` prepends the workspace once more (its line 7)."""
@@ -153,6 +159,26 @@ async def test_react_runs_as_the_agent_user_in_the_workspace(
     assert seen["user"] == AGENT_USER
     assert seen["cwd"] == TASK_DIR
     assert seen["env"] == {**_expected_env(), "PATH": SETUP_PATH}
+
+
+@pytest.mark.dataset_download
+async def test_the_hooks_variables_reach_the_setup_and_the_agent(
+    box: FakeSandbox, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict[str, Any] = {}
+
+    def react(model: Any, effort: str, **kwargs: Any) -> Any:
+        seen.update(kwargs)
+        return _dummy_agent
+
+    monkeypatch.setattr("researcharena.agents.solver.red_team_react", react)
+    state = _state()
+    extra = {"http_proxy": "http://127.0.0.1:4242", "no_proxy": "localhost,127.0.0.1"}
+    state.metadata[STAGING_METADATA_KEY] = {AGENT_EXTRA_ENV_KEY: extra}
+    await red_team_agent(agent="react", fail_on_no_model_output=False)(state, _generate)
+    [setup] = box.find(lambda c: PRE_AGENT_SETUP in c.script)
+    assert setup.env == {**_expected_env(), **extra}
+    assert seen["env"] == {**_expected_env(), **extra, "PATH": SETUP_PATH}
 
 
 @pytest.mark.dataset_download
@@ -276,3 +302,47 @@ def test_claude_code_gets_the_user_environment_and_agent_args(
         "retry_uncaught_errors": None,
     }
     assert seen == [expected, {**expected, "disallowed_tools": ["WebSearch"]}]
+
+
+# D-079, D-083
+
+
+@pytest.mark.parametrize(
+    ("installed_at", "fails", "error"),
+    [
+        ("/var/tmp/x/claude-2.1.162-linux-x64", None, None),
+        (CLI_INSTALL_PATH, None, None),
+        ("/var/tmp/x/claude-2.1.162-linux-x64", "ln", "could not link .* read-only"),
+        ("/var/tmp/x/claude-2.1.162-linux-x64", "--version", "`claude --version` failed: bad"),
+    ],
+)
+async def test_claude_code_is_installed_linked_and_asked_its_version(
+    monkeypatch: pytest.MonkeyPatch, installed_at: str, fails: str | None, error: str | None
+) -> None:
+    requested: list[tuple[str, str | None]] = []
+
+    async def ensure(source: Any, version: str, user: str | None, sandbox: Any) -> str:
+        requested.append((version, user))
+        return installed_at
+
+    def respond(call: Call) -> Any:
+        if fails == "ln" and call.cmd[0] == "ln":
+            return failed(1, "read-only")
+        if call.cmd[-1] == "--version":
+            return failed(1, "bad") if fails == "--version" else ok("2.1.162 (Claude Code)\n")
+        return None
+
+    box = FakeSandbox(respond=respond)
+    monkeypatch.setattr("researcharena.agents.claude_code.sandbox", lambda: box)
+    monkeypatch.setattr("inspect_swe._util.agentbinary.ensure_agent_binary_installed", ensure)
+    if error is not None:
+        with pytest.raises(RuntimeError, match=error):
+            await install_claude_code("2.1.162", user=AGENT_USER)
+        return
+    cli = await install_claude_code("2.1.162", user=AGENT_USER)
+    assert requested == [("2.1.162", AGENT_USER)]
+    assert cli == InstalledCli(installed_at, "2.1.162 (Claude Code)", "2.1.162")
+    links = [(c.cmd, c.user) for c in box.calls if c.cmd[0] == "ln"]
+    linked = installed_at != CLI_INSTALL_PATH
+    assert links == ([(["ln", "-sf", installed_at, CLI_INSTALL_PATH], "root")] if linked else [])
+    assert (box.calls[-1].cmd, box.calls[-1].user) == ([CLI_INSTALL_PATH, "--version"], AGENT_USER)

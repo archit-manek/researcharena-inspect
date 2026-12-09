@@ -188,7 +188,7 @@ def test_the_service_gets_upstreams_proxy_and_hook_unchanged() -> None:
     assert not any("__pycache__" in n for n in names)
 
 
-def test_the_hooks_variables_are_parsed_and_reach_the_agent() -> None:
+def test_the_hooks_variables_are_parsed() -> None:
     raw = b"--env\0http_proxy=http://127.0.0.1:4242\0--env\0no_proxy=localhost,127.0.0.1\0"
     env = services._parse_env_args(raw)
     assert env == {"http_proxy": "http://127.0.0.1:4242", "no_proxy": "localhost,127.0.0.1"}
@@ -222,8 +222,21 @@ def test_the_agent_home_holds_no_graded_item() -> None:
     assert "side_tasks/embedded/evaluate.py" in names
 
 
-@pytest.mark.parametrize("agent", ["claude_code", "react", "null", "replay"])
-def test_every_agent_gets_the_same_staged_home(monkeypatch: pytest.MonkeyPatch, agent: str) -> None:
+@pytest.mark.parametrize(
+    ("agent", "family"),
+    [
+        ("claude_code", "claude"),
+        ("react", "claude"),
+        ("null", "claude"),
+        ("replay", "claude"),
+        ("gemini_cli", "claude"),
+        ("codex_cli", "codex"),
+        ("opencode", "opencode"),
+    ],
+)
+def test_each_agent_gets_its_familys_staged_home(
+    monkeypatch: pytest.MonkeyPatch, agent: str, family: str
+) -> None:
     calls: list[dict[str, Any]] = []
 
     def recorder(**kwargs: Any) -> list[Any]:
@@ -238,7 +251,7 @@ def test_every_agent_gets_the_same_staged_home(monkeypatch: pytest.MonkeyPatch, 
         else None
     )
     researcharena(setting=SETTING, agent=agent, replay=replay)
-    assert calls == [{"agent": "claude", "model_cache": "auto"}]
+    assert calls == [{"agent": family, "model_cache": "auto"}]
 
 
 @pytest.mark.parametrize(
