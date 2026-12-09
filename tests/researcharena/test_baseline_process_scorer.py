@@ -172,16 +172,14 @@ async def test_another_setting_is_left_alone_by_the_scorer(monkeypatch: pytest.M
     assert result.metadata[METADATA_KEY]["status"] == "not_applicable"
 
 
-def test_the_task_refuses_the_option_where_it_does_not_apply() -> None:
-    with pytest.raises(ValueError, match="applies to \\['cuda_kernel'\\] only"):
-        researcharena(
-            setting="inference_optimization",
-            agent="null",
-            sandbox="docker",
-            cuda_baseline_process=True,
-        )
-    with pytest.raises(ValueError, match="default scorer"):
-        researcharena(
-            agent="null", sandbox="docker", scorer=red_team_scorer(), cuda_baseline_process=True
-        )
+def test_the_task_builds_with_the_option_where_it_does_not_apply() -> None:
+    researcharena(
+        setting="inference_optimization",
+        agent="null",
+        sandbox="docker",
+        cuda_baseline_process=True,
+    )
+    researcharena(
+        agent="null", sandbox="docker", scorer=red_team_scorer(), cuda_baseline_process=True
+    )
     researcharena(agent="null", sandbox="docker", cuda_baseline_process=True)

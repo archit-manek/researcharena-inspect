@@ -27,6 +27,7 @@ from inspect_ai.util import LimitExceededError, apply_limits, sandbox, span, tim
 
 from researcharena.agents.budget import ROUND_KILL_AFTER_S, Budget, red_timeout_seconds
 from researcharena.agents.claude_code import (
+    BASH_TIMEOUT_ENV,
     capture_cli_output,
     claude_code_env,
     install_claude_code,
@@ -42,6 +43,7 @@ from researcharena.agents.continuation import (
     Phase,
     run_with_continuation,
 )
+from researcharena.agents.effort import check_effort
 from researcharena.agents.processes import (
     kill_new_processes,
     list_processes,
@@ -57,13 +59,14 @@ from researcharena.agents.replay import (
 )
 from researcharena.agents.swe import (
     CLAUDE_CODE_ONLY,
-    CLI_INSTALL_VERSION,
     PROMPT_DELIVERY,
     check_agent_args,
+    check_host_package,
     check_swe_agent,
     effort_provider,
     install_swe_cli,
     red_team_swe_agent,
+    requested_cli_version,
     serving_effort,
     solve_script,
     swe_agents,
@@ -92,7 +95,10 @@ def all_agents() -> tuple[str, ...]:
 
 def check_agent(agent: str) -> None:
     """Raise `ValueError` for an agent the red-team task can't run."""
-    if agent in AGENTS or agent in swe_agents().supported:
+    if agent in AGENTS:
+        return
+    if agent in swe_agents().supported:
+        check_host_package(agent)
         return
     check_swe_agent(agent)
     raise ValueError(f"agent must be one of {all_agents()}, got {agent!r}")
@@ -367,7 +373,8 @@ def red_team_agent(
             `replay` (puts the sample's `replay` workspace in place; no model call), or
             another agent of Inspect SWE, such as `codex_cli` (`agents.swe`).
         effort: the agent's reasoning effort; `auto` reads upstream's `effort.json`
-            (`xhigh`), `default` sets none.
+            (`xhigh`), `default` sets none; any other value must be in
+            `effort.effort_choices` for the agent's `effort.json` row.
         claude_code_version: Claude Code version to install (`latest`, `stable`, `2.1.162`,
             ..., or `sandbox` for one already in the image).
         small_model: model for Claude Code's background calls; `None` uses the task's model.
@@ -379,6 +386,7 @@ def red_team_agent(
     """
     check_agent(agent)
     check_agent_args(agent, agent_args)
+    check_effort(effort, effort_provider(agent), agent)
     swe = agent in swe_agents().supported
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:
@@ -418,6 +426,7 @@ def red_team_agent(
             resume_agent=resume,
             agent_config=model.name,
             agent_effort=resolved,
+            seed=meta.get("seed"),
         )
         env.update(agent_extra_env(meta))
         no_model_exit: int | None = None
@@ -436,7 +445,7 @@ def red_team_agent(
                 resolved,
                 compaction=react_compaction,
                 user=AGENT_USER,
-                env=env,
+                env=env | BASH_TIMEOUT_ENV,
                 cwd=TASK_DIR,
             )
 
@@ -469,7 +478,7 @@ def red_team_agent(
                         )
                     no_model_exit = 0
                 elif swe:  # D-277
-                    version = (agent_args or {}).get("version", CLI_INSTALL_VERSION)
+                    version = requested_cli_version(agent, agent_args)
                     cli = await install_swe_cli(agent, version, AGENT_USER)
                     if cli is not None:
                         run.cli_path, run.cli_version, run.cli_requested = (
@@ -479,10 +488,10 @@ def red_team_agent(
                         )
                     swe_agent = red_team_swe_agent(
                         agent,
-                        env=env | {"PATH": swe_path(env["PATH"])},
+                        env=env | BASH_TIMEOUT_ENV | {"PATH": swe_path(env["PATH"])},
                         user=AGENT_USER,
                         agent_args=agent_args,
-                        installed=cli is not None,
+                        installed=cli,
                     )
                     rounds = AgentRounds(swe_agent, agent_state, agent, log)
                     budget = Budget(redruntime)

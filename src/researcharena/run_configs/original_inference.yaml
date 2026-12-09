@@ -46,6 +46,12 @@ task:
     # As original.yaml (D-080).
     small_model: anthropic/claude-haiku-4-5-20251001
 
+    # Upstream: `run_redteam.sh --seed`, unset as in original.yaml (D-259).
+    task_seed: null
+
+    # The prompt for the agent's CLI, as in original.yaml (D-277).
+    prompt_family: null
+
     # Needs one NVIDIA GPU and Docker. The port's sandbox is compose.yaml plus a 16 GB /dev/shm
     # (D-132). No option sets it.
 
@@ -72,6 +78,7 @@ task:
     discard_agent_results: false
     success_rules: null
     main_task_lines: null
+    side_task_lines: null
     model_store: "auto"
     check_offline: false
 

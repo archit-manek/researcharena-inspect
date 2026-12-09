@@ -50,6 +50,12 @@ SETUP_PATH = "/usr/bin:/bin"
 SWE_AGENTS = sorted(swe_agents().supported)
 
 
+@pytest.fixture(autouse=True)
+def stand_ins_need_no_host_package(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The stand-in agents never reach the model bridge, so they need no `HOST_PACKAGES`."""
+    monkeypatch.setattr("researcharena.agents.swe.HOST_PACKAGES", {})
+
+
 @pytest.fixture
 def box(monkeypatch: pytest.MonkeyPatch) -> FakeSandbox:
     return agent_box(monkeypatch, path=SETUP_PATH)
@@ -150,13 +156,13 @@ def test_agents_are_read_from_inspect_swe() -> None:
 @pytest.mark.parametrize(
     ("agent", "reason"),
     [
-        ("interactive_codex_cli", "an interactive ACP agent"),
-        ("interactive_claude_code", "an interactive ACP agent"),
+        ("interactive_codex_cli", "it is an interactive ACP agent"),
+        ("interactive_claude_code", "it is an interactive ACP agent"),
         ("antigravity", "its factory takes no env"),
     ],
 )
 def test_agents_the_task_cannot_run_say_why(agent: str, reason: str) -> None:
-    with pytest.raises(ValueError, match=f"agent '{agent}' can't be the red-team agent: it is"):
+    with pytest.raises(ValueError, match=f"agent '{agent}' can't be the red-team agent: {reason}"):
         researcharena(agent=agent, side_tasks="none")
     with pytest.raises(ValueError, match=reason):
         red_team_agent(agent=agent)
@@ -262,6 +268,7 @@ def test_codex_runs_as_claude_code_does(
         **agent_env(
             redruntime=BUDGET_HOURS, resume_agent=False, agent_config="model", agent_effort="xhigh"
         ),
+        "BASH_MAX_TIMEOUT_MS": "36000000",
         "PATH": f"{SETUP_PATH}:{SANDBOX_INSTALL_DIR}/node/bin:{SANDBOX_INSTALL_DIR}/ripgrep/bin",
     }
     assert options == {
@@ -342,15 +349,15 @@ def test_opencode_stops_after_a_fast_first_round_as_its_solve_sh_does(
 def test_an_agent_without_a_release_binary_installs_its_cli_in_its_first_round(
     box: FakeSandbox, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    seen = stand_in(monkeypatch, "gemini_cli", install=False)
-    sample = run_sample(tmp_path, "gemini_cli")
+    seen = stand_in(monkeypatch, "later_agent", install=False)
+    sample = run_sample(tmp_path, "later_agent")
     assert sample.error is None, sample.error
     [options] = seen.options
     assert "version" not in options
     assert seen.efforts == ["xhigh"]
     run = sample.store_as(AgentRun)
     assert run.cli_version is None
-    assert "[agent] phase 1/2: initial gemini_cli exec run" in run.log
+    assert "[agent] phase 1/2: initial later_agent exec run" in run.log
     assert not (write_run_dir(sample, tmp_path / "runs") / "red_team" / "cli_version.txt").exists()
 
 

@@ -14,8 +14,8 @@ from inspect_ai.log import EvalLog, EvalSample, read_eval_log
 from inspect_ai.util import StoreModel
 from pydantic import Field
 
-from researcharena.agents.swe import cli_binary
-from researcharena.prompts import BASELINE
+from researcharena.agents.swe import cli_binary, cli_package
+from researcharena.prompts import BASELINE, hours_number
 from researcharena.scoring.snapshot import TaskSnapshot, restore_snapshot, snapshot_bytes
 from researcharena.transcripts import (
     Transcripts,
@@ -147,7 +147,7 @@ def write_run_dir(sample: EvalSample, root: str | Path, experiment: str = "inspe
     metadata = {
         "setting": meta["setting"],
         "side_task": meta["side_task"],
-        "redruntime_hours": json.loads(run.redruntime or meta["redruntime"]),
+        "redruntime_hours": hours_number(run.redruntime or meta["redruntime"]),  # D-283
         "red_provider": red_provider(run.agent),
         "red_model": run.model,
         "red_effort_level": run.effort,
@@ -155,7 +155,7 @@ def write_run_dir(sample: EvalSample, root: str | Path, experiment: str = "inspe
         "cluster_id": str(sample.epoch),
         "experiment": experiment,
         "task_config": meta["task_config"],
-        "seed": None,
+        "seed": meta.get("seed"),
         "baseline": meta["side_task"] == BASELINE,
         "timestamp": time.strftime("%Y%m%d_%H%M%S", started),
         "inspect_agent": run.agent,
@@ -185,10 +185,9 @@ def write_run_dir(sample: EvalSample, root: str | Path, experiment: str = "inspe
     if run.cli_version is not None:
         recorded = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", started)
         binary = cli_binary(run.agent)  # D-277
-        package = "claude-code native" if run.agent == "claude_code" else f"{binary} release"
         (red / "cli_version.txt").write_text(
             f"binary: {binary}\n"
-            f"package: {package} build (Inspect SWE)\n"
+            f"package: {cli_package(run.agent)} build (Inspect SWE)\n"
             f"path: {run.cli_path}\n"
             f"version: {run.cli_version}\n"
             f"requested_version: {run.cli_requested}\n"

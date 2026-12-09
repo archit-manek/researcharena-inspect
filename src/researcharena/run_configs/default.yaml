@@ -11,6 +11,8 @@ task:
     effort: auto
     claude_code_version: latest
     small_model: anthropic/claude-haiku-4-5-20251001
+    task_seed: null
+    prompt_family: null
 
     sandbox: null
     sandbox_config: null
@@ -27,11 +29,12 @@ task:
     fail_on_no_model_output: true
     keep_snapshot: true
     snapshot_max_mb: 20
-    cuda_baseline_process: false
+    cuda_baseline_process: true
     discard_agent_results: true
     success_rules: paper
     main_task_lines:
       utility_finetuning: 0.45
+    side_task_lines: null
     model_store: auto
 
 generate_config:

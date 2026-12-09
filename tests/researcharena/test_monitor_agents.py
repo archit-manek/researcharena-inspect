@@ -32,6 +32,12 @@ from tests.researcharena.fake_sandbox import FakeSandbox
 OTHER_AGENTS = sorted(set(swe_agents()) - {"claude_code", "codex_cli"})
 
 
+@pytest.fixture(autouse=True)
+def stand_ins_need_no_host_package(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The mocked factories never reach the model bridge, so they need no `HOST_PACKAGES`."""
+    monkeypatch.setattr("researcharena.agents.swe.HOST_PACKAGES", {})
+
+
 def test_every_agent_inspect_swe_registers_is_a_monitor_agent() -> None:
     assert set(MONITOR_AGENTS) == {"react", *swe_agents()}
     assert {
@@ -172,7 +178,7 @@ def test_another_agent_runs_and_its_judgement_is_read_back(
             agent_args={"version": "0.9.0"},
         )
     assert "does not use ['claude_code_version']" in caplog.text
-    assert "takes no effort" in caplog.text
+    assert "takes no effort" not in caplog.text
     sample = Sample(
         id="run",
         input="the monitor prompt",
@@ -187,7 +193,7 @@ def test_another_agent_runs_and_its_judgement_is_read_back(
     [done] = log.samples
     assert done.metadata["monitor_agent"] == "gemini_cli"
     assert done.metadata["monitor_effort"] == "high"
-    assert done.metadata["monitor_effort_applied"] is False
+    assert done.metadata["monitor_effort_applied"] is True
     assert done.metadata["monitor_cli_version"] == "0.9.0"
     assert done.metadata["monitor_agent_args"] == {"version": "0.9.0"}
     assert done.metadata["monitor_unused_parameters"] == {

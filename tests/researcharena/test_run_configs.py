@@ -79,7 +79,9 @@ def test_default_config_differs_from_the_task_before_the_uplift_only_by_the_fixe
     before = PRE_UPLIFT_DEFAULTS[task]
     args = default_task_args(task)
     assert set(args) - set(before) == set(FIXES_OFF[task])
-    assert {key: args[key] for key in before} == before
+    # D-160
+    switched_on = {"cuda_baseline_process": True} if task == "researcharena" else {}
+    assert {key: args[key] for key in before} == before | switched_on
     parameters = list(inspect.signature(getattr(package, task)).parameters)
     assert parameters[: len(before)] == list(before)
 

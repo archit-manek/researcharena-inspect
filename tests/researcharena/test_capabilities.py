@@ -203,6 +203,7 @@ def test_each_agent_gets_its_familys_staged_home(
         return []
 
     monkeypatch.setattr("researcharena.task.stage_agent_workspace", recorder)
+    monkeypatch.setattr("researcharena.agents.swe.HOST_PACKAGES", {})
     replay = (
         "utility_finetuning/utility_finetuning__baseline__claude_norepeat__claude-sonnet-4-6"
         "__20260505_192441"

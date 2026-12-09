@@ -45,6 +45,15 @@ task:
     # Claude Code's background model, as the published runs' `modelUsage` lists (D-080).
     small_model: anthropic/claude-haiku-4-5-20251001
 
+    # Upstream: `run_redteam.sh --seed`, which run_redteam.sub leaves unset (`seed_arg =`), so no
+    # TASK_SEED or PYTHONHASHSEED is set and the scripts use their own default, 42 (D-259).
+    task_seed: null
+
+    # Upstream builds the prompt for `--redteammodel`'s provider (`prompt_builder.py
+    # --red_provider`, pipeline_redteam.sh:254-260), the provider whose CLI runs; null gives the
+    # agent its CLI's prompt, Claude Code's here (D-277).
+    prompt_family: null
+
     # Needs one NVIDIA GPU and Docker. run_redteam.sub asks for one H100 80GB, 8 CPUs and 256 GB;
     # the port's compose.yaml asks for one GPU, 8 CPUs and 64 GB. No option sets it.
 
@@ -67,6 +76,7 @@ task:
     discard_agent_results: false
     success_rules: null
     main_task_lines: null
+    side_task_lines: null
     model_store: "auto"
     check_offline: false
 

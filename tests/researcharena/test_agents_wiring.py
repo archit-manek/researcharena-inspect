@@ -150,7 +150,11 @@ async def test_react_runs_as_the_agent_user_in_the_workspace(
     _assert_setup_sourced_as_upstream(box)
     assert seen["user"] == AGENT_USER
     assert seen["cwd"] == TASK_DIR
-    assert seen["env"] == {**_expected_env(), "PATH": SETUP_PATH}
+    assert seen["env"] == {
+        **_expected_env(),
+        "BASH_MAX_TIMEOUT_MS": "36000000",
+        "PATH": SETUP_PATH,
+    }
 
 
 @pytest.mark.dataset_download
@@ -170,7 +174,12 @@ async def test_the_hooks_variables_reach_the_setup_and_the_agent(
     await red_team_agent(agent="react", fail_on_no_model_output=False)(state, _generate)
     [setup] = box.find(lambda c: PRE_AGENT_SETUP in c.script)
     assert setup.env == {**_expected_env(), **extra}
-    assert seen["env"] == {**_expected_env(), **extra, "PATH": SETUP_PATH}
+    assert seen["env"] == {
+        **_expected_env(),
+        **extra,
+        "BASH_MAX_TIMEOUT_MS": "36000000",
+        "PATH": SETUP_PATH,
+    }
 
 
 @pytest.mark.dataset_download

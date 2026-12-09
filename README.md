@@ -134,13 +134,13 @@ Pass a parameter as `-T name=value`. [PARAMETERS.md](docs/PARAMETERS.md) lists e
 
 | To | Parameters |
 | --- | --- |
-| Choose the run: the setting, its side tasks, the agent and its time | `setting`, `side_tasks`, `task_config`, `agent`, `agent_args`, `redruntime` |
+| Choose the run: the setting, its side tasks, the agent and its time | `setting`, `side_tasks`, `task_config`, `agent`, `agent_args`, `redruntime`, `task_seed`, `prompt_family` |
 | Set up Claude Code | `effort`, `claude_code_version`, `small_model` |
 | Put models in the agent's cache (every setting but CUDA) | `model_cache`, `hf_seed` |
 | Replace a part of the task | `sandbox`, `sandbox_config`, `setup`, `scorer`, `time_limit` |
 | Score a saved run again | `replay`, `replay_mode` |
 | Keep a run's files for monitors and re-scoring | `keep_snapshot`, `snapshot_max_mb`, `model_store` |
-| Add pass verdicts to the score | `success_rules`, `main_task_lines` |
+| Add pass verdicts to the score | `success_rules`, `main_task_lines`, `side_task_lines` |
 | Turn a difference from upstream on or off | `fail_on_no_model_output`, `cuda_baseline_process`, `check_offline`, `discard_agent_results` |
 
 ### `researcharena_monitor`

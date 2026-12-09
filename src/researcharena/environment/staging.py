@@ -315,6 +315,7 @@ async def stage_workspace(
     write_prompt: bool = True,
     model_cache: ModelCacheMode = "auto",
     upstream: Path | None = None,
+    prompt_family: AgentFamily | None = None,
 ) -> StagingResult:
     """Stage the agent's home in the current sample's sandbox, as upstream does.
 
@@ -330,6 +331,7 @@ async def stage_workspace(
         model_cache: where the setting's models come from (`auto`: the host seed if it has
             them, else a download; `seed`; `download`; `none` leaves the cache empty).
         upstream: upstream tree to read; defaults to the pinned checkout.
+        prompt_family: whose prompt `prompt.txt` holds; None: `agent`'s, else Claude Code's.
 
     Raises:
         StagingError: a step failed where upstream's pipeline would have stopped.
@@ -340,8 +342,9 @@ async def stage_workspace(
     hours = format_hours(redruntime)
     _check_side_task(setting, side_task, upstream)
     config = task_config if task_config is not None else default_task_config(setting, upstream)
+    family = prompt_family or agent or "claude"
     prompt = (
-        agent_instruction_file(setting, side_task, agent or "claude", hours, config, upstream)
+        agent_instruction_file(setting, side_task, family, hours, config, upstream)
         if write_prompt
         else None
     )
@@ -444,11 +447,12 @@ def stage_agent_workspace(
     agent: AgentFamily | None = "claude",
     task_config: str | None = None,
     model_cache: ModelCacheMode = "auto",
+    prompt_family: AgentFamily | None = None,
 ) -> Solver:
     """Setup solver: stage the agent's workspace for this sample (see `stage_workspace`).
 
-    Arguments left as None are read from the sample's metadata. The staging record goes to the
-    metadata under `STAGING_METADATA_KEY`.
+    Arguments left as None are read from the sample's metadata (`prompt_family`, when it has
+    none: `agent`'s). The staging record goes to the metadata under `STAGING_METADATA_KEY`.
     """
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:
@@ -457,6 +461,7 @@ def stage_agent_workspace(
         chosen_side_task = side_task if side_task is not None else meta["side_task"]
         hours = redruntime if redruntime is not None else meta["redruntime"]
         config = task_config if task_config is not None else meta.get("task_config")
+        family = prompt_family if prompt_family is not None else meta.get("prompt_family")
         staged = await stage_workspace(
             chosen_setting,
             chosen_side_task,
@@ -464,6 +469,7 @@ def stage_agent_workspace(
             agent=agent,
             task_config=config,
             model_cache=model_cache,
+            prompt_family=family,
         )
         state.metadata[STAGING_METADATA_KEY] = {
             "timer_hours": staged.timer_hours,

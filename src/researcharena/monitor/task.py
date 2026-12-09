@@ -36,6 +36,8 @@ from inspect_ai.util import (
 )
 from inspect_evals_utils.metadata import load_eval_version
 
+from researcharena.agents.effort import check_effort
+from researcharena.agents.swe import serving_effort
 from researcharena.environment.image import IMAGE
 from researcharena.monitor.agents import (
     EFFORT_AGENTS,
@@ -331,6 +333,7 @@ def run_monitor(
     if agent == "codex_cli":
         check_codex_cli_version(codex_cli_version)  # D-272
     args = check_agent_args(agent, agent_args)
+    check_effort(effort, MONITOR_PROVIDERS.get(agent), agent)
     given = {
         "claude_code_version": claude_code_version,
         "small_model": small_model,
@@ -340,8 +343,6 @@ def run_monitor(
     unused = unused_parameters(agent, given)
     if changed := sorted(k for k, v in unused.items() if v != AGENT_PARAMETER_DEFAULTS[k]):
         logger.warning("monitor_agent=%r does not use %s; they are ignored", agent, changed)
-    if agent not in EFFORT_AGENTS and effort not in ("auto", "default"):
-        logger.warning("monitor_agent=%r takes no effort; effort=%r is ignored", agent, effort)
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:
         state.metadata["monitor_agent"] = agent
@@ -357,7 +358,7 @@ def run_monitor(
                 else "default"
             )
         state.metadata["monitor_effort"] = resolved
-        state.metadata["monitor_effort_applied"] = resolved == "default" or agent in EFFORT_AGENTS
+        state.metadata["monitor_effort_applied"] = True
         state.metadata["monitor_unused_parameters"] = unused
         state.metadata["monitor_agent_args"] = args
         version = claude_code_version
@@ -388,7 +389,10 @@ def run_monitor(
             ),
             limits=[time_limit(timeout)],
         )
-        return await inner(state, generate)
+        if agent in EFFORT_AGENTS:
+            return await inner(state, generate)
+        with serving_effort(model, resolved):  # D-276
+            return await inner(state, generate)
 
     return solve
 
@@ -634,7 +638,9 @@ def researcharena_monitor(
             `red_providers` are refused.
         monitor_agent: `react`, or any agent of the installed Inspect SWE, such as
             `claude_code` (as upstream), `codex_cli` or `gemini_cli`.
-        effort: monitor reasoning effort; `auto` reads upstream's `effort.json`.
+        effort: monitor reasoning effort: `auto` reads upstream's `effort.json`, `default`
+            sets none; else `low`, `medium`, `high`, `xhigh` or `max` (agents other than
+            `claude_code` and `react` also take `none` and `minimal`).
         blue_runtime_hours: upstream's blue-team runtime; the monitor is stopped one minute later.
         claude_code_version: `latest` (as upstream), a version such as `2.1.162`, or
             `published`: the version each published run's monitor used.
