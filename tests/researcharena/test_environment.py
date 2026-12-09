@@ -43,6 +43,7 @@ from researcharena.environment import (
 )
 from researcharena.environment.check import environment_check
 from researcharena.environment.evaluation import EvaluationCommand, evaluator_side_task
+from researcharena.environment.sandbox import GPU_SANDBOX
 from researcharena.environment.staging import hook_env, pre_agent_hooks, tar_entries
 from researcharena.pins import UPSTREAM_COMMIT
 from researcharena.prompts import agent_instruction_file
@@ -82,8 +83,8 @@ def test_compose_asks_for_one_gpu() -> None:
 
 
 def test_sandbox_spec() -> None:
-    assert sandbox_spec(evaluator=False) == SandboxEnvironmentSpec("docker", str(COMPOSE_FILE))
-    assert sandbox_spec().type == "docker"
+    assert sandbox_spec(evaluator=False) == SandboxEnvironmentSpec(GPU_SANDBOX, str(COMPOSE_FILE))
+    assert sandbox_spec().type == GPU_SANDBOX
 
 
 def test_sandbox_spec_has_no_backend() -> None:
@@ -338,7 +339,7 @@ def test_image_check_parses_upstreams_requirements() -> None:
 
 def test_environment_check_task_builds_without_a_gpu() -> None:
     task = environment_check()
-    assert task.sandbox == SandboxEnvironmentSpec("docker", str(COMPOSE_FILE))
+    assert task.sandbox == SandboxEnvironmentSpec(GPU_SANDBOX, str(COMPOSE_FILE))
     assert task.time_limit == 3600
     for removed in ("backend", "gpu", "sandbox_start_timeout"):
         assert removed not in inspect.signature(environment_check).parameters

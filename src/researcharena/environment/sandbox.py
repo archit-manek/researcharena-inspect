@@ -6,6 +6,9 @@ Upstream asks its cluster for one H100, 8 CPUs and 64 GB (`run.sub`) or 256 GB
 whose servers or scorers run vLLM and whose agents may train with PyTorch data loaders, get
 `vllm_compose` (D-130, D-132). A custom `sandbox` with no `evaluator` service scores in the
 agent's container instead (D-093).
+
+D-282: the sandbox's type is `GPU_SANDBOX`, Inspect's Docker sandbox with one sandbox at a time
+by default, so that samples take the machine's one GPU in turn whatever `--max-samples` is.
 """
 
 from pathlib import Path
@@ -17,6 +20,10 @@ from inspect_ai.util import (
     ComposeService,
     ComposeVolumeMount,
     SandboxEnvironmentSpec,
+    sandboxenv,
+)
+from inspect_ai.util._sandbox.docker.docker import (  # inspect-evals-lint: ignore[private_api_imports] -- Inspect does not export its Docker sandbox class
+    DockerSandboxEnvironment,
 )
 
 from researcharena.environment.layout import EVAL_DIR, EVALUATOR_SERVICE, HF_HOME
@@ -25,6 +32,25 @@ from researcharena.environment.services import SERVICE_NAME, setting_has_hooks
 
 _HERE = Path(__file__).parent
 COMPOSE_FILE: Final = _HERE / "compose.yaml"
+
+GPU_SANDBOX: Final = "researcharena_docker"
+"""Type name of the built-in sandbox (`OneGpuDockerSandbox`)."""
+
+
+@sandboxenv(name=GPU_SANDBOX)
+class OneGpuDockerSandbox(DockerSandboxEnvironment):
+    """Inspect's Docker sandbox, one at a time unless `--max-sandboxes` says otherwise (D-282).
+
+    Every sample needs the machine's one GPU (`compose.yaml` asks Docker for one), and the main
+    scores are speed measurements. Inspect holds a sandbox type's limit from before a sample's
+    sandbox starts until it is scored and cleaned up, across the tasks of a run, and the wait is
+    not part of the sample's time limit.
+    """
+
+    @classmethod
+    def default_concurrency(cls) -> int | None:
+        return 1
+
 
 VLLM_SHM_SIZE: Final = "16gb"
 """`/dev/shm` for a sandbox that runs vLLM (D-132). Docker's default is 64 MB; vLLM's Docker
@@ -140,9 +166,9 @@ def sandbox_spec(
     elif hooks or offline or evaluator:
         config = _load_compose()
     else:
-        return SandboxEnvironmentSpec("docker", str(COMPOSE_FILE))
+        return SandboxEnvironmentSpec(GPU_SANDBOX, str(COMPOSE_FILE))
     if evaluator:
         config = with_evaluator(config)  # D-093
     if hooks:
         config = with_hook_service(config)
-    return SandboxEnvironmentSpec("docker", without_network(config) if offline else config)
+    return SandboxEnvironmentSpec(GPU_SANDBOX, without_network(config) if offline else config)

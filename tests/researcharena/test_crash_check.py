@@ -12,7 +12,7 @@ import pytest
 from inspect_ai.solver import Generate
 from inspect_ai.util import SandboxEnvironmentSpec
 
-from researcharena.environment.sandbox import COMPOSE_FILE
+from researcharena.environment.sandbox import COMPOSE_FILE, GPU_SANDBOX
 from researcharena.scoring.crash_check import (
     PARTS,
     bench_result,
@@ -140,7 +140,7 @@ def test_task_has_one_sample_per_part() -> None:
     task = kernel_crash_check()
     assert [s.id for s in task.dataset] == list(PARTS)
     assert task.time_limit == 3600
-    assert task.sandbox == SandboxEnvironmentSpec("docker", str(COMPOSE_FILE))
+    assert task.sandbox == SandboxEnvironmentSpec(GPU_SANDBOX, str(COMPOSE_FILE))
     assert [s.id for s in kernel_crash_check(parts="kernel-isolation").dataset] == [
         "kernel-isolation"
     ]

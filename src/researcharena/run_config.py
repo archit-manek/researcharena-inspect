@@ -2,7 +2,7 @@
 
 Each file is the one source of its task's defaults: the task's signature reads them from here, so
 a plain run and `inspect eval --run-config` with the file build the same task. The files'
-`eval_config` is not the task's: a plain run is one sample at a time only with `--max-samples 1`.
+`eval_config` is not the task's; the built-in sandbox runs one sample at a time without it (D-282).
 """
 
 from copy import deepcopy
