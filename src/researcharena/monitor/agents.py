@@ -155,8 +155,9 @@ def check_agent_args(name: str, agent_args: Mapping[str, Any] | None) -> dict[st
     """`monitor_agent_args` as a dict, refused if the factory does not take a key.
 
     Raises:
-        ValueError: an unknown agent, a key the factory does not take, a key of
-            `REFUSED_ARGS`, a key the task sets from one of its own parameters, or an agent of
+        ValueError: an unknown agent, an agent whose factory takes no `cwd` (it could not run
+            in the staged folder), a key the factory does not take, a key of `REFUSED_ARGS`, a
+            key the task sets from one of its own parameters, or an agent of
             `NO_TOOLS_OF_ITS_OWN` that is given none.
     """
     factory = agent_factory(name)
@@ -165,6 +166,11 @@ def check_agent_args(name: str, agent_args: Mapping[str, Any] | None) -> dict[st
     named = {
         key for key, p in parameters.items() if p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)
     }
+    if name != "react" and "cwd" not in named:
+        raise ValueError(
+            f"monitor_agent={name!r} can't be the monitor: its factory takes no cwd, so it can't "
+            f"run in the staged folder, {SANDBOX_TASK_DIR}"
+        )
     if unknown := sorted(set(args) - named):
         raise ValueError(f"monitor_agent_args: {name} takes no {unknown}; it takes {sorted(named)}")
     for key, reason in REFUSED_ARGS.items():
@@ -215,8 +221,8 @@ def monitor_agent(
     `small_model` takes Claude Code's own background calls; `None` sends them to `model`.
     `codex_model_config` overrides the `--model` slug Inspect SWE derives from the model (for
     tests with a mock model only: the slug picks Codex's prompt, tools and reasoning settings).
-    `agent_args` go to the agent's factory (`check_agent_args`). The agents not in
-    `EFFORT_AGENTS` get no effort.
+    `agent_args` go to the agent's factory (`check_agent_args`); for Claude Code, an `env`
+    there adds to `CLAUDE_CODE_ENV`. The agents not in `EFFORT_AGENTS` get no effort.
     """
     args = check_agent_args(name, agent_args)
     reasoning_effort = None if effort == "default" else effort
@@ -231,6 +237,8 @@ def monitor_agent(
             "env": CLAUDE_CODE_ENV,
             "haiku_model": small_model,
         }
+        if "env" in args:
+            args = {**args, "env": {**CLAUDE_CODE_ENV, **(args["env"] or {})}}
         return claude_code(**(settings | args))
     if name == "codex_cli":
         from inspect_swe import codex_cli
