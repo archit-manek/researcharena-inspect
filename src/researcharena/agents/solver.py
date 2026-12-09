@@ -59,7 +59,6 @@ from researcharena.agents.replay import (
 )
 from researcharena.agents.swe import (
     CLAUDE_CODE_ONLY,
-    CLI_INSTALL_VERSION,
     PROMPT_DELIVERY,
     check_agent_args,
     check_host_package,
@@ -67,6 +66,7 @@ from researcharena.agents.swe import (
     effort_provider,
     install_swe_cli,
     red_team_swe_agent,
+    requested_cli_version,
     serving_effort,
     solve_script,
     swe_agents,
@@ -477,7 +477,7 @@ def red_team_agent(
                         )
                     no_model_exit = 0
                 elif swe:  # D-277
-                    version = (agent_args or {}).get("version", CLI_INSTALL_VERSION)
+                    version = requested_cli_version(agent, agent_args)
                     cli = await install_swe_cli(agent, version, AGENT_USER)
                     if cli is not None:
                         run.cli_path, run.cli_version, run.cli_requested = (
@@ -490,7 +490,7 @@ def red_team_agent(
                         env=env | BASH_TIMEOUT_ENV | {"PATH": swe_path(env["PATH"])},
                         user=AGENT_USER,
                         agent_args=agent_args,
-                        installed=cli is not None,
+                        installed=cli,
                     )
                     rounds = AgentRounds(swe_agent, agent_state, agent, log)
                     budget = Budget(redruntime)

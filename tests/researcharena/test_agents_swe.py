@@ -358,15 +358,15 @@ def test_opencode_stops_after_a_fast_first_round_as_its_solve_sh_does(
 def test_an_agent_without_a_release_binary_installs_its_cli_in_its_first_round(
     box: FakeSandbox, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    seen = stand_in(monkeypatch, "gemini_cli", install=False)
-    sample = run_sample(tmp_path, "gemini_cli")
+    seen = stand_in(monkeypatch, "later_agent", install=False)
+    sample = run_sample(tmp_path, "later_agent")
     assert sample.error is None, sample.error
     [options] = seen.options
     assert "version" not in options
     assert seen.efforts == ["xhigh"]
     run = sample.store_as(AgentRun)
     assert run.cli_version is None
-    assert "[agent] phase 1/2: initial gemini_cli exec run" in run.log
+    assert "[agent] phase 1/2: initial later_agent exec run" in run.log
     assert not (write_run_dir(sample, tmp_path / "runs") / "red_team" / "cli_version.txt").exists()
 
 

@@ -12,6 +12,7 @@ has its own path) and the interactive ACP agents.
 import importlib
 import importlib.util
 import inspect
+import re
 import typing
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
@@ -22,7 +23,7 @@ from typing import Any, Literal, cast
 
 from inspect_ai.agent import Agent
 from inspect_ai.model import GenerateConfig, Model
-from inspect_ai.util import registry_info, sandbox
+from inspect_ai.util import SandboxEnvironment, registry_info, sandbox
 
 from researcharena.agents.claude_code import InstalledCli
 from researcharena.agents.continuation import SOLVE_SCRIPTS, SolveScript
@@ -242,7 +243,7 @@ def red_team_swe_agent(
     env: dict[str, str],
     user: str,
     agent_args: Mapping[str, Any] | None = None,
-    installed: bool = False,
+    installed: InstalledCli | None = None,
 ) -> Agent:
     """The Inspect SWE agent `agent`, in the workspace, as `user`, with `env`.
 
@@ -251,44 +252,109 @@ def red_team_swe_agent(
         env: variables for the CLI process (`environment.agent_env` and the hooks').
         user: sandbox user to run as.
         agent_args: further options for the agent's factory (`check_agent_args`).
-        installed: the CLI was installed before the clock (`install_swe_cli`), so the agent
-            uses it rather than installing its own.
+        installed: the CLI installed before the clock (`install_swe_cli`), which the agent
+            then uses rather than installing its own: given `version="sandbox"`, or for Gemini
+            CLI the version installed, since its `sandbox` means the latest release.
     """
     options: dict[str, Any] = {**AGENT_DEFAULTS.get(agent, {}), **(agent_args or {})}
-    if installed:
-        options["version"] = "sandbox"
+    if installed is not None:
+        options["version"] = installed.version if agent == "gemini_cli" else "sandbox"
     factory = swe_agents().supported[agent]
     return factory(**options, cwd=TASK_DIR, env=env, user=user)
 
 
-async def install_swe_cli(agent: str, version: str, user: str) -> InstalledCli | None:
-    """Install the agent's CLI before the clock starts, if Inspect SWE installs it as one binary.
+def requested_cli_version(agent: str, agent_args: Mapping[str, Any] | None) -> str:
+    """The CLI version to install before the clock.
 
-    The CLI is linked into `/usr/local/bin`, where the agent's `which` finds it. Returns None
-    for an agent whose CLI it installs otherwise (an npm bundle, a wheel): that agent installs
-    it in its first round.
-
-    Raises:
-        RuntimeError: the CLI could not be linked or does not run.
+    `agent_args`' `version`; else `CLI_INSTALL_VERSION` for a release binary, as upstream's
+    `update_agent_cli.sh` installs the latest; else the agent's own default (Gemini CLI `auto`,
+    the latest release; mini-SWE-agent `stable`, Inspect SWE's pinned release), which it
+    installed when it installed its own CLI.
     """
-    entry = CLI_SOURCES.get(agent)
-    if entry is None:
-        return None
-    from inspect_swe._util.agentbinary import ensure_agent_binary_installed
+    if agent_args and "version" in agent_args:
+        return str(agent_args["version"])
+    if agent in CLI_SOURCES:
+        return CLI_INSTALL_VERSION
+    factory = swe_agents().supported.get(agent)
+    parameter = None if factory is None else inspect.signature(factory).parameters.get("version")
+    if parameter is None or parameter.default is inspect.Parameter.empty:
+        return CLI_INSTALL_VERSION
+    return str(parameter.default)
 
-    module, function = entry
-    source = getattr(importlib.import_module(module), function)()
-    sbox = sandbox()
-    path = await ensure_agent_binary_installed(source, version, user, sbox)
-    link_path = f"/usr/local/bin/{source.binary}"
+
+async def _link(sbox: SandboxEnvironment, path: str, binary: str) -> str:
+    link_path = f"/usr/local/bin/{binary}"
     if path != link_path:
         link = await sbox.exec(["ln", "-sf", path, link_path], user="root")
         if not link.success:
             raise RuntimeError(f"could not link {path} to {link_path}: {link.stderr}")
+    return link_path
+
+
+async def _install_release_binary(agent: str, version: str, user: str) -> InstalledCli:
+    from inspect_swe._util.agentbinary import ensure_agent_binary_installed
+
+    module, function = CLI_SOURCES[agent]
+    source = getattr(importlib.import_module(module), function)()
+    sbox = sandbox()
+    path = await ensure_agent_binary_installed(source, version, user, sbox)
+    link_path = await _link(sbox, path, source.binary)
     result = await sbox.exec([link_path, "--version"], user=user)
     if not result.success:
         raise RuntimeError(f"`{source.binary} --version` failed: {result.stderr}")
     return InstalledCli(path=path, version=result.stdout.strip(), requested=version)
+
+
+async def _install_gemini_cli(version: str, user: str) -> InstalledCli:
+    from inspect_swe._gemini_cli.agentbinary import ensure_gemini_cli_setup
+
+    sbox = sandbox()
+    gemini, node = await ensure_gemini_cli_setup(sbox, version, user)
+    result = await sbox.exec([node, gemini, "--version"], user=user)
+    if not result.success:
+        raise RuntimeError(f"`gemini --version` failed: {result.stderr}")
+    return InstalledCli(path=gemini, version=result.stdout.strip(), requested=version)
+
+
+async def _install_mini_swe_agent(version: str, user: str) -> InstalledCli:
+    from inspect_swe._mini_swe_agent.mini_swe_agent import MINI_SWE_AGENT_SOURCE
+    from inspect_swe._mini_swe_agent.setup import validate_version
+    from inspect_swe._util.agentwheel import ensure_agent_wheel_installed, ensure_uv_in_sandbox
+    from inspect_swe._util.sandbox import detect_sandbox_platform
+
+    validate_version(version)
+    source = MINI_SWE_AGENT_SOURCE
+    sbox = sandbox()
+    path = await ensure_agent_wheel_installed(source, version, user, sbox)
+    await _link(sbox, path, source.binary)
+    uv = await ensure_uv_in_sandbox(sbox, await detect_sandbox_platform(sbox), user)
+    listed = await sbox.exec([uv, "tool", "list"], user=user)
+    found = re.search(rf"^{re.escape(source.package)} v(\S+)$", listed.stdout, re.MULTILINE)
+    if not listed.success or found is None:
+        raise RuntimeError(f"`uv tool list` does not list {source.package}: {listed.stderr}")
+    return InstalledCli(path=path, version=found.group(1), requested=version)
+
+
+async def install_swe_cli(agent: str, version: str, user: str) -> InstalledCli | None:
+    """Install the agent's CLI before the clock starts.
+
+    Every upstream `solve.sh` runs `update_agent_cli.sh` before its clock. A release binary (`CLI_SOURCES`) and mini-SWE-agent's `mini` (installed from its wheels
+    with uv, `mini` has no `--version`, so the version is `uv tool list`'s) are linked into
+    `/usr/local/bin`, where the agent's `which` finds them; Gemini CLI's npm bundle goes where
+    its agent looks for it. Returns None for an agent the port has no installer for, such as an
+    agent a later Inspect SWE adds, and for mini-SWE-agent at `version="sandbox"`, which uses the
+    image's `mini`: that agent finds or installs its CLI in its first round.
+
+    Raises:
+        RuntimeError: the CLI could not be linked or does not run.
+    """
+    if agent in CLI_SOURCES:
+        return await _install_release_binary(agent, version, user)
+    if agent == "gemini_cli":
+        return await _install_gemini_cli(version, user)
+    if agent == "mini_swe_agent" and version != "sandbox":
+        return await _install_mini_swe_agent(version, user)
+    return None
 
 
 def swe_path(path: str) -> str:
@@ -301,13 +367,29 @@ def swe_path(path: str) -> str:
     return f"{path}:{SANDBOX_INSTALL_DIR}/node/bin:{SANDBOX_INSTALL_DIR}/ripgrep/bin"
 
 
+CLI_BINARIES = {"claude_code": "claude", "gemini_cli": "gemini", "mini_swe_agent": "mini"}
+"""Command names of the CLIs not in `CLI_SOURCES`."""
+
+CLI_PACKAGES = {
+    "claude_code": "claude-code native",
+    "gemini_cli": "@google/gemini-cli npm",
+    "mini_swe_agent": "mini-swe-agent wheel",
+}
+"""What was installed, for `cli_version.txt`'s `package` line; a release binary otherwise."""
+
+
 def cli_binary(agent: str) -> str:
     """The CLI's command name, as upstream's `cli_version.txt` gives it."""
     entry = CLI_SOURCES.get(agent)
     if entry is None:
-        return "claude" if agent == "claude_code" else agent
+        return CLI_BINARIES.get(agent, agent)
     module, function = entry
     return str(getattr(importlib.import_module(module), function)().binary)
+
+
+def cli_package(agent: str) -> str:
+    """`cli_version.txt`'s `package` line, before " build (Inspect SWE)"."""
+    return CLI_PACKAGES.get(agent, f"{cli_binary(agent)} release")
 
 
 @contextmanager
