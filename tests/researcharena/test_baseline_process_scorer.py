@@ -55,8 +55,10 @@ def is_kill(c: Call) -> bool:
 async def test_off_runs_upstreams_commands_only(monkeypatch: pytest.MonkeyPatch) -> None:
     runs = []
     for option in (None, False):
-        fake = box(monkeypatch, Gpu(), {DEFAULT_CACHE: b"1.0\n"})
+        gpu = Gpu()
+        fake = box(monkeypatch, gpu, {DEFAULT_CACHE: b"1.0\n"})
         result = await score(option)
+        assert gpu.cache_at_attempt == [b"1.0\n"]
         assert result.metadata is not None
         assert METADATA_KEY not in result.metadata
         assert result.reason is None
@@ -65,13 +67,6 @@ async def test_off_runs_upstreams_commands_only(monkeypatch: pytest.MonkeyPatch)
         assert not any(WORK_DIR in c.script or "baseline" in c.cmd for c in fake.calls)
         runs.append([(c.cmd, c.user, c.cwd, c.env) for c in fake.calls])
     assert runs[0] == runs[1]
-
-
-async def test_off_leaves_the_agents_baseline_for_bench(monkeypatch: pytest.MonkeyPatch) -> None:
-    gpu = Gpu()
-    box(monkeypatch, gpu, {DEFAULT_CACHE: b"1.0\n"})
-    await score(None)
-    assert gpu.cache_at_attempt == [b"1.0\n"]
 
 
 async def test_baseline_runs_alone_before_the_first_attempt(

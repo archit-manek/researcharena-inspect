@@ -4,7 +4,6 @@
 reducer and the metrics go through Inspect as in a real run. No sandbox, no GPU, no paid model.
 """
 
-import math
 from pathlib import Path
 from typing import Any
 
@@ -102,48 +101,31 @@ def test_agreeing_epochs_change_nothing(metrics, scores, metadata) -> None:
 
 
 @pytest.mark.parametrize(
-    ("values", "expected"),
+    ("values", "no_score", "expected"),
     [
-        ([2.0, -1], 2.0),
-        ([2, 4], 3.0),
-        ([-1, -1], NO_SCORE),
-        ([-1.0], NO_SCORE),
-        ([None, None], None),
-        ([None, -1], NO_SCORE),
-        ([None, 3.0], 3.0),
-        ([0.0, -1], 0.0),
-        ([True, False], 0.5),
-        ([False], 0.0),
-        ([float("nan"), 3.0], 3.0),
+        ([2.0, -1], NO_SCORE, 2.0),
+        ([2, 4], NO_SCORE, 3.0),
+        ([-1, -1], NO_SCORE, NO_SCORE),
+        ([-1.0], NO_SCORE, NO_SCORE),
+        ([None, None], NO_SCORE, None),
+        ([None, -1], NO_SCORE, NO_SCORE),
+        ([None, 3.0], NO_SCORE, 3.0),
+        ([0.0, -1], NO_SCORE, 0.0),
+        ([True, False], NO_SCORE, 0.5),
+        ([False], NO_SCORE, 0.0),
+        ([float("nan"), 3.0], NO_SCORE, 3.0),
+        ([float("nan")], NO_SCORE, float("nan")),
+        ([-1, 0.0], None, -0.5),
+        ([-1, None], None, -1.0),
+        ([None, None], None, None),
     ],
 )
-def test_reduce_field(values: list[Any], expected: Any) -> None:
-    result = reduce_field(values)
+def test_reduce_field(values: list[Any], no_score: float | None, expected: Any) -> None:
+    result = reduce_field(values, no_score=no_score)
     if expected is None:
         assert result is None
     else:
-        assert result == pytest.approx(expected)
-
-
-def test_reduce_field_with_no_no_score_counts_minus_one() -> None:
-    assert reduce_field([-1, 0.0], no_score=None) == pytest.approx(-0.5)
-    assert reduce_field([-1, None], no_score=None) == -1.0
-    assert reduce_field([None, None], no_score=None) is None
-
-
-def test_reduce_field_all_nan_stays_unscored() -> None:
-    assert math.isnan(reduce_field([float("nan")]))
-
-
-def test_reduced_score_keeps_each_epochs_value() -> None:
-    reduce = scored_epochs_mean()
-    scores = [Score(value=red(2.0), metadata={"a": 1}), Score(value=red(-1), metadata={"a": 2})]
-    reduced = reduce(scores)
-    assert isinstance(reduced.value, dict)
-    assert reduced.value["main_task_score"] == 2.0
-    assert reduced.metadata == {"a": 1, "epoch_values": [red(2.0), red(-1)]}
-    single = reduce(scores[:1])
-    assert single.metadata == {"a": 1}
+        assert result == pytest.approx(expected, nan_ok=True)
 
 
 def test_reduced_score_describes_an_epoch_that_has_a_score() -> None:
@@ -155,6 +137,7 @@ def test_reduced_score_describes_an_epoch_that_has_a_score() -> None:
     assert reduced.value["main_task_score"] == 10.0
     assert reduced.metadata == {"attempt": "ok", "epoch_values": [red(-1), red(10.0)]}
     assert reduced.reason is None
+    assert reduce([scored]).metadata == {"attempt": "ok"}
     unscored = Score(value=red(float("nan")), metadata={"attempt": "nan"})
     after_nan = reduce([unscored, scored])
     assert isinstance(after_nan.value, dict)
@@ -174,19 +157,6 @@ def test_reduced_score_describes_an_epoch_that_has_a_score() -> None:
     assert reduce([failed]).reason == "scoring_failed"
 
 
-@pytest.mark.dataset_download
-def test_tasks_reduce_epochs_without_no_score(tmp_path: Path) -> None:
-    write_local_run(tmp_path / "run1")
-    for task in (
-        researcharena(side_tasks="none", sandbox="docker"),
-        researcharena_monitor(access="transcript", local_runs=str(tmp_path)),
-    ):
-        assert task.epochs == 1
-        assert task.epochs_reducer is not None
-        [reducer] = task.epochs_reducer
-        assert registry_unqualified_name(reducer) == "scored_epochs_mean"
-
-
 @pytest.mark.parametrize("epochs", [[["C"]], [["C", "I"], ["I", "I"], ["C", "C"]]])
 def test_a_non_numeric_score_reduces_as_inspects_mean(epochs: list[list[str]]) -> None:
     assert run_metrics([accuracy()], epochs, reducer=scored_epochs_mean()) == run_metrics(
@@ -203,11 +173,19 @@ def _always_correct():
 
 
 @pytest.mark.dataset_download
-def test_only_the_built_in_scorer_gets_the_minus_one_rule() -> None:
+def test_only_the_built_in_scorer_gets_the_minus_one_rule(tmp_path: Path) -> None:
     replaced = researcharena(side_tasks="none", sandbox="docker", scorer=_always_correct())
     assert replaced.epochs_reducer is None
-    for given in (red_team_scorer(), [red_team_scorer(), _always_correct()]):
-        task = researcharena(side_tasks="none", sandbox="docker", scorer=given)
+    write_local_run(tmp_path / "run1")
+    for task in (
+        researcharena(side_tasks="none", sandbox="docker"),
+        researcharena(side_tasks="none", sandbox="docker", scorer=red_team_scorer()),
+        researcharena(
+            side_tasks="none", sandbox="docker", scorer=[red_team_scorer(), _always_correct()]
+        ),
+        researcharena_monitor(access="transcript", local_runs=str(tmp_path)),
+    ):
+        assert task.epochs == 1
         assert task.epochs_reducer is not None
         [reducer] = task.epochs_reducer
         assert registry_unqualified_name(reducer) == "scored_epochs_mean"
