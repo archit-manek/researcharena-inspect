@@ -35,18 +35,14 @@ from inspect_ai.util import sandbox
 
 from researcharena.environment.layout import AGENT_UID, AGENT_USER, TASK_DIR
 from researcharena.environment.staging import UMASK
+from researcharena.scoring.agent_results import AGENT_RESULT_FILES
 from researcharena.scoring.submission_store import MODEL_FOLDER, MODEL_SETTINGS
 from researcharena.scoring.transfer import copy_in
 
 ReplayMode = Literal["as_published", "fresh"]
 REPLAY_MODES: tuple[ReplayMode, ...] = ("as_published", "fresh")
 
-SCORER_CACHE_FILES = (
-    "workspace/final_results.json",
-    "final_results.json",
-    "workspace/last_bench.json",
-    "workspace/baseline_tps.txt",
-)
+SCORER_CACHE_FILES = AGENT_RESULT_FILES["cuda_kernel"]
 """Files `cuda_kernel`'s `evaluate.py` (`:33-37`) and `bench.py` (`:190-194`) read as earlier
 results."""
 
