@@ -378,8 +378,9 @@ def researcharena(
         agent: `claude_code` (as upstream), `react`, `null` (does nothing), `replay`
             (scores a saved workspace) or another Inspect SWE agent, such as `codex_cli`.
         redruntime: the agent's time budget in hours, as upstream's `--redruntime`.
-        effort: the agent's reasoning effort; `auto` reads upstream's `effort.json`,
-            `default` sets none.
+        effort: the agent's reasoning effort: `auto` reads upstream's `effort.json`,
+            `default` sets none; else `low`, `medium`, `high`, `xhigh` or `max` (`codex_cli`
+            and `opencode` also take `none` and `minimal`).
         claude_code_version: `latest` (as upstream), `stable` or a version such as `2.1.162`.
         small_model: model for Claude Code's background calls; `None` uses the task's model.
         sandbox: replaces the built-in Docker sandbox, which needs one NVIDIA GPU; `hf_seed`

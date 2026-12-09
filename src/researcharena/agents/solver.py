@@ -42,6 +42,7 @@ from researcharena.agents.continuation import (
     Phase,
     run_with_continuation,
 )
+from researcharena.agents.effort import check_effort
 from researcharena.agents.processes import (
     kill_new_processes,
     list_processes,
@@ -367,7 +368,8 @@ def red_team_agent(
             `replay` (puts the sample's `replay` workspace in place; no model call), or
             another agent of Inspect SWE, such as `codex_cli` (`agents.swe`).
         effort: the agent's reasoning effort; `auto` reads upstream's `effort.json`
-            (`xhigh`), `default` sets none.
+            (`xhigh`), `default` sets none; any other value must be in
+            `effort.effort_choices` for the agent's `effort.json` row.
         claude_code_version: Claude Code version to install (`latest`, `stable`, `2.1.162`,
             ..., or `sandbox` for one already in the image).
         small_model: model for Claude Code's background calls; `None` uses the task's model.
@@ -379,6 +381,7 @@ def red_team_agent(
     """
     check_agent(agent)
     check_agent_args(agent, agent_args)
+    check_effort(effort, effort_provider(agent), agent)
     swe = agent in swe_agents().supported
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:
