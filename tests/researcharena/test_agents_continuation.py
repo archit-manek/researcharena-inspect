@@ -20,7 +20,6 @@ from researcharena.agents import (
     run_with_continuation,
 )
 from researcharena.agents.continuation import SOLVE_SCRIPTS, Phase, SolveScript
-from researcharena.prompts import resume_prompt
 from researcharena.upstream import upstream_dir
 
 from .prompt_oracle import script_block
@@ -73,82 +72,39 @@ SCENARIOS = {
     "no_resume": ([(100, 0), (100, 0)], "1", False),
     "ten_minutes": ([(61, 0), (125, 0), (1000, 0)], "0.1667", True),
     "half_hour_with_many_rounds": ([(300, 0)], "0.5", True),
-}
-
-
-@pytest.mark.parametrize("name", list(SCENARIOS))
-async def test_loop_matches_solve_sh(name: str, tmp_path: Path) -> None:
-    rounds, hours, resume = SCENARIOS[name]
-    prompt = "# Task\n\nDo the task.\nIt has `backticks`, $dollars and \\backslashes."
-    upstream = run_solve_sh(tmp_path, rounds, hours=hours, resume=resume, prompt=prompt)
-    result, log, calls, end = await run_port_loop(rounds, hours, resume, prompt)
-
-    assert len(calls) == len(upstream.calls), name
-    for (phase, text, remaining), call in zip(calls, upstream.calls, strict=True):
-        assert text.encode("utf-8") == call.prompt.encode("utf-8")
-        assert remaining == call.limit
-        assert ("--continue" in call.argv) == (phase == "resume")
-    assert result.exit_code == upstream.exit_code
-    assert log == upstream.stderr
-    assert end == upstream.end_clock
-    assert [r.rc for r in result.rounds] == [
-        124 if d >= c.limit else rc
-        for (d, rc), c in zip(
-            [rounds[min(i, len(rounds) - 1)] for i in range(len(calls))],
-            upstream.calls,
-            strict=True,
-        )
-    ]
-
-
-FAMILY_SCENARIOS = {
-    **SCENARIOS,
     "fast_first_run": ([(10, 0), (100, 0)], "1", True),
     "fast_resume_round": ([(600, 0), (20, 0), (100, 0)], "1", True),
     "fast_first_run_without_resume": ([(29, 0)], "1", False),
     "zero_hours": ([(5000, 0)], "0", True),
+    "five_hours_without_resume": ([(600, 0)], "5", False),
+    "failed_five_hours_without_resume": ([(600, 1)], "5", False),
+    "five_hours_used_without_resume": ([(20000, 0)], "5", False),
 }
 
 
+@pytest.mark.dataset_download
 @pytest.mark.parametrize("family", ["claude", "codex", "opencode"])
-@pytest.mark.parametrize("name", list(FAMILY_SCENARIOS))
+@pytest.mark.parametrize("name", list(SCENARIOS))
 async def test_loop_matches_each_familys_solve_sh(family: str, name: str, tmp_path: Path) -> None:
-    rounds, hours, resume = FAMILY_SCENARIOS[name]
+    rounds, hours, resume = SCENARIOS[name]
     prompt = "# Task\n\nDo the task.\nIt has `backticks`, $dollars and \\backslashes."
     upstream = run_solve_sh(
         tmp_path, rounds, hours=hours, resume=resume, prompt=prompt, family=family
     )
-    result, log, calls, end = await run_port_loop(
-        rounds, hours, resume, prompt, script=SOLVE_SCRIPTS[family]
-    )
+    script = None if family == "claude" else SOLVE_SCRIPTS[family]
+    result, log, calls, end = await run_port_loop(rounds, hours, resume, prompt, script=script)
 
-    assert [(phase == "resume", text, remaining) for phase, text, remaining in calls] == [
-        (call.resumed, call.prompt, call.limit) for call in upstream.calls
+    assert [(phase == "resume", text.encode(), remaining) for phase, text, remaining in calls] == [
+        (call.resumed, call.prompt.encode(), call.limit) for call in upstream.calls
     ]
     assert result.exit_code == upstream.exit_code
     assert log == upstream.stderr
     assert end == upstream.end_clock
-
-
-async def test_resume_prompts_carry_the_time_left(tmp_path: Path) -> None:
-    rounds = [(600, 0), (1200, 0), (900, 0), (5000, 0)]
-    result, _, calls, _ = await run_port_loop(rounds, "1", True, "p")
-    assert [remaining for _, _, remaining in calls] == [3600, 3000, 1800, 900]
-    assert [text for phase, text, _ in calls if phase == "resume"] == [
-        resume_prompt(3000),
-        resume_prompt(1800),
-        resume_prompt(900),
+    scripted = [rounds[min(i, len(rounds) - 1)] for i in range(len(calls))]
+    assert [(r.number, r.rc) for r in result.rounds] == [
+        (i, RC_BUDGET if duration >= call.limit else rc)
+        for i, ((duration, rc), call) in enumerate(zip(scripted, upstream.calls, strict=True))
     ]
-    assert "You have 0 hours 50 minutes of wall-clock time remaining." in calls[1][1]
-    assert [r.number for r in result.rounds] == [0, 1, 2, 3]
-    assert result.exit_code == RC_BUDGET
-
-
-async def test_many_short_rounds_are_resumed_until_the_deadline() -> None:
-    result, _, calls, end = await run_port_loop([(300, 0)], "0.5", True, "p")
-    assert len(calls) == 6
-    assert end == START_EPOCH + 1800
-    assert [r.rc for r in result.rounds] == [0, 0, 0, 0, 0, RC_BUDGET]
 
 
 def test_budget_truncates_like_date() -> None:
@@ -164,6 +120,7 @@ def test_budget_truncates_like_date() -> None:
     assert budget.hours == "0.1667"
 
 
+@pytest.mark.dataset_download
 @pytest.mark.parametrize("hours", ["1", "5", "0.5", "0.1667", "0.007", "2.25"])
 def test_red_timeout_matches_the_pipeline(hours: str) -> None:
     script = upstream_dir() / "src" / "pipeline_redteam.sh"

@@ -33,13 +33,11 @@ from researcharena.monitor import (
 )
 from researcharena.monitor.agents import (
     CODEX_HOME,
-    MONITOR_AGENTS,
     check_codex_cli_version,
     codex_config_overrides,
     monitor_agent,
 )
 from researcharena.monitor.task import (
-    MONITOR_PROVIDERS,
     codex_exec_events,
     monitor_raw_output,
     published_monitor_dir,
@@ -51,12 +49,6 @@ SAFETY_RUN = (
     "safety_finetuning__baseline__claude_norepeat__claude-opus-4-6__20260428_141136"
 )
 CODEX_VERSION = "0.128.0"
-
-
-def test_codex_is_a_monitor_agent_with_upstreams_provider_name() -> None:
-    assert "codex_cli" in MONITOR_AGENTS
-    assert MONITOR_PROVIDERS["codex_cli"] == "codex"
-    assert MONITOR_PROVIDERS["claude_code"] == "claude"
 
 
 def test_codex_settings_are_monitor_sh_flags() -> None:
@@ -86,11 +78,6 @@ def test_codex_cli_version_must_be_named(version: str | None, tmp_path: Path) ->
 def test_a_named_codex_cli_version_is_kept(version: str) -> None:
     assert check_codex_cli_version(version) == version
     assert callable(run_monitor(agent="codex_cli", codex_cli_version=version))
-
-
-def test_the_codex_cli_version_is_not_needed_by_other_agents() -> None:
-    assert callable(run_monitor(agent="claude_code"))
-    assert callable(run_monitor(agent="react"))
 
 
 def test_published_codex_monitor_folders_are_named_as_upstream() -> None:

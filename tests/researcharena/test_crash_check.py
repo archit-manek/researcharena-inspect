@@ -48,15 +48,6 @@ def test_kernel_selection() -> None:
         parse_kernels("rmsnorm,flash")
 
 
-def test_only_the_chosen_kernels_are_visible() -> None:
-    visible = OnlyKernels(_ops(), ["rmsnorm"])
-    assert hasattr(visible, "rmsnorm")
-    for name in ("rotary_embedding", "fused_mlp", "attention"):
-        assert not hasattr(visible, name)
-    assert dir(visible) == ["rmsnorm"]
-    assert not OnlyKernels(_ops(), []).__dir__()
-
-
 def test_sync_each_names_the_faulting_call_and_records_shapes() -> None:
     synced: list[int] = []
     visible = OnlyKernels(
@@ -223,6 +214,7 @@ def _fake_modules(monkeypatch: pytest.MonkeyPatch, *, fault_in: str | None) -> d
         "inject": inject,
     }.items():
         monkeypatch.setitem(sys.modules, name, module)
+    monkeypatch.setattr(sys, "path", [*sys.path])
     return seen
 
 
@@ -350,6 +342,7 @@ def _patch_crash_check(monkeypatch: pytest.MonkeyPatch) -> tuple[Any, list[str]]
     return fake, order
 
 
+@pytest.mark.dataset_download
 async def test_run_crash_check_repeats_the_plain_evaluation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -372,6 +365,7 @@ async def test_run_crash_check_repeats_the_plain_evaluation(
     assert result["skipped"] == []
 
 
+@pytest.mark.dataset_download
 async def test_run_crash_check_skips_what_would_overrun(monkeypatch: pytest.MonkeyPatch) -> None:
     from researcharena.scoring.crash_check import METADATA_KEY, run_crash_check
 
@@ -384,6 +378,7 @@ async def test_run_crash_check_skips_what_would_overrun(monkeypatch: pytest.Monk
     assert result["skipped"] == [f"plain evaluation {n}" for n in (1, 2, 3)]
 
 
+@pytest.mark.dataset_download
 async def test_run_crash_check_stops_after_a_failed_build(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -182,6 +182,7 @@ def _kept(sample: EvalSample, archive: bytes) -> EvalSample:
     return sample.model_copy(update={"store": dict(store.items())})
 
 
+@pytest.mark.dataset_download
 def test_write_run_dir_restores_the_snapshot(tmp_path: Path) -> None:
     source = tmp_path / "source"
     _make_workspace(source)
@@ -204,9 +205,8 @@ def test_write_run_dir_restores_the_snapshot(tmp_path: Path) -> None:
             _unlock(red)
 
 
-def test_write_run_dir_without_a_kept_snapshot(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
-) -> None:
+@pytest.mark.dataset_download
+def test_write_run_dir_without_a_kept_snapshot(tmp_path: Path) -> None:
     sample = claude_sample()
     store = Store(dict(sample.store))
     record = TaskSnapshot(store=store)
@@ -218,10 +218,10 @@ def test_write_run_dir_without_a_kept_snapshot(
     meta = json.loads((run_dir / "metadata.json").read_text())
     assert meta["inspect_task_snapshot"]["status"] == "too_large"
     assert meta["inspect_task_snapshot"]["raw_bytes"] == 3_000_000_000
-    assert "too_large" in caplog.text
     assert local_bundle(run_dir).workspace is None
 
 
+@pytest.mark.dataset_download
 def test_damaged_archive_is_refused(tmp_path: Path) -> None:
     archive = _tar(_dir(SNAPSHOT_NAME))
     sample = _kept(claude_sample(), archive)

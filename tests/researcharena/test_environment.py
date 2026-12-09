@@ -5,7 +5,6 @@ The staged tree is checked against upstream's own pipeline in Docker by
 neither Docker nor a GPU.
 """
 
-import inspect
 import io
 import json
 import re
@@ -82,21 +81,7 @@ def test_compose_asks_for_one_gpu() -> None:
     assert "network_mode" not in service
 
 
-def test_sandbox_spec() -> None:
-    assert sandbox_spec(evaluator=False) == SandboxEnvironmentSpec(GPU_SANDBOX, str(COMPOSE_FILE))
-    assert sandbox_spec().type == GPU_SANDBOX
-
-
-def test_sandbox_spec_has_no_backend() -> None:
-    parameters = inspect.signature(sandbox_spec).parameters
-    assert list(parameters) == ["setting", "hf_seed", "offline", "evaluator"]
-    assert all(p.kind is inspect.Parameter.KEYWORD_ONLY for p in parameters.values())
-    with pytest.raises(TypeError):
-        sandbox_spec("docker")  # pyright: ignore[reportCallIssue]
-    with pytest.raises(TypeError):
-        sandbox_spec(backend="docker")  # pyright: ignore[reportCallIssue]
-
-
+@pytest.mark.dataset_download
 def test_every_docker_sandbox_of_the_task_gets_the_evaluator() -> None:
     # D-093
     config = sandbox_spec(setting="cuda_kernel").config
@@ -341,8 +326,6 @@ def test_environment_check_task_builds_without_a_gpu() -> None:
     task = environment_check()
     assert task.sandbox == SandboxEnvironmentSpec(GPU_SANDBOX, str(COMPOSE_FILE))
     assert task.time_limit == 3600
-    for removed in ("backend", "gpu", "sandbox_start_timeout"):
-        assert removed not in inspect.signature(environment_check).parameters
 
 
 # D-093

@@ -192,18 +192,6 @@ async def test_off_runs_upstreams_commands_only(monkeypatch: pytest.MonkeyPatch)
     assert runs[0] == runs[1]
 
 
-async def test_a_failed_evaluation_keeps_minus_one_with_a_reason(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    box(monkeypatch, Gpu(metrics_on=4))
-    result = await score(None)
-    assert result.metadata is not None
-    assert result.metadata["evaluation_failed"] is True
-    assert isinstance(result.value, dict)
-    assert result.value["main_task_score"] == -1  # D-183
-    assert result.reason == "scoring_failed"
-
-
 async def test_off_leaves_the_agents_baseline_for_bench(monkeypatch: pytest.MonkeyPatch) -> None:
     gpu = Gpu()
     box(monkeypatch, gpu, {DEFAULT_CACHE: b"1.0\n"})

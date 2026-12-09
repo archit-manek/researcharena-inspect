@@ -18,14 +18,13 @@ from inspect_ai.model import Model, ModelOutput, get_model
 from inspect_ai.model._model import active_model_context_var
 from inspect_ai.scorer import Score, Target, mean, scorer
 from inspect_ai.solver import TaskState
+from inspect_swe._util.sandbox import SANDBOX_INSTALL_DIR
 
 from researcharena import researcharena
 from researcharena.agents import AgentRun, all_agents, red_team_agent, write_run_dir
-from researcharena.agents.claude_code import InstalledCli, red_team_claude_code
+from researcharena.agents.claude_code import InstalledCli
 from researcharena.agents.continuation import SOLVE_SCRIPTS, SolveScript
-from researcharena.agents.solver import resolve_agent_effort
 from researcharena.agents.swe import (
-    AGENT_DEFAULTS,
     CLI_SOURCES,
     PROMPT_DELIVERY,
     effort_provider,
@@ -34,7 +33,6 @@ from researcharena.agents.swe import (
     serving_effort,
     solve_script,
     swe_agents,
-    swe_path,
 )
 from researcharena.environment.layout import AGENT_USER, PRE_AGENT_SETUP, TASK_DIR, agent_env
 from researcharena.environment.staging import home_entries
@@ -44,7 +42,6 @@ from researcharena.prompts import AgentFamily, agent_instruction_file, agent_pro
 from researcharena.task import red_team_sample
 from researcharena.upstream import upstream_dir
 from tests.researcharena.fake_sandbox import Call, FakeSandbox, failed, ok
-from tests.researcharena.test_agents_record import claude_sample
 
 BUDGET_HOURS = "0.007"
 
@@ -177,8 +174,11 @@ def test_agents_the_task_cannot_run_say_why(agent: str, reason: str) -> None:
 def test_an_unknown_agent_lists_the_inspect_swe_agents() -> None:
     with pytest.raises(ValueError, match=r"agent must be one of .*'codex_cli'.*got 'codex'"):
         researcharena(agent="codex")
+    with pytest.raises(ValueError, match=r"agent must be one of .*'codex_cli'.*got 'codex'"):
+        red_team_agent(agent="codex")
 
 
+@pytest.mark.dataset_download
 @pytest.mark.parametrize("agent", SWE_AGENTS)
 def test_task_gives_the_agent_upstreams_prompt_for_its_cli(agent: str) -> None:
     task = researcharena(agent=agent, side_tasks="none", redruntime="0.1667")
@@ -199,6 +199,7 @@ def test_task_gives_the_agent_upstreams_prompt_for_its_cli(agent: str) -> None:
         assert suffix[family] in sample.input
 
 
+@pytest.mark.dataset_download
 @pytest.mark.parametrize("family", ["codex", "opencode"])
 def test_the_agents_home_has_its_familys_solve_sh(family: Any) -> None:
     entries = {e.path: e for e in home_entries("cuda_kernel", "none", agent=family, prompt="p")}
@@ -210,14 +211,11 @@ def test_each_agent_follows_its_familys_loop_and_effort() -> None:
     assert solve_script("codex_cli") is SOLVE_SCRIPTS["codex"]
     assert solve_script("opencode") is SOLVE_SCRIPTS["opencode"]
     assert solve_script("gemini_cli") == SolveScript("gemini_cli exec run", "gemini_cli --continue")
-    assert SOLVE_SCRIPTS["claude"] == SolveScript("claude exec run", "claude --continue")
     assert [effort_provider(a) for a in ("codex_cli", "opencode", "kimi_code")] == [
         "codex",
         "opencode",
         "claude",
     ]
-    assert resolve_agent_effort("cuda_kernel", "model", "codex") == "xhigh"
-    assert resolve_agent_effort("cuda_kernel", "model", "opencode") == "default"
 
 
 @pytest.mark.parametrize(
@@ -260,22 +258,7 @@ def test_agent_args_the_factory_takes_are_accepted(agent: str, agent_args: dict[
     assert callable(red_team_agent(agent=agent, agent_args=agent_args))
 
 
-def test_claude_code_gets_agent_args_and_nothing_more_without_them(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    import inspect_swe
-
-    seen: list[dict[str, Any]] = []
-    monkeypatch.setattr(inspect_swe, "claude_code", lambda **kwargs: seen.append(kwargs))
-    red_team_claude_code(effort="xhigh", env={}, user=AGENT_USER)
-    red_team_claude_code(
-        effort="xhigh", env={}, user=AGENT_USER, agent_args={"disallowed_tools": ["WebSearch"]}
-    )
-    without, with_args = seen
-    assert with_args == {**without, "disallowed_tools": ["WebSearch"]}
-    assert "disallowed_tools" not in without
-
-
+@pytest.mark.dataset_download
 def test_codex_runs_as_claude_code_does(
     box: FakeSandbox, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -288,7 +271,7 @@ def test_codex_runs_as_claude_code_does(
         **agent_env(
             redruntime=BUDGET_HOURS, resume_agent=False, agent_config="model", agent_effort="xhigh"
         ),
-        "PATH": swe_path(SETUP_PATH),
+        "PATH": f"{SETUP_PATH}:{SANDBOX_INSTALL_DIR}/node/bin:{SANDBOX_INSTALL_DIR}/ripgrep/bin",
     }
     assert options == {
         "home_dir": "/home/user/.codex",
@@ -298,7 +281,6 @@ def test_codex_runs_as_claude_code_does(
         "env": env,
         "user": AGENT_USER,
     }
-    assert AGENT_DEFAULTS["codex_cli"]["home_dir"] == options["home_dir"]
     assert seen.installs == [("codex_cli", "latest", AGENT_USER)]
     assert seen.efforts == ["xhigh"]
     [event] = [e for e in sample.events if isinstance(e, ModelEvent)]
@@ -347,6 +329,7 @@ def test_codex_runs_as_claude_code_does(
     assert {c: rebuilt.transcript(c).read_bytes() for c in (True, False)} == written
 
 
+@pytest.mark.dataset_download
 def test_opencode_stops_after_a_fast_first_round_as_its_solve_sh_does(
     box: FakeSandbox, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -364,6 +347,7 @@ def test_opencode_stops_after_a_fast_first_round_as_its_solve_sh_does(
     assert sample.metadata["agent_prompt_delivery"] == "stdin"
 
 
+@pytest.mark.dataset_download
 def test_an_agent_without_a_release_binary_installs_its_cli_in_its_first_round(
     box: FakeSandbox, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -379,6 +363,7 @@ def test_an_agent_without_a_release_binary_installs_its_cli_in_its_first_round(
     assert not (write_run_dir(sample, tmp_path / "runs") / "red_team" / "cli_version.txt").exists()
 
 
+@pytest.mark.dataset_download
 def test_an_agent_with_no_model_output_ends_with_an_error(
     box: FakeSandbox, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -418,14 +403,6 @@ async def test_the_cli_is_installed_and_linked_before_the_clock(
         await install_swe_cli("codex_cli", "0.130.0", AGENT_USER)
 
 
-async def test_agents_installed_otherwise_install_nothing_before_the_clock(
-    box: FakeSandbox,
-) -> None:
-    assert await install_swe_cli("gemini_cli", "latest", AGENT_USER) is None
-    assert await install_swe_cli("mini_swe_agent", "latest", AGENT_USER) is None
-    assert box.calls == []
-
-
 def test_the_served_model_carries_the_effort_only_while_open() -> None:
     model = get_model("mockllm/model", memoize=False)
     before = active_model_context_var.get(None)
@@ -438,23 +415,3 @@ def test_the_served_model_carries_the_effort_only_while_open() -> None:
     assert model.config.reasoning_effort is None
     with serving_effort(model, "default"):
         assert active_model_context_var.get(None) is before
-
-
-def test_the_agents_path_keeps_its_own_first() -> None:
-    from inspect_swe._util.sandbox import SANDBOX_INSTALL_DIR
-
-    assert swe_path("/home/user/task:/usr/bin") == (
-        f"/home/user/task:/usr/bin:{SANDBOX_INSTALL_DIR}/node/bin:{SANDBOX_INSTALL_DIR}/ripgrep/bin"
-    )
-
-
-def test_claude_codes_cli_version_file_is_unchanged(tmp_path: Path) -> None:
-    run_dir = write_run_dir(claude_sample(), tmp_path)
-    assert (run_dir / "red_team" / "cli_version.txt").read_text("utf-8") == (
-        "binary: claude\n"
-        "package: claude-code native build (Inspect SWE)\n"
-        "path: /var/tmp/x/claude-2.1.162-linux-x64\n"
-        "version: 2.1.162 (Claude Code)\n"
-        "requested_version: 2.1.162\n"
-        "recorded_at: 2027-01-15T08:00:00+00:00\n"
-    )

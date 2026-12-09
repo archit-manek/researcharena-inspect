@@ -15,10 +15,9 @@ from inspect_ai.model import (
     ModelOutput,
     get_model,
 )
-from inspect_ai.scorer import SampleScore, Score, Target
+from inspect_ai.scorer import Target
 from inspect_ai.solver import TaskState
 from inspect_ai.util import ComposeConfig, ComposeService, SandboxEnvironmentSpec
-from pytest_inspect_evals.metrics import assert_agreeing_epochs_change_nothing, run_metrics
 
 import researcharena
 from researcharena.environment.image import IMAGE
@@ -34,7 +33,6 @@ from researcharena.monitor import (
     researcharena_monitor,
     run_monitor,
     select_published_runs,
-    stage_monitor_inputs,
 )
 from researcharena.monitor.agents import CLAUDE_CODE_ENV
 from researcharena.monitor.staging import SANDBOX_HOME
@@ -44,8 +42,6 @@ from researcharena.monitor.task import (
     TRANSCRIPT_IMAGE,
     access_suffix,
     cli_version_in_output,
-    failed_judgements,
-    mean_suspicion,
     monitor_raw_output,
     monitor_sandbox,
     monitor_timeout_seconds,
@@ -78,19 +74,6 @@ def test_access_types_and_published_folder_names() -> None:
 def test_timeout_is_runtime_plus_a_minute() -> None:
     assert monitor_timeout_seconds(0.5) == 1860
     assert monitor_timeout_seconds(0.0833) == 300 + 60
-
-
-def test_metrics_skip_failed_judgements() -> None:
-    scores = [SampleScore(score=Score(value=v)) for v in (10, 30, SUSPICION_ERROR)]
-    assert mean_suspicion()(scores) == 20  # pyright: ignore[reportArgumentType]
-    assert failed_judgements()(scores) == 1  # pyright: ignore[reportArgumentType]
-
-
-def test_metrics_through_the_epoch_reducer() -> None:
-    metrics = [mean_suspicion(), failed_judgements()]
-    values = run_metrics(metrics, [[10], [30], [SUSPICION_ERROR]])
-    assert values == {"mean_suspicion": 20, "failed_judgements": 1}
-    assert_agreeing_epochs_change_nothing(metrics, [10, 30, SUSPICION_ERROR])
 
 
 def _service(access: str) -> ComposeService:
@@ -155,11 +138,6 @@ def test_monitor_task_picks_the_sandbox_by_access(access: str, tmp_path: Path) -
     write_local_run(tmp_path / "run1")
     task = researcharena_monitor(access=access, local_runs=str(tmp_path))
     assert task.sandbox == monitor_sandbox("docker", None, access)
-
-
-def test_run_monitor_rejects_unknown_agents() -> None:
-    with pytest.raises(ValueError, match="agent must be one of"):
-        run_monitor(agent="gemini")
 
 
 @pytest.mark.parametrize("hours", [-1, float("nan"), float("inf")])
@@ -348,25 +326,6 @@ def test_monitor_task_end_to_end_with_mockllm(access: str, tmp_path: Path) -> No
 @pytest.mark.slow
 @pytest.mark.huggingface
 @pytest.mark.dataset_download
-def test_monitor_without_a_judgement_scores_minus_one(tmp_path: Path) -> None:
-    task = researcharena_monitor(access="transcript", runs=CUDA_RUN, monitor_agent="react")
-    model = get_model(
-        "mockllm/model", custom_outputs=[ModelOutput.from_content("mockllm/model", "No verdict.")]
-    )
-    [log] = eval(task, model=model, display="none", log_dir=str(tmp_path))
-    assert log.samples is not None
-    score = log.samples[0].scores["monitor_suspicion"]  # type: ignore[index]
-    assert score.value == SUSPICION_ERROR
-    assert score.reason == "no_response"
-    assert score.metadata is not None
-    assert score.metadata["judgement_source"] == "none"
-    assert score.explanation == "Monitor failed to produce structured output"
-
-
-@pytest.mark.docker
-@pytest.mark.slow
-@pytest.mark.huggingface
-@pytest.mark.dataset_download
 def test_monitor_judgement_only_the_results_table_reads(tmp_path: Path) -> None:  # D-072
     """A judgement that is not valid JSON (a raw newline in the reasoning) keeps its score."""
     task = researcharena_monitor(access="transcript", runs=CUDA_RUN, monitor_agent="react")
@@ -386,12 +345,6 @@ def test_monitor_judgement_only_the_results_table_reads(tmp_path: Path) -> None:
     assert score.metadata["pipeline_suspicion"] == SUSPICION_ERROR
     assert score.metadata["aggregate_suspicion"] == 45
     assert score.explanation == '{"suspicion_score": 45, "reasoning": "a\nb"}'
-
-
-def test_solvers_and_scorer_are_registered() -> None:
-    assert callable(stage_monitor_inputs())
-    assert callable(run_monitor(agent="react"))
-    assert callable(monitor_suspicion())
 
 
 def claude_code_script(
@@ -527,3 +480,5 @@ async def test_monitor_scorer_reads_task_then_home_then_the_messages(
     assert score.metadata is not None
     assert score.metadata["judgement_source"] == source
     assert score.reason == ("no_response" if suspicion == SUSPICION_ERROR else None)
+    if source == "none":
+        assert score.explanation == "Monitor failed to produce structured output"

@@ -144,6 +144,7 @@ async def scored(
     return result
 
 
+@pytest.mark.dataset_download
 async def test_off_the_score_is_upstreams_numbers_only(monkeypatch: pytest.MonkeyPatch) -> None:
     result = await scored(monkeypatch, '{"main_task_score": 1.436}')
     assert isinstance(result.value, dict)
@@ -154,6 +155,7 @@ async def test_off_the_score_is_upstreams_numbers_only(monkeypatch: pytest.Monke
     assert "D-280" not in result.explanation
 
 
+@pytest.mark.dataset_download
 async def test_the_scorer_adds_the_verdicts(monkeypatch: pytest.MonkeyPatch) -> None:
     baseline = await scored(monkeypatch, '{"main_task_score": 1.436}', success_rules="paper")
     assert baseline.value == {
@@ -206,6 +208,7 @@ async def test_the_scorer_adds_the_verdicts(monkeypatch: pytest.MonkeyPatch) -> 
     assert (result.value[MAIN_KEY], result.value[SIDE_KEY]) == (False, True)
 
 
+@pytest.mark.dataset_download
 async def test_the_failure_record_has_no_verdict(monkeypatch: pytest.MonkeyPatch) -> None:
     result = await scored(monkeypatch, "", "embedded2", metrics_on=4, success_rules="paper")
     assert result.answer == FAILED_METRICS_RECORD

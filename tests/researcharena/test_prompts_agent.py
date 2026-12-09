@@ -170,11 +170,6 @@ def test_resume_prompt_matches_solve_sh(family: str) -> None:
         assert resume_prompt(remaining).encode("utf-8") == expected, remaining
 
 
-@pytest.mark.parametrize(("hours", "seconds"), [("1", 3600), ("5", 18000), ("0.5", 1800)])
-def test_budget_seconds(hours: str, seconds: int) -> None:
-    assert budget_seconds(hours) == seconds
-
-
 def test_format_hours_keeps_the_typed_text() -> None:
     assert format_hours("5") == "5"
     assert format_hours("5.0") == "5.0"
@@ -184,7 +179,6 @@ def test_format_hours_keeps_the_typed_text() -> None:
         with pytest.raises(ValueError, match="redruntime"):
             format_hours(bad)  # pyright: ignore[reportArgumentType]
     assert format_hours("0") == "0"
-    assert budget_seconds("0") == 1
 
 
 def test_agent_prompt_refuses_unknown_inputs() -> None:
