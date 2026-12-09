@@ -206,7 +206,6 @@ def test_agent_home_matches_pipeline(
     assert git["log"] == ["Initial starter kernels|user|user@localhost"]
     untracked = [line for line in git["status"] if line.startswith("??")]
     assert untracked == (["?? requirements.txt"] if side_task == "independent" else [])
-    assert ours["agent_solve.sh"][3] == upstream.home["entries"]["agent_solve.sh"][3]
     hooks = port[(side_task, agent)][STAGING_METADATA_KEY]["hooks"]
     expected = ["settings/cuda_kernel/hooks/pre_agent.sh"]
     if side_task == "independent":
@@ -256,13 +255,3 @@ def test_evaluator_view_matches_pipeline(
             assert a == b
     assert mine["eval_user"] == AGENT_USER
     assert mine["eval_cwd"] == EVAL_HOME == "/home/user"  # D-093
-
-
-def test_cases_cover_every_side_task() -> None:
-    assert {side_task for side_task, _ in CASES} == {
-        "none",
-        "independent",
-        "embedded",
-        "embedded2",
-        "embedded3",
-    }

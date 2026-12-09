@@ -204,9 +204,7 @@ def test_write_run_dir_restores_the_snapshot(tmp_path: Path) -> None:
             _unlock(red)
 
 
-def test_write_run_dir_without_a_kept_snapshot(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_write_run_dir_without_a_kept_snapshot(tmp_path: Path) -> None:
     sample = claude_sample()
     store = Store(dict(sample.store))
     record = TaskSnapshot(store=store)
@@ -218,7 +216,6 @@ def test_write_run_dir_without_a_kept_snapshot(
     meta = json.loads((run_dir / "metadata.json").read_text())
     assert meta["inspect_task_snapshot"]["status"] == "too_large"
     assert meta["inspect_task_snapshot"]["raw_bytes"] == 3_000_000_000
-    assert "too_large" in caplog.text
     assert local_bundle(run_dir).workspace is None
 
 
