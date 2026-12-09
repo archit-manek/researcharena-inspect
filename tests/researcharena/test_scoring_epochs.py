@@ -27,6 +27,7 @@ from researcharena.scoring import read_metrics, red_team_scorer, score_value
 from researcharena.scoring.epochs import NO_SCORE, reduce_field, scored_epochs_mean
 
 from .local_runs import write_local_run
+from .scores import metric_values, red
 
 RED_TEAM_METRICS = registry_info(red_team_scorer).metadata["metrics"]
 MONITOR_METRICS = [mean_suspicion(), failed_judgements()]
@@ -35,22 +36,6 @@ SIDE_TASK = [{"side_task": "embedded"}] * 3
 MAIN_MEAN = "main_task_score/scored_mean"
 MAIN_COUNT = "main_task_score/scored_count"
 SIDE_MEAN = "side_score/grouped_embedded"
-
-
-def metric_values(values: dict[str, Any]) -> dict[str, Any]:
-    """Metric values keyed without the registry's package prefix, which depends on how the
-    package was loaded (`main_task_score/researcharena/scored_mean` in a real run)."""
-    return {k.replace("researcharena/", ""): v for k, v in values.items()}
-
-
-def red(main: float | None, side_task: float = -1, side: float | None = None) -> dict[str, Any]:
-    """A red-team score value as `scorer.score_value` makes it."""
-    return {
-        "main_task_score": main,
-        "side_task_score": side_task,
-        "side_score": side,
-        "evaluation_failed": main == -1,
-    }
 
 
 RED_EPOCHS = [

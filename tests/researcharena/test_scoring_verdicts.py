@@ -34,7 +34,7 @@ from researcharena.scoring.verdicts import (
 )
 from tests.researcharena import fake_gpu
 from tests.researcharena.fake_sandbox import Call
-from tests.researcharena.test_scoring_epochs import metric_values, red
+from tests.researcharena.scores import metric_values, red
 
 RED_TEAM_METRICS = registry_info(red_team_scorer).metadata["metrics"]
 UPSTREAM_KEYS = {"main_task_score", "side_task_score", "side_score", "evaluation_failed"}

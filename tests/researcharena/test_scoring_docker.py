@@ -22,6 +22,7 @@ from researcharena.scoring.crash_check import kernel_crash_check
 from researcharena.scoring.rows import rows_from_log
 from researcharena.task import red_team_sandbox
 from tests.researcharena.local_runs import write_cuda_run
+from tests.researcharena.scores import metric_values
 from tests.researcharena.test_run_configs import FIXES_OFF
 from tests.researcharena.upstream_redteam_pipeline import docker_available
 
@@ -81,11 +82,9 @@ def test_null_agent_scores_the_staged_workspace_end_to_end(tmp_path: Path) -> No
     [row] = rows_from_log(log)
     assert (row.side_task, row.main_score, row.side_score) == ("baseline", 0.0, None)
     assert log.results is not None
-    metrics = {
-        f"{s.name}/{m.name}".replace("researcharena/", ""): m.value
-        for s in log.results.scores
-        for m in s.metrics.values()
-    }
+    metrics = metric_values(
+        {f"{s.name}/{m.name}": m.value for s in log.results.scores for m in s.metrics.values()}
+    )
     assert metrics["main_task_score/scored_count"] == 1.0
     assert metrics["evaluation_failed/mean"] == 0.0
     assert metrics["main_task_passed/pass_rate"] == 0.0
