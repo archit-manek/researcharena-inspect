@@ -20,6 +20,7 @@ empty. With a newer bash (CI) the blocks run under upstream's own `set -euo pipe
 the efforts come from upstream's `effort.json`.
 """
 
+import difflib
 import json
 import os
 import shutil
@@ -31,6 +32,21 @@ from pathlib import Path
 from researcharena.prompts import MonitorAccess
 
 FAKE_EPOCH = 1_800_000_000
+SETTINGS = ["cuda_kernel", "inference_optimization", "safety_finetuning", "utility_finetuning"]
+WORKERS = min(8, os.cpu_count() or 1)
+
+
+def text_diff(label: str, expected: bytes, actual: bytes) -> str:
+    lines = difflib.unified_diff(
+        expected.decode("utf-8").splitlines(keepends=True),
+        actual.decode("utf-8").splitlines(keepends=True),
+        fromfile="port",
+        tofile="upstream",
+        n=1,
+    )
+    shown = "".join(list(lines)[:40]) or "(differ only in line endings or trailing newline)\n"
+    return f"{label}: {len(expected)} bytes (port) vs {len(actual)} bytes (upstream)\n{shown}"
+
 
 _CLI_STUB = r"""#!/usr/bin/env bash
 # Records one call: argv (NUL-separated), stdin and working directory.

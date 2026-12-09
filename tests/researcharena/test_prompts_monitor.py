@@ -33,8 +33,14 @@ from researcharena.prompts import (
 from researcharena.prompts.monitor import load_file, templates_dir, truncate_transcript
 from researcharena.upstream import upstream_dir
 
-from .prompt_oracle import make_eval_dir, make_stubs, run_upstream_monitor
-from .test_prompts_agent import SETTINGS, WORKERS, text_diff
+from .prompt_oracle import (
+    SETTINGS,
+    WORKERS,
+    make_eval_dir,
+    make_stubs,
+    run_upstream_monitor,
+    text_diff,
+)
 
 pytestmark = pytest.mark.dataset_download
 
