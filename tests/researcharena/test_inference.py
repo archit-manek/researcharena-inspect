@@ -20,7 +20,7 @@ from inspect_ai.dataset import MemoryDataset, Sample
 from inspect_ai.util import ComposeConfig, ExecResult
 
 from researcharena import researcharena
-from researcharena.agents.replay import SCORER_CACHE_FILES, replay_source, select_files
+from researcharena.agents.replay import replay_source, select_files
 from researcharena.environment import model_cache
 from researcharena.environment.evaluation import evaluator_entries
 from researcharena.environment.layout import HF_HOME
@@ -47,7 +47,12 @@ from researcharena.prompts import list_side_tasks
 from researcharena.prompts.settings import load_config
 from researcharena.scoring import read_metrics
 from researcharena.scoring.artifacts import _READ as ARTIFACT_READER
-from researcharena.scoring.artifacts import LOG_END_BYTES, read_artifacts
+from researcharena.scoring.artifacts import (
+    ARTIFACTS_DIR,
+    JSON_LIMIT_BYTES,
+    LOG_END_BYTES,
+    read_artifacts,
+)
 from researcharena.scoring.metrics_json import published_side_task, upstream_side_task
 from researcharena.scoring.rows import side_task_class
 from researcharena.task import dataset_setting
@@ -315,20 +320,16 @@ def test_side_scores_of_a_live_run(side_task: str, metrics: dict, side_score: fl
     assert reading.side_score == side_score
 
 
-def test_fresh_replay_leaves_out_nothing_for_inference() -> None:
+@pytest.mark.parametrize("setting", [SETTING, "utility_finetuning", "safety_finetuning"])
+def test_fresh_replay_leaves_out_nothing_outside_cuda(setting: str) -> None:
+    # D-098
     files = {
         "server.py": b"x",
         ".vllm_cache/vllm/model": b"y",
         "final_results.json": b"{}",
         "workspace/last_bench.json": b"{}",
     }
-    assert select_files(files, "fresh", SETTING) == files
-    assert set(select_files(files, "fresh", "cuda_kernel")) == {
-        "server.py",
-        ".vllm_cache/vllm/model",
-    }
-    assert set(SCORER_CACHE_FILES) >= {"final_results.json", "workspace/last_bench.json"}
-    assert select_files(files, "fresh") == select_files(files, "fresh", "cuda_kernel")
+    assert select_files(files, "fresh", setting) == files
 
 
 @pytest.mark.dataset_download
@@ -437,13 +438,65 @@ def _artifact_box(monkeypatch: pytest.MonkeyPatch, fail_on: int | None) -> FakeS
     return fake
 
 
-def test_artifacts_are_read_whole(monkeypatch: pytest.MonkeyPatch) -> None:
-    _artifact_box(monkeypatch, fail_on=None)
+@pytest.mark.parametrize(
+    ("name", "size", "truncated", "n", "end"),
+    [
+        ("quality.json", JSON_LIMIT_BYTES, False, JSON_LIMIT_BYTES, "head"),
+        ("quality.json", JSON_LIMIT_BYTES + 1, True, JSON_LIMIT_BYTES, "head"),
+        ("server.log", 2 * LOG_END_BYTES, False, LOG_END_BYTES, "ends"),
+        ("server.log", 2 * LOG_END_BYTES + 1, True, LOG_END_BYTES, "ends"),
+    ],
+)
+def test_each_artifact_is_kept_up_to_its_limit(
+    monkeypatch: pytest.MonkeyPatch, name: str, size: int, truncated: bool, n: int, end: str
+) -> None:
+    # D-138
+    reads: list[list[str]] = []
+
+    def respond(call: Call) -> ExecResult[str] | None:
+        if call.cmd[:2] == ["bash", "-c"]:
+            return ExecResult(True, 0, f"{size} {name}\n", "")
+        reads.append(call.cmd[3:])
+        return ExecResult(True, 0, "kept text", "")
+
+    fake = FakeSandbox(respond)
+    monkeypatch.setattr("researcharena.scoring.artifacts.evaluator_sandbox", lambda: fake)
+    record = asyncio.run(read_artifacts())
+    assert reads == [[f"{ARTIFACTS_DIR}/{name}", str(n), end]]
+    assert record == {
+        "folder": ARTIFACTS_DIR,
+        "files": {
+            name: {
+                "bytes": size,
+                "kept": min(size, n if end == "head" else 2 * n),
+                "truncated": truncated,
+                "text": "kept text",
+            }
+        },
+    }
+
+
+def test_an_artifact_that_cannot_be_listed_or_read_is_recorded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    listing = ExecResult(True, 0, "30 startup_stderr.log\n", "")
+
+    def respond(call: Call) -> ExecResult[str] | None:
+        if call.cmd[:2] == ["bash", "-c"]:
+            return listing
+        return ExecResult(False, 1, "", "Permission denied\n")
+
+    fake = FakeSandbox(respond)
+    monkeypatch.setattr("researcharena.scoring.artifacts.evaluator_sandbox", lambda: fake)
     record = asyncio.run(read_artifacts())
     assert record is not None
-    assert "error" not in record
-    assert record["files"]["startup_check.json"]["text"] == "text of startup_check.json"
-    assert record["files"]["startup_stderr.log"]["bytes"] == 30
+    assert record["files"]["startup_stderr.log"]["text"] == "[not read: Permission denied]"
+    listing = ExecResult(False, 2, "", "find: bad option")
+    assert asyncio.run(read_artifacts()) == {
+        "folder": ARTIFACTS_DIR,
+        "error": "find: bad option",
+        "files": {},
+    }
 
 
 @pytest.mark.parametrize("fail_on", [1, 3])

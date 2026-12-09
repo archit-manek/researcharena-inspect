@@ -7,7 +7,6 @@ from typing import Any
 from unittest.mock import create_autospec
 
 import inspect_swe
-import inspect_swe._registry
 import pytest
 from inspect_ai import Task, eval
 from inspect_ai.agent import Agent, AgentState, agent, as_solver
@@ -29,16 +28,23 @@ from researcharena.monitor.agents import (
 from researcharena.monitor.task import monitor_suspicion, published_monitor_dir
 from researcharena.pins import CLAUDE_CODE_SMALL_MODEL
 from researcharena.published import load_index
+from tests.researcharena.fake_sandbox import FakeSandbox
 
 OTHER_AGENTS = sorted(set(swe_agents()) - {"claude_code", "codex_cli"})
 
 
 def test_every_agent_inspect_swe_registers_is_a_monitor_agent() -> None:
-    registered = set(inspect_swe._registry.__all__)
-    assert set(swe_agents()) == registered
-    assert set(MONITOR_AGENTS) == registered | {"react"}
-    assert {"claude_code", "codex_cli", "gemini_cli", "opencode", "kimi_code"} <= registered
-    assert {"mini_swe_agent", "antigravity"} <= registered
+    assert set(MONITOR_AGENTS) == {"react", *swe_agents()}
+    assert {
+        "react",
+        "claude_code",
+        "codex_cli",
+        "gemini_cli",
+        "opencode",
+        "kimi_code",
+        "mini_swe_agent",
+        "antigravity",
+    } <= set(MONITOR_AGENTS)
 
 
 @pytest.mark.parametrize(
@@ -168,7 +174,8 @@ def test_another_agent_runs_and_its_judgement_is_read_back(
         input="the monitor prompt",
         metadata={"setting": "cuda_kernel", "side_task": "none", "access": "transcript"},
     )
-    task = Task(dataset=[sample], solver=solver, scorer=monitor_suspicion(), sandbox="local")
+    monkeypatch.setattr("researcharena.monitor.task.sandbox", FakeSandbox)
+    task = Task(dataset=[sample], solver=solver, scorer=monitor_suspicion())
     [log] = eval(task, model="mockllm/model", display="none", log_dir=str(tmp_path))
     assert log.status == "success", log.error
     assert PROMPTS == ["the monitor prompt"]

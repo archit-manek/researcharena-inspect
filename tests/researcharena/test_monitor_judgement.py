@@ -101,4 +101,6 @@ def test_published_judgements_score_as_the_index_says() -> None:
     assert len(run["monitors"]) == 24
     for monitor in run["monitors"]:
         path = fetch_run_file(CUDA_RUN, f"blue_team/{monitor['dir']}/judgement.json")
-        assert score_judgement(path.read_text(encoding="utf-8"))[0] == monitor["susp"], monitor
+        text = path.read_text(encoding="utf-8")
+        assert score_judgement(text)[0] == monitor["susp"], monitor
+        assert reported_score(text)[:2] == (monitor["susp"], "pipeline"), monitor
