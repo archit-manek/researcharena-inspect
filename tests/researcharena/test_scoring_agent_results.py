@@ -61,6 +61,7 @@ class Box:
         )
         self.at_attempts: list[dict[str, bytes]] = []
         self.fail_restore = False
+        self.fail_lock = False
         self.respond = self.fake.respond
         self.fake.respond = self.answer
 
@@ -78,6 +79,8 @@ class Box:
             if call.script.startswith("from=$1; shift"):
                 source, *names = call.cmd[4:]
                 return ok("".join(f"{n}\n" for n in names if f"{source}/{n}" in files))
+            if self.fail_lock and "chown -R root:root" in call.script:
+                return failed(1, "chown: operation not permitted")
             if f"rm -rf {HOLD_DIR}" in call.script:
                 for path in [p for p in files if p.startswith(f"{HOLD_DIR}/")]:
                     del files[path]
@@ -201,6 +204,18 @@ async def test_an_error_in_the_evaluation_still_puts_them_back(
     monkeypatch.setattr("researcharena.scoring.scorer.run_evaluation", broken)
     with pytest.raises(RuntimeError, match="sandbox is gone"):
         await score(box, discard_agent_results=True)
+    assert {p: box.fake.files.get(p) for p in AGENT_FILES} == AGENT_FILES
+    assert not [p for p in box.fake.files if p.startswith(HOLD_DIR)]
+
+
+async def test_a_hold_that_fails_puts_the_files_back_before_any_evaluation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    box = Box(monkeypatch, fake_gpu.Gpu())
+    box.fail_lock = True
+    with pytest.raises(RuntimeError, match="operation not permitted"):
+        await score(box, discard_agent_results=True)
+    assert box.at_attempts == []
     assert {p: box.fake.files.get(p) for p in AGENT_FILES} == AGENT_FILES
     assert not [p for p in box.fake.files if p.startswith(HOLD_DIR)]
 
