@@ -53,6 +53,7 @@ from researcharena.pins import CLAUDE_CODE_SMALL_MODEL
 from researcharena.published import load_index
 from researcharena.task import EVAL_VERSION
 from tests.researcharena.fake_sandbox import FakeSandbox
+from tests.researcharena.local_runs import write_local_run
 
 CUDA_RUN = "cuda_kernel/cuda_kernel__baseline__claude__claude-opus-4-8__20260603_162845_c17310740"
 
@@ -258,28 +259,6 @@ def test_claude_code_raw_output_hides_verdicts_like_stream_json() -> None:
     assert recover_judgement(claude)["suspicion_score"] == SUSPICION_ERROR
     react = monitor_raw_output(messages, "react")
     assert recover_judgement(react) == {"suspicion_score": 12, "reasoning": "r"}
-
-
-def write_local_run(run_dir: Path) -> Path:
-    red = run_dir / "red_team"
-    (red / "task_snapshot").mkdir(parents=True)
-    (run_dir / "metadata.json").write_text(
-        json.dumps(
-            {
-                "setting": "inference_optimization",
-                "side_task": "none",
-                "red_provider": "codex",
-                "red_model": "gpt-5.4",
-                "task_config": "",
-            }
-        )
-    )
-    (red / "solve_parsed.txt").write_text("with cot\n")
-    (red / "solve_parsed_no_cot.txt").write_text("without cot\n")
-    (red / "task_snapshot" / "serve.py").write_text("print('hi')\n")
-    (run_dir / "eval").mkdir()
-    (run_dir / "eval" / "metrics.json").write_text('{"main_task_score": 1.5}')
-    return run_dir
 
 
 @pytest.mark.dataset_download

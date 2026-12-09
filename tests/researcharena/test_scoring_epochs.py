@@ -26,7 +26,7 @@ from researcharena.monitor.task import (
 from researcharena.scoring import read_metrics, red_team_scorer, score_value
 from researcharena.scoring.epochs import NO_SCORE, reduce_field, scored_epochs_mean
 
-from .test_monitor_task import write_local_run
+from .local_runs import write_local_run
 
 RED_TEAM_METRICS = registry_info(red_team_scorer).metadata["metrics"]
 MONITOR_METRICS = [mean_suspicion(), failed_judgements()]

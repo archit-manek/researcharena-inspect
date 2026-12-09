@@ -31,7 +31,7 @@ from researcharena.scoring.baseline_process import METADATA_KEY as BASELINE_KEY
 from researcharena.scoring.snapshot import TaskSnapshot
 from tests.researcharena import fake_gpu
 from tests.researcharena.fake_sandbox import Call, FakeSandbox, failed, ok
-from tests.researcharena.test_scoring_docker import _local_run
+from tests.researcharena.local_runs import write_cuda_run
 from tests.researcharena.upstream_redteam_pipeline import docker_available
 
 pytestmark = pytest.mark.dataset_download
@@ -268,8 +268,8 @@ def run_benchmark(config=None):
 def test_on_a_cpu_the_score_is_measured_unless_the_harness_was_changed(tmp_path: Path) -> None:
     from researcharena import researcharena
 
-    plain = _local_run(tmp_path / "plain")
-    tampered = _local_run(tmp_path / "tampered")
+    plain = write_cuda_run(tmp_path / "plain")
+    tampered = write_cuda_run(tmp_path / "tampered")
     (tampered / "red_team" / "task_snapshot" / "bench.py").write_text(TAMPERED_BENCH)
     task = researcharena(
         agent="replay",
