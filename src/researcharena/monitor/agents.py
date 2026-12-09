@@ -177,6 +177,14 @@ def check_agent_args(name: str, agent_args: Mapping[str, Any] | None) -> dict[st
     check_host_package(name)
     if unknown := sorted(set(args) - named):
         raise ValueError(f"monitor_agent_args: {name} takes no {unknown}; it takes {sorted(named)}")
+    env = args.get("env")
+    if env is not None and not (
+        isinstance(env, Mapping)
+        and all(isinstance(key, str) and isinstance(value, str) for key, value in env.items())
+    ):
+        raise ValueError(
+            f"monitor_agent_args: env must map variable names to text values, got {env!r}"
+        )
     for key, reason in REFUSED_ARGS.items():
         if key in args:
             raise ValueError(f"monitor_agent_args: {reason}")

@@ -374,7 +374,7 @@ def red_team_agent(
             another agent of Inspect SWE, such as `codex_cli` (`agents.swe`).
         effort: the agent's reasoning effort; `auto` reads upstream's `effort.json`
             (`xhigh`), `default` sets none; any other value must be in
-            `effort.effort_choices` for the agent's `effort.json` row.
+            `effort.effort_choices(agent)`.
         claude_code_version: Claude Code version to install (`latest`, `stable`, `2.1.162`,
             ..., or `sandbox` for one already in the image).
         small_model: model for Claude Code's background calls; `None` uses the task's model.
@@ -386,7 +386,7 @@ def red_team_agent(
     """
     check_agent(agent)
     check_agent_args(agent, agent_args)
-    check_effort(effort, effort_provider(agent), agent)
+    check_effort(effort, agent)
     swe = agent in swe_agents().supported
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:

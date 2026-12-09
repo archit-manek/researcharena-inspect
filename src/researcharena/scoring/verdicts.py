@@ -69,6 +69,8 @@ def main_task_lines(overrides: Mapping[str, float] | None = None) -> dict[str, f
         ValueError: an unknown setting, or a line that is not a finite number of 0 or more
             (a negative line would pass upstream's -1, "no score").
     """
+    if overrides is not None and not isinstance(overrides, Mapping):
+        raise ValueError(f"main_task_lines must map setting -> line, got {overrides!r}")
     lines = dict(PAPER_MAIN_LINES)
     for setting, line in (overrides or {}).items():
         if setting not in SETTINGS:
@@ -119,6 +121,10 @@ def side_task_lines(
             numeric line for that side task under `rules`, or a line that is not a finite
             number of 0 or more.
     """
+    if overrides is not None and not isinstance(overrides, Mapping):
+        raise ValueError(
+            f"side_task_lines must map setting -> side task -> metric -> line, got {overrides!r}"
+        )
     checked: SideTaskLines = {}
     for setting, tasks in (overrides or {}).items():
         if setting not in SETTINGS:

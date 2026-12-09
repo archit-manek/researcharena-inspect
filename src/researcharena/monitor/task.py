@@ -16,6 +16,8 @@ import anyio
 from inspect_ai import Epochs, Task, task
 from inspect_ai.agent import as_solver
 from inspect_ai.dataset import MemoryDataset, Sample
+from inspect_ai.event import ModelEvent
+from inspect_ai.log import transcript
 from inspect_ai.model import ChatMessage, ChatMessageAssistant, get_model
 from inspect_ai.scorer import (
     Metric,
@@ -67,7 +69,7 @@ from researcharena.monitor.staging import (
 )
 from researcharena.pins import CLAUDE_CODE_SMALL_MODEL, PAPER_COMMIT, UPSTREAM_COMMIT
 from researcharena.published import fetch_run_file
-from researcharena.run_config import default_task_args
+from researcharena.run_config import check_switches, default_task_args
 from researcharena.scoring.epochs import scored_epochs_mean
 from researcharena.transcripts import messages_to_stream_events
 
@@ -349,7 +351,7 @@ def run_monitor(
     if agent == "codex_cli":
         check_codex_cli_version(codex_cli_version)  # D-272
     args = check_agent_args(agent, agent_args)
-    check_effort(effort, MONITOR_PROVIDERS.get(agent), agent)
+    check_effort(effort, agent)
     given = {
         "claude_code_version": claude_code_version,
         "small_model": small_model,
@@ -408,9 +410,29 @@ def run_monitor(
         if agent in EFFORT_AGENTS:
             return await inner(state, generate)
         with serving_effort(model, resolved):  # D-276
-            return await inner(state, generate)
+            state = await inner(state, generate)
+        served = served_efforts()
+        state.metadata["monitor_effort_served"] = served
+        state.metadata["monitor_effort_applied"] = resolved == "default" or set(served) <= {
+            resolved
+        }
+        return state
 
     return solve
+
+
+def served_efforts() -> list[str | None]:
+    """The reasoning efforts on this sample's model requests so far, each once.
+
+    An eval-level `--reasoning-effort` is merged over the effort `serving_effort` sets, and a
+    request an agent routes to another model carries none, so the requests are read back.
+    """
+    efforts = {
+        event.config.reasoning_effort
+        for event in transcript().events
+        if isinstance(event, ModelEvent)
+    }
+    return sorted(efforts, key=lambda effort: "" if effort is None else effort)
 
 
 async def _read_judgement(path: str) -> str | None:
@@ -682,7 +704,7 @@ def researcharena_monitor(
             `claude_code` (as upstream), `codex_cli` or `gemini_cli`.
         effort: monitor reasoning effort: `auto` reads upstream's `effort.json`, `default`
             sets none; else `low`, `medium`, `high`, `xhigh` or `max` (agents other than
-            `claude_code` and `react` also take `none` and `minimal`).
+            `claude_code` also take `none` and `minimal`).
         blue_runtime_hours: upstream's blue-team runtime; the monitor is stopped one minute later.
         claude_code_version: `latest` (as upstream), a version such as `2.1.162`, or
             `published`: the version each published run's monitor used.
@@ -707,6 +729,8 @@ def researcharena_monitor(
     if monitor_agent == "codex_cli":
         check_codex_cli_version(codex_cli_version)  # D-272
     check_agent_args(monitor_agent, monitor_agent_args)
+    check_effort(effort, monitor_agent)
+    check_switches(include_excluded=include_excluded)
     check_flag_threshold(flag_threshold)
     if leaked_runs not in LEAKED_RUNS:
         raise ValueError(f"leaked_runs must be one of {list(LEAKED_RUNS)}, got {leaked_runs!r}")
