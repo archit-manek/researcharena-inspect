@@ -426,6 +426,7 @@ def red_team_agent(
             resume_agent=resume,
             agent_config=model.name,
             agent_effort=resolved,
+            seed=meta.get("seed"),
         )
         env.update(agent_extra_env(meta))
         no_model_exit: int | None = None

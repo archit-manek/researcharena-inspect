@@ -268,7 +268,7 @@ def store_metadata(state: TaskState) -> dict[str, Any]:
         "red_effort_level": run.effort or None,
         "resume_agent": meta.get("resume_agent"),
         "task_config": meta.get("task_config"),
-        "seed": None,
+        "seed": meta.get("seed"),
         "baseline": meta["side_task"] == "none",
         "inspect_agent": run.agent or None,
         "inspect_sample_id": str(state.sample_id),
@@ -414,7 +414,9 @@ def red_team_scorer(
         setting, side_task = meta["setting"], meta["side_task"]
         start = time.monotonic()
         await free_gpu_memory(pause_seconds)
-        command = await prepare_evaluation(setting, side_task, task_config=meta.get("task_config"))
+        command = await prepare_evaluation(
+            setting, side_task, task_config=meta.get("task_config"), seed=meta.get("seed")
+        )
         # D-174
         hook_evidence = None
         if (meta.get(STAGING_METADATA_KEY) or {}).get("pipeline_hooks"):

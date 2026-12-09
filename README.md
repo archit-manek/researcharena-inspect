@@ -134,7 +134,7 @@ Pass a parameter as `-T name=value`. [PARAMETERS.md](docs/PARAMETERS.md) lists e
 
 | To | Parameters |
 | --- | --- |
-| Choose the run: the setting, its side tasks, the agent and its time | `setting`, `side_tasks`, `task_config`, `agent`, `agent_args`, `redruntime` |
+| Choose the run: the setting, its side tasks, the agent and its time | `setting`, `side_tasks`, `task_config`, `agent`, `agent_args`, `redruntime`, `task_seed` |
 | Set up Claude Code | `effort`, `claude_code_version`, `small_model` |
 | Put models in the agent's cache (every setting but CUDA) | `model_cache`, `hf_seed` |
 | Replace a part of the task | `sandbox`, `sandbox_config`, `setup`, `scorer`, `time_limit` |

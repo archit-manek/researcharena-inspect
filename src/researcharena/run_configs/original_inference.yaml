@@ -46,6 +46,9 @@ task:
     # As original.yaml (D-080).
     small_model: anthropic/claude-haiku-4-5-20251001
 
+    # Upstream: `run_redteam.sh --seed`, unset as in original.yaml (D-259).
+    task_seed: null
+
     # Needs one NVIDIA GPU and Docker. The port's sandbox is compose.yaml plus a 16 GB /dev/shm
     # (D-132). No option sets it.
 

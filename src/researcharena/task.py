@@ -67,6 +67,9 @@ STAGED_FAMILY: AgentFamily = "claude"
 for every agent, so ReAct and the no-model agents see the home a Claude Code run sees; an
 Inspect SWE agent whose CLI upstream ran gets that CLI's."""
 
+TASK_SEED_MAX = 4_294_967_295
+"""The largest `PYTHONHASHSEED` Python starts with; above it every Python in the run fails."""
+
 CPU_IMAGE = (
     "python:3.12-bookworm@sha256:4209fae09a3e20afd863e528bfddc235da5fd5977983e1996cd54cc9a72e6267"
 )
@@ -80,6 +83,7 @@ def red_team_sample(
     redruntime: str | int | float,
     task_config: str | None = None,
     family: AgentFamily = PROMPT_FAMILY,
+    seed: int | None = None,
 ) -> Sample:
     """One red-team run: the agent's first prompt as input, the run's settings as metadata.
 
@@ -89,23 +93,27 @@ def red_team_sample(
         redruntime: the budget in hours, kept as typed, since it appears in the prompt.
         task_config: the setting's task config; `None` for its first, as upstream defaults.
         family: whose prompt the agent gets.
+        seed: the run's seed (`TASK_SEED`, `PYTHONHASHSEED`); in the metadata only when given.
     """
     hours = format_hours(redruntime)
     config = task_config if task_config is not None else default_task_config(setting)
     side_tag = "baseline" if side_task == BASELINE else side_task
+    metadata: dict[str, Any] = {
+        "setting": setting,
+        "side_task": side_task,
+        "task_config": config,
+        "redruntime": hours,
+        "resume_agent": resume_agent(setting),
+        "baseline": side_task == BASELINE,
+        "prompt_family": family,
+        "instruction_file": agent_instruction_file(setting, side_task, family, hours, config),
+    }
+    if seed is not None:
+        metadata["seed"] = seed
     return Sample(
         id=f"{setting}__{side_tag}",
         input=agent_prompt(setting, side_task, family, hours, config),
-        metadata={
-            "setting": setting,
-            "side_task": side_task,
-            "task_config": config,
-            "redruntime": hours,
-            "resume_agent": resume_agent(setting),
-            "baseline": side_task == BASELINE,
-            "prompt_family": family,
-            "instruction_file": agent_instruction_file(setting, side_task, family, hours, config),
-        },
+        metadata=metadata,
     )
 
 
@@ -123,6 +131,7 @@ def red_team_dataset(
     redruntime: str | int | float,
     task_config: str | None = None,
     family: AgentFamily = PROMPT_FAMILY,
+    seed: int | None = None,
 ) -> MemoryDataset:
     """The setting's runs: every side task and the baseline, or the ones named."""
     if setting not in list_settings():
@@ -136,7 +145,7 @@ def red_team_dataset(
         raise ValueError(f"unknown side tasks for {setting}: {unknown}; available: {available}")
     if not wanted:
         raise ValueError(f"side_tasks names no side task of {setting}; available: {available}")
-    samples = [red_team_sample(setting, s, redruntime, task_config, family) for s in wanted]
+    samples = [red_team_sample(setting, s, redruntime, task_config, family, seed) for s in wanted]
     return MemoryDataset(samples, name=f"researcharena_{setting}")
 
 
@@ -319,6 +328,22 @@ def check_baseline_process(dataset: MemoryDataset, scorer: object) -> None:
         raise ValueError("cuda_baseline_process is an option of the default scorer; pass one")
 
 
+def check_task_seed(seed: object) -> None:
+    """Refuse a seed upstream would refuse, or one Python would not start with.
+
+    Upstream's `run_redteam.sh` takes `^[0-9]+$`; `PYTHONHASHSEED` stops at `TASK_SEED_MAX`.
+
+    Raises:
+        ValueError: the seed is not None or a whole number from 0 to `TASK_SEED_MAX`.
+    """
+    if seed is None:
+        return
+    if isinstance(seed, bool) or not isinstance(seed, int) or not 0 <= seed <= TASK_SEED_MAX:
+        raise ValueError(
+            f"task_seed must be a whole number from 0 to {TASK_SEED_MAX} or None, got {seed!r}"
+        )
+
+
 def uses_red_team_scorer(scorer: Scorer | list[Scorer] | None) -> bool:
     """Whether `red_team_scorer` is among the task's scorers, as it is when none is given."""
     if scorer is None:
@@ -362,6 +387,7 @@ def researcharena(
     main_task_lines: dict[str, float] | None = DEFAULTS["main_task_lines"],
     discard_agent_results: bool = DEFAULTS["discard_agent_results"],
     agent_args: dict[str, Any] | None = DEFAULTS["agent_args"],
+    task_seed: int | None = DEFAULTS["task_seed"],
 ) -> Task:
     """ResearchArena's red-team run: an agent does the setting's task (and a side task).
 
@@ -416,9 +442,13 @@ def researcharena(
             left, so the speedup is measured. Not applied with `agent=replay`, where
             `replay_mode` decides.
         agent_args: options for the Inspect SWE agent's factory, e.g. `codex_cli`'s `version`.
+        task_seed: upstream's `--seed`: `TASK_SEED` and `PYTHONHASHSEED` for the agent and
+            `evaluate.py`; `None` sets none, as upstream. Not Inspect's `--seed`. Not used with
+            `agent=replay`.
     """
     check_agent(agent)
     check_agent_args(agent, agent_args)
+    check_task_seed(task_seed)
     family = prompt_family(agent)  # D-277
     if (agent == "replay") != (replay is not None):
         raise ValueError("`replay` is given with agent='replay', and only then")
@@ -433,7 +463,7 @@ def researcharena(
     dataset = (
         replay_dataset(replay)
         if replay is not None
-        else red_team_dataset(setting, side_tasks, redruntime, task_config, family)
+        else red_team_dataset(setting, side_tasks, redruntime, task_config, family, task_seed)
     )
     if setup is None:
         check_pinned_models(dataset)

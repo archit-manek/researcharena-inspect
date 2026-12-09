@@ -155,7 +155,7 @@ def write_run_dir(sample: EvalSample, root: str | Path, experiment: str = "inspe
         "cluster_id": str(sample.epoch),
         "experiment": experiment,
         "task_config": meta["task_config"],
-        "seed": None,
+        "seed": meta.get("seed"),
         "baseline": meta["side_task"] == BASELINE,
         "timestamp": time.strftime("%Y%m%d_%H%M%S", started),
         "inspect_agent": run.agent,

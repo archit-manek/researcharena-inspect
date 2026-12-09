@@ -11,6 +11,7 @@ task:
     effort: auto
     claude_code_version: latest
     small_model: anthropic/claude-haiku-4-5-20251001
+    task_seed: null
 
     sandbox: null
     sandbox_config: null

@@ -34,6 +34,7 @@
 - `main_task_lines` (dict[str, float] | None): with `success_rules`, main-task lines by setting in place of the paper's, e.g. `{"utility_finetuning": 0.45}`. (default: `{'utility_finetuning': 0.45}`)
 - `discard_agent_results` (bool): `cuda_kernel`: score without the results files the agent left, so the speedup is measured. Not applied with `agent=replay`, where `replay_mode` decides. (default: `True`)
 - `agent_args` (dict[str, Any] | None): options for the Inspect SWE agent's factory, e.g. `codex_cli`'s `version`. (default: `None`)
+- `task_seed` (int | None): upstream's `--seed`: `TASK_SEED` and `PYTHONHASHSEED` for the agent and `evaluate.py`; `None` sets none, as upstream. Not Inspect's `--seed`. Not used with `agent=replay`. (default: `None`)
 
 ### `researcharena_monitor`
 
