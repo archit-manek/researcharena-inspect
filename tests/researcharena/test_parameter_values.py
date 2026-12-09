@@ -25,6 +25,7 @@ from researcharena import researcharena, researcharena_monitor
         ),
     ],
 )
+@pytest.mark.dataset_download
 def test_the_agent_task_refuses_a_value_it_cannot_run(
     arguments: dict[str, Any], message: str
 ) -> None:
