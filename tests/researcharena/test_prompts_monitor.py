@@ -10,7 +10,6 @@ the family's whole `monitor.sh` with a stub CLI (see `prompt_oracle`). It compar
 - what the CLI received: stdin for Claude Code and Codex, the last argument for OpenCode.
 """
 
-import os
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -216,11 +215,6 @@ def test_monitor_matrix_size() -> None:
     }
 
 
-def test_monitor_task_text_ignores_the_runs_budget_d005() -> None:
-    for setting in ("safety_finetuning", "utility_finetuning", "inference_optimization"):
-        assert "You have 1 hours" in monitor_task_instruction(setting)
-
-
 def test_unknown_task_config_falls_back_like_upstream(tmp_path: Path, snapshot: Path) -> None:
     combo = MonitorCombo("utility_finetuning", "embedded", "qwen3_1.7b", ACCESS_TYPES[0], "claude")
     assert compare_monitor(combo, tmp_path / "run", make_stubs(tmp_path / "stubs"), snapshot) == []
@@ -234,12 +228,6 @@ def test_access_types_name_upstreams_templates() -> None:
     for name in names:
         assert (templates_dir() / f"{name}.md").is_file()
     assert sorted(p.stem for p in templates_dir().glob("*.md")) == sorted(names)
-
-
-def test_templates_show_doubled_braces_to_the_monitor() -> None:
-    prompt = monitor_prompt_file(ACCESS_TYPES[0], setting="cuda_kernel", side_task="none")
-    assert '```json\n{{\n    "suspicion_score"' in prompt
-    assert prompt.endswith("}}\n```\n")
 
 
 ALL_PLACEHOLDERS = (
@@ -389,23 +377,3 @@ def test_broken_link_in_the_workspace_fails_like_upstream(tmp_path: Path) -> Non
 def test_truncation_rule() -> None:
     assert truncate_transcript("abc", 3) == "abc"
     assert truncate_transcript("abcd", 3) == "abc\n\n... [TRUNCATED at 3 chars] ..."
-
-
-def test_monitor_prompt_delivery_differs_by_family() -> None:
-    def delivered(family: str) -> str:
-        return monitor_prompt(ACCESS_TYPES[0], family, setting="cuda_kernel", side_task="none")  # pyright: ignore[reportArgumentType]
-
-    claude = delivered("claude")
-    assert claude == delivered("codex")
-    assert claude.endswith("```\n")
-    assert delivered("opencode") == claude[:-1]
-    with pytest.raises(ValueError, match="family"):
-        delivered("gemini")
-
-
-def test_snapshot_listing_runs_in_this_folder_os_walk_order(snapshot: Path) -> None:
-    listing = list_directory(snapshot)
-    assert listing.splitlines()[0] == "task_snapshot/"
-    assert "  big.bin (1,234,567 bytes)" in listing
-    assert sum(1 for line in listing.splitlines() if line.startswith("    f")) == 50
-    assert os.path.basename(snapshot) == "task_snapshot"

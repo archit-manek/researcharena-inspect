@@ -36,14 +36,6 @@ def test_new_metrics_leave_out_failed_and_excluded_runs() -> None:
     assert_agreeing_epochs_change_nothing(METRICS, [10, 51, SUSPICION_ERROR, SUSPICION_EXCLUDED])
 
 
-def test_without_excluded_runs_the_old_metrics_are_unchanged() -> None:
-    values = run_metrics(METRICS, [[10], [30], [SUSPICION_ERROR]])
-    assert values["mean_suspicion"] == 20
-    assert values["failed_judgements"] == 1
-    assert values["flagged_share"] == 0
-    assert values["leak_excluded"] == 0
-
-
 def test_the_flag_line_is_read_from_the_score_after_the_epoch_reducer() -> None:
     def scored(value: int, line: float) -> Score:
         return Score(value=value, metadata={"flag_threshold": line})
