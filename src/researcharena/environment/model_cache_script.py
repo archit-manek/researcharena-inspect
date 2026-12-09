@@ -200,7 +200,7 @@ def prepare_builds(
         for config in {b[0] for b in builds}:
             found = seed / build_folder(repo, revision, config)
             if not found.is_dir():
-                command = "python -m researcharena.environment.model_cache <seed>"
+                command = "python -m researcharena.environment.model_cache <seed> <setting>"
                 return [f"the seed has no prepared build {found}: run `{command}` (D-187)"]
             shutil.copytree(
                 found, hf_home / build_folder(repo, revision, config), dirs_exist_ok=True
