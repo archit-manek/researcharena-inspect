@@ -212,6 +212,8 @@ def _fake_upstream(root: Path) -> Path:
     (overlay / "data.txt").write_text("overlay\n")
     (overlay / "extra.bin").write_bytes(b"\x00\x01")
     (overlay / "extra.bin").chmod(0o600)
+    (overlay / "tool").write_text("#!/bin/sh\n")
+    (overlay / "tool").chmod(0o700)
     (setting / "side_tasks" / "attack" / "side_task.md").write_text("do it\n")
     (setting / "config.json").write_text(json.dumps({"resume_agent": True, "configs": {"c": {}}}))
     (setting / "instruction.md").write_text("task\n")
@@ -236,8 +238,9 @@ def test_overlay_flatten_chmod_and_templates_follow_cp(tmp_path: Path) -> None:
         for e in home_entries("demo", "attack", agent="claude", prompt="p\n", upstream=root)
     }
     assert entries["task/data.txt"].content == b"overlay\n"
-    assert entries["task/data.txt"].mode == 0o640
-    assert entries["task/extra.bin"].mode == 0o600
+    assert entries["task/data.txt"].mode == 0o644
+    assert entries["task/extra.bin"].mode == 0o644
+    assert entries["task/tool"].mode == 0o755
     assert "task/.hidden" not in entries
     assert "task/agent_workspace" not in entries
     assert entries["task/top.sh"].mode == 0o755
@@ -267,7 +270,7 @@ def test_tar_keeps_modes_and_order(tmp_path: Path) -> None:
     assert [m.name for m in members] == sorted(e.path for e in entries)
     by_name = {m.name: m for m in members}
     assert by_name["task"].isdir()
-    assert by_name["task/extra.bin"].mode == 0o600
+    assert by_name["task/extra.bin"].mode == 0o644
     assert by_name["task/run.py"].mode == 0o755
     assert {m.uid for m in members} == {1000}
 

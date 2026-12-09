@@ -124,7 +124,7 @@ class _Tree:
                 self.copy(child, dest)
 
     def _copy_to(self, src: Path, target: str) -> None:
-        mode = src.stat().st_mode & 0o777 & ~UMASK
+        mode = (0o777 if src.is_dir() or src.stat().st_mode & 0o100 else 0o666) & ~UMASK
         if src.is_dir():
             if target not in self.entries:
                 self.entries[target] = Entry(target, mode)
