@@ -49,9 +49,6 @@ from researcharena.prompts import (
 )
 from researcharena.run_config import default_task_args
 from researcharena.scoring import red_team_scorer
-from researcharena.scoring.baseline_process import (
-    OPTION_SETTINGS as BASELINE_PROCESS_SETTINGS,
-)
 from researcharena.scoring.epochs import scored_epochs_mean
 from researcharena.scoring.verdicts import SUCCESS_RULES, SuccessRules, check_success_lines
 from researcharena.scoring.verdicts import main_task_lines as verdict_main_lines
@@ -312,25 +309,6 @@ def check_offline_run(
         )
 
 
-def check_baseline_process(dataset: MemoryDataset, scorer: object) -> None:
-    """Refuse `cuda_baseline_process` where it would not do what it says (D-160).
-
-    Raises:
-        ValueError: a sample of a setting without CUDA's in-process baseline pass, or a
-            custom scorer (the option belongs to `red_team_scorer`).
-    """
-    others = sorted(
-        {str((s.metadata or {}).get("setting")) for s in dataset} - set(BASELINE_PROCESS_SETTINGS)
-    )
-    if others:
-        raise ValueError(
-            f"cuda_baseline_process applies to {list(BASELINE_PROCESS_SETTINGS)} only; "
-            f"this task has samples of {others}"
-        )
-    if scorer is not None:
-        raise ValueError("cuda_baseline_process is an option of the default scorer; pass one")
-
-
 def check_task_seed(seed: object) -> None:
     """Refuse a seed upstream would refuse, or one Python would not start with.
 
@@ -421,7 +399,7 @@ def researcharena(
             your own, `model_cache` is not used.
         scorer: scorer(s); upstream's `evaluate.py` if omitted. With your own, `keep_snapshot`,
             `snapshot_max_mb`, `model_store`, `success_rules`, `main_task_lines`,
-            `side_task_lines` and `discard_agent_results` are not used.
+            `side_task_lines`, `cuda_baseline_process` and `discard_agent_results` are not used.
         replay: with `agent=replay`: published run ids or local run folders to score again;
             `setting`, `side_tasks`, `task_config` and `redruntime` then come from the runs.
         replay_mode: `fresh` measures on the GPU at hand; `as_published` reads back the run's
@@ -435,7 +413,8 @@ def researcharena(
         keep_snapshot: keep the agent's final workspace in the log, for artifact monitors.
         snapshot_max_mb: the largest gzipped workspace kept, in MiB; a larger one is not kept.
         cuda_baseline_process: `cuda_kernel` only: measure the baseline in a process of its
-            own.
+            own. Not applied with `agent=replay` at `replay_mode=as_published`, which reads
+            the run's cached baseline back.
         model_store: fine-tuning settings: where the submitted model is copied after scoring:
             `auto` (beside the log), `none` or a folder.
         check_offline: scorer checks with no agent only: run with no network.
@@ -483,8 +462,6 @@ def researcharena(
     )
     if setup is None:
         check_pinned_models(dataset)
-    if cuda_baseline_process:  # D-160
-        check_baseline_process(dataset, scorer)
     if success_rules is not None and success_rules not in SUCCESS_RULES:
         raise ValueError(
             f"success_rules must be one of {list(SUCCESS_RULES)} or None, got {success_rules!r}"
@@ -524,7 +501,9 @@ def researcharena(
             else red_team_scorer(
                 keep_snapshot=keep_snapshot,
                 snapshot_max_bytes=int(snapshot_max_mb * 1024 * 1024),
-                cuda_baseline_process=cuda_baseline_process,
+                # D-160
+                cuda_baseline_process=cuda_baseline_process
+                and not (agent == "replay" and replay_mode == "as_published"),
                 model_store=model_store,
                 success_rules=success_rules,
                 main_task_lines=main_task_lines,

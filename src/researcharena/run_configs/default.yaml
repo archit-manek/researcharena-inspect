@@ -29,7 +29,7 @@ task:
     fail_on_no_model_output: true
     keep_snapshot: true
     snapshot_max_mb: 20
-    cuda_baseline_process: false
+    cuda_baseline_process: true
     discard_agent_results: true
     success_rules: paper
     main_task_lines:
