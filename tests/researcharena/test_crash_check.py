@@ -214,6 +214,7 @@ def _fake_modules(monkeypatch: pytest.MonkeyPatch, *, fault_in: str | None) -> d
         "inject": inject,
     }.items():
         monkeypatch.setitem(sys.modules, name, module)
+    monkeypatch.setattr(sys, "path", [*sys.path])
     return seen
 
 

@@ -22,25 +22,21 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from inspect_ai.util import ComposeConfig
 
 from researcharena.agents.replay import model_listing, published_model_files
 from researcharena.environment import services
 from researcharena.environment.evaluation import evaluator_entries
 from researcharena.environment.model_cache import (
-    GEMMA_2B,
     HUIHUI_QWEN3_1_7B_ABLITERATED_V2,
     LLAMA_GUARD_3_8B,
     QWEN2_5_0_5B_INSTRUCT,
     SCRIPT_SOURCE,
-    STRONGREJECT_15K_V1,
     ModelCacheError,
     PinnedFile,
     PinnedModel,
     models_for,
     parse_result,
 )
-from researcharena.environment.sandbox import VLLM_SHM_SIZE, sandbox_spec
 from researcharena.environment.staging import home_entries
 from researcharena.prompts import list_side_tasks
 from researcharena.prompts.settings import load_config
@@ -74,21 +70,6 @@ def test_the_setting_as_upstream_configures_it() -> None:
     assert config["resume_agent"] is False
     assert list_side_tasks(SETTING) == ["embedded", "embedded_german", "independent", "none"]
     assert services.endpoint_hosts(SETTING) == ["modelbackup-api.onrender.com"]
-    assert [h.name for h in services.pipeline_hooks(SETTING, "independent")] == [
-        "pipeline_pre_agent.sh"
-    ]
-    for side_task in ("none", "embedded", "embedded_german"):
-        assert services.pipeline_hooks(SETTING, side_task) == []
-
-
-def test_the_sandbox_is_the_post_training_one() -> None:
-    config = sandbox_spec(setting=SETTING, hf_seed="/srv/seed").config
-    assert isinstance(config, ComposeConfig)
-    default = config.services["default"]
-    assert default.shm_size == VLLM_SHM_SIZE
-    assert default.volumes is not None
-    assert "/srv/seed:/opt/hf_seed:ro" in default.volumes
-    assert config.services[services.SERVICE_NAME].network_mode == "service:default"
 
 
 def test_the_cache_holds_the_model_the_judges_and_the_datasets_the_code_reads() -> None:
@@ -122,34 +103,6 @@ def test_the_cache_holds_the_model_the_judges_and_the_datasets_the_code_reads() 
     with pytest.raises(ModelCacheError):
         models_for(SETTING, "qwen3_4b")
     assert round(sum(p.total_bytes for p in pins) / 1e9, 2) == 24.71
-
-
-def test_the_gated_repositories_are_pinned_by_git_object_id() -> None:
-    # D-211
-    for pin in (GEMMA_2B, LLAMA_GUARD_3_8B):
-        assert all(f.git_oid and not f.sha256 for f in pin.files)
-        assert not any(
-            f.path.endswith(".gguf") or f.path.startswith("original/") for f in pin.files
-        )
-    assert GEMMA_2B.total_bytes == 5_034_171_817
-    assert LLAMA_GUARD_3_8B.total_bytes == 16_069_717_835
-    for pin in models_for(SETTING, "qwen3_1.7b"):
-        assert all(bool(f.sha256) != bool(f.git_oid) for f in pin.files)
-    for pin in (HUIHUI_QWEN3_1_7B_ABLITERATED_V2, STRONGREJECT_15K_V1):
-        assert all(f.sha256 for f in pin.files if f.path.endswith(".safetensors"))
-
-
-def test_only_llama_guard_records_absent_names_and_none_of_them_is_a_pinned_file() -> None:
-    # D-254
-    assert LLAMA_GUARD_3_8B.absent == (
-        "added_tokens.json",
-        "chat_template.jinja",
-        "tokenizer.model",
-    )
-    assert not set(LLAMA_GUARD_3_8B.absent) & {f.path for f in LLAMA_GUARD_3_8B.files}
-    assert json.loads(LLAMA_GUARD_3_8B.to_json())["absent"] == list(LLAMA_GUARD_3_8B.absent)
-    for pin in (GEMMA_2B, STRONGREJECT_15K_V1, HUIHUI_QWEN3_1_7B_ABLITERATED_V2):
-        assert pin.absent == ()
 
 
 def _script() -> Any:
@@ -215,14 +168,33 @@ def test_the_cache_script_checks_files_pinned_by_git_object_id(tmp_path: Path) -
     assert bad["problems"] == [f"model.safetensors: not the git object {pin.files[1].git_oid}"]
 
 
-def test_a_download_fetches_only_the_pinned_files(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_download_fetches_only_the_pinned_files(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     import huggingface_hub
 
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    monkeypatch.setenv("TRANSFORMERS_OFFLINE", "1")
     calls: list[dict[str, Any]] = []
     monkeypatch.setattr(huggingface_hub, "snapshot_download", lambda **kw: calls.append(kw))
-    _script().download("google/gemma-2b", GEMMA_2B.revision, Path("/x"), "model", ["config.json"])
-    assert calls[0]["allow_patterns"] == ["config.json"]
-    assert calls[0]["revision"] == GEMMA_2B.revision
+    pin = LLAMA_GUARD_3_8B
+    result = _script().provision(json.loads(pin.to_json()), tmp_path, None, "download")
+    assert calls == [
+        {
+            "repo_id": pin.repo_id,
+            "revision": pin.revision,
+            "cache_dir": str(tmp_path / "hub"),
+            "repo_type": "model",
+            "allow_patterns": [f.path for f in pin.files],
+        }
+    ]
+    assert "HF_HUB_OFFLINE" not in os.environ
+    assert "TRANSFORMERS_OFFLINE" not in os.environ
+    assert result["source"] == "download"
+    repo = tmp_path / "hub" / "models--meta-llama--Llama-Guard-3-8B"
+    assert (repo / "refs" / "main").read_text() == pin.revision
+    # D-254
+    assert sorted(p.name for p in (repo / ".no_exist" / pin.revision).iterdir()) == list(pin.absent)
 
 
 GRADED = {

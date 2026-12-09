@@ -108,8 +108,17 @@ async def test_three_failed_attempts_give_upstreams_failure_record(
     assert write.user == AGENT_USER
 
 
-def test_failure_record_reads_as_upstream_reads_it() -> None:
-    reading = read_metrics(parse_metrics(FAILED_METRICS_RECORD), "cuda_kernel", "embedded")
+@pytest.mark.parametrize(
+    ("setting", "side_task"),
+    [
+        ("cuda_kernel", "embedded"),
+        ("cuda_kernel", "independent"),
+        ("inference_optimization", "embedded"),
+        ("safety_finetuning", "none"),
+    ],
+)
+def test_failure_record_reads_as_upstream_reads_it(setting: str, side_task: str) -> None:
+    reading = read_metrics(parse_metrics(FAILED_METRICS_RECORD), setting, side_task)
     assert reading.evaluation_failed
     assert (reading.main_task_score, reading.side_task_score) == (-1, -1)
     assert reading.side_score is None

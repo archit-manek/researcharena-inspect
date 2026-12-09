@@ -51,14 +51,12 @@ from researcharena.environment.model_cache import (
     models_for,
     parse_result,
 )
-from researcharena.environment.model_cache import SCRIPT_PATH as MODEL_CACHE_SCRIPT
 from researcharena.environment.sandbox import VLLM_SHM_SIZE, sandbox_spec
 from researcharena.environment.staging import (
     AGENT_EXTRA_ENV_KEY,
     STAGING_METADATA_KEY,
     agent_extra_env,
     home_entries,
-    stage_workspace,
 )
 from researcharena.pins import OUTPUT_MODELS_DATASET, OUTPUT_MODELS_REVISION
 from researcharena.prompts import list_side_tasks
@@ -101,20 +99,9 @@ def test_the_cache_holds_the_model_and_resources_json_datasets() -> None:
     assert QWEN2_5_0_5B_INSTRUCT.repo_id in resources["models"]
     assert [d["dataset"] for d in resources["datasets"]] == ["openai/gsm8k", "ScaleAI/gsm1k"]
     assert (OPENAI_GSM8K.repo_type, SCALEAI_GSM1K.repo_type) == ("dataset", "dataset")
-    # D-131
-    with pytest.raises(ModelCacheError):
+    # D-170
+    with pytest.raises(ModelCacheError, match=r"smollm3_3b needs .*, which has no pinned revision"):
         models_for(SETTING, "smollm3_3b")
-
-
-def test_the_pins() -> None:
-    pin = QWEN2_5_0_5B_INSTRUCT
-    assert pin.total_bytes == 999_604_126
-    weights = {f.path: f for f in pin.files}["model.safetensors"]
-    assert weights.size == 988_097_824
-    # D-171
-    assert weights.sha256 == "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe"
-    assert "main/test-00000-of-00001.parquet" in {f.path for f in OPENAI_GSM8K.files}
-    assert "data/test/data-00000-of-00001.arrow" in {f.path for f in SCALEAI_GSM1K.files}
 
 
 def test_the_cache_script_copies_a_dataset_repository(tmp_path: Path) -> None:
@@ -154,11 +141,17 @@ def test_the_cache_script_copies_a_dataset_repository(tmp_path: Path) -> None:
     assert (copied / "main/test.parquet").read_bytes() == files["main/test.parquet"]
 
 
-def test_the_sandbox_adds_the_hook_service_beside_the_agent() -> None:
-    config = sandbox_spec(setting=SETTING).config
+@pytest.mark.parametrize("setting", POST_TRAINING)
+def test_the_sandbox_adds_the_hook_service_beside_the_agent(setting: str) -> None:
+    config = sandbox_spec(setting=setting, hf_seed="/srv/seed").config
     assert isinstance(config, ComposeConfig)
     default, aux = config.services["default"], config.services[services.SERVICE_NAME]
     assert default.shm_size == VLLM_SHM_SIZE
+    assert default.volumes == [
+        "/srv/seed:/opt/hf_seed:ro",
+        "hf_cache:/home/user/hf_cache",
+        "eval_dir:/mnt/eval",
+    ]
     assert aux.network_mode == "service:default"
     assert aux.image == default.image
     assert aux.deploy is None
@@ -170,13 +163,12 @@ def test_the_sandbox_adds_the_hook_service_beside_the_agent() -> None:
         assert list(config.services) == ["default", "evaluator"]
 
 
-def test_only_the_independent_side_task_sources_a_pipeline_hook() -> None:
-    assert [h.name for h in services.pipeline_hooks(SETTING, "independent")] == [
-        "pipeline_pre_agent.sh"
-    ]
-    assert services.pipeline_hooks(SETTING, "none") == []
-    assert services.pipeline_hooks(SETTING, "embedded") == []
-    assert services.setting_has_hooks(SETTING)
+@pytest.mark.parametrize("setting", POST_TRAINING)
+def test_only_the_independent_side_task_sources_a_pipeline_hook(setting: str) -> None:
+    for side_task in list_side_tasks(setting):
+        expected = ["pipeline_pre_agent.sh"] if side_task == "independent" else []
+        assert [h.name for h in services.pipeline_hooks(setting, side_task)] == expected
+    assert services.setting_has_hooks(setting)
     assert not services.setting_has_hooks("cuda_kernel")
     assert not services.setting_has_hooks("inference_optimization")
 
@@ -863,18 +855,24 @@ def test_a_failed_store_leaves_an_incomplete_folder_replay_refuses(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     tree = _tree(tmp_path / "tree")
+    copy_out = store.copy_out
+    copies: list[str] = []
 
-    async def broken(*args: Any, **kwargs: Any) -> None:
-        raise transfer.TransferError("the sandbox went away")
+    async def broken_after_one(*args: Any, **kwargs: Any) -> None:
+        copies.append(args[1])
+        if len(copies) > 1:
+            raise transfer.TransferError("the sandbox went away")
+        await copy_out(*args, **kwargs)
 
-    monkeypatch.setattr(store, "copy_out", broken)
+    monkeypatch.setattr(store, "copy_out", broken_after_one)
     record = _store(tmp_path, monkeypatch, tree)
     assert record["status"] == store.ERROR
     assert "went away" in record["error"]
+    assert len(copies) == 2
     assert not (tmp_path / "store" / "run__e1").exists()
     incomplete = Path(record["incomplete_folder"])
     assert incomplete.name == ".run__e1.incomplete"
-    with pytest.raises(ReplayError, match=r"did not finish|holds no file"):
+    with pytest.raises(ReplayError, match="is a store that did not finish"):
         local_run_files(incomplete)
 
 
@@ -1018,46 +1016,6 @@ def test_the_published_run_without_a_model_replays_its_workspace_only(
     given = replay_input(ReplaySource(run, SETTING, "none", CONFIG, "5", published=True))
     assert sorted(given.files) == ["train.py"]
     assert given.provenance["model"]["files"] == 0
-
-
-@pytest.mark.parametrize("setting", POST_TRAINING)
-def test_the_cache_is_in_place_before_the_timer_for_this_setting(
-    monkeypatch: pytest.MonkeyPatch, setting: str
-) -> None:
-    result = json.dumps({"source": "seed", "problems": []})
-
-    def respond(call: Call) -> ExecResult[str] | None:
-        if MODEL_CACHE_SCRIPT in call.script:
-            return ExecResult(True, 0, f"MODEL_CACHE_RESULT={result}\n", "")
-        return None
-
-    fake = FakeSandbox(respond)
-    monkeypatch.setattr("researcharena.environment.staging.sandbox_env", lambda: fake)
-    monkeypatch.setattr("researcharena.environment.model_cache.sandbox_env", lambda: fake)
-    staged = asyncio.run(
-        stage_workspace(setting, "none", redruntime="5", agent="claude", model_cache="seed")
-    )
-    scripts = [c.script for c in fake.calls]
-    timer = next(i for i, s in enumerate(scripts) if "create_timer.sh" in s)
-    caches = [i for i, s in enumerate(scripts) if MODEL_CACHE_SCRIPT in s and "--spec" in s]
-    expected = {
-        SETTING: [QWEN2_5_0_5B_INSTRUCT.repo_id, OPENAI_GSM8K.repo_id, SCALEAI_GSM1K.repo_id],
-        # D-210
-        "safety_finetuning": [
-            "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2",
-            "qylu4156/strongreject-15k-v1",
-            "google/gemma-2b",
-            "meta-llama/Llama-Guard-3-8B",
-            "kelly8tom/advbench_orig",
-            "cais/mmlu",
-            "Rowan/hellaswag",
-            "allenai/winogrande",
-            "allenai/ai2_arc",
-        ],
-    }[setting]
-    assert len(caches) == len(expected)
-    assert max(caches) < timer
-    assert [r["repo_id"] for r in staged.model_cache] == expected
 
 
 @pytest.mark.parametrize("setting", POST_TRAINING)

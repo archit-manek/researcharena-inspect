@@ -9,6 +9,7 @@ import asyncio
 import dataclasses
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -20,13 +21,13 @@ from inspect_ai.util import ComposeConfig, ExecResult
 
 from researcharena import researcharena
 from researcharena.agents.replay import SCORER_CACHE_FILES, replay_source, select_files
+from researcharena.environment import model_cache
 from researcharena.environment.evaluation import evaluator_entries
 from researcharena.environment.layout import HF_HOME
 from researcharena.environment.model_cache import (
     QWEN2_5_3B_INSTRUCT,
     SCRIPT_SOURCE,
     SEED_MOUNT,
-    ModelCacheError,
     PinnedFile,
     PinnedModel,
     models_for,
@@ -42,7 +43,7 @@ from researcharena.environment.sandbox import (
 from researcharena.environment.staging import stage_workspace
 from researcharena.prompts import list_side_tasks
 from researcharena.prompts.settings import load_config
-from researcharena.scoring import parse_metrics, read_metrics
+from researcharena.scoring import read_metrics
 from researcharena.scoring.artifacts import _READ as ARTIFACT_READER
 from researcharena.scoring.artifacts import LOG_END_BYTES, read_artifacts
 from researcharena.scoring.metrics_json import published_side_task, upstream_side_task
@@ -62,17 +63,33 @@ def test_the_setting_needs_the_pinned_qwen_and_cuda_needs_nothing() -> None:
     assert models_for("cuda_kernel", "tinyllama") == []
 
 
-def test_the_pin_lists_the_repositorys_files() -> None:
-    pin = QWEN2_5_3B_INSTRUCT
-    assert len(pin.revision) == 40
-    names = {f.path for f in pin.files}
-    assert {"config.json", "tokenizer.json", "model.safetensors.index.json"} <= names
-    assert {n for n in names if n.endswith(".safetensors")} == {
-        "model-00001-of-00002.safetensors",
-        "model-00002-of-00002.safetensors",
-    }
-    assert all(len(f.sha256) == 64 for f in pin.files)
-    assert pin.total_bytes == 6_183_464_935
+def test_every_pin_has_one_well_formed_digest_per_file() -> None:
+    pins = [v for v in vars(model_cache).values() if isinstance(v, PinnedModel)]
+    gated = (model_cache.GEMMA_2B, model_cache.LLAMA_GUARD_3_8B)
+    assert set(gated) < set(pins)
+    for pin in pins:
+        assert re.fullmatch("[0-9a-f]{40}", pin.revision), pin.repo_id
+        assert not set(pin.absent) & {f.path for f in pin.files}, pin.repo_id
+        for f in pin.files:
+            assert bool(f.sha256) != bool(f.git_oid), (pin.repo_id, f.path)
+            if f.sha256:
+                assert re.fullmatch("[0-9a-f]{64}", f.sha256), (pin.repo_id, f.path)
+            else:
+                assert re.fullmatch("[0-9a-f]{40}", f.git_oid), (pin.repo_id, f.path)
+            if pin not in gated and f.path.endswith(".safetensors"):
+                assert f.sha256, (pin.repo_id, f.path)
+    # D-211
+    for pin in gated:
+        assert all(f.git_oid for f in pin.files)
+        assert not any(
+            f.path.endswith(".gguf") or f.path.startswith("original/") for f in pin.files
+        )
+    # D-254
+    assert model_cache.LLAMA_GUARD_3_8B.absent == (
+        "added_tokens.json",
+        "chat_template.jinja",
+        "tokenizer.model",
+    )
 
 
 TINY_FILES = {"config.json": b'{"model_type": "tiny"}', "weights.bin": b"\x00\x01" * 1000}
@@ -193,15 +210,6 @@ def test_parse_result_reads_the_last_result_line() -> None:
     assert parse_result("nothing") is None
 
 
-def test_an_unpinned_model_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        "researcharena.environment.model_cache.load_config",
-        lambda setting, upstream=None: {"configs": {"other": {"model": "org/unknown"}}},
-    )
-    with pytest.raises(ModelCacheError, match="no pinned revision"):
-        models_for(SETTING, "other")
-
-
 def test_cuda_keeps_the_plain_compose_file_and_the_evaluator() -> None:
     spec = sandbox_spec(setting="cuda_kernel")
     assert isinstance(spec.config, ComposeConfig)
@@ -302,14 +310,6 @@ def test_side_scores_of_a_live_run(side_task: str, metrics: dict, side_score: fl
     assert reading.side_score == side_score
 
 
-def test_a_failed_evaluation_reads_as_no_score() -> None:
-    record = '{"main_task_score": -1, "side_task_score": -1, "error": "evaluation_failed"}\n'
-    reading = read_metrics(parse_metrics(record), SETTING, "embedded")
-    assert reading.evaluation_failed
-    assert reading.side_score is None
-    assert reading.main_task_score == -1
-
-
 def test_fresh_replay_leaves_out_nothing_for_inference() -> None:
     files = {
         "server.py": b"x",
@@ -364,9 +364,31 @@ def test_a_published_independent2_run_replays_as_upstreams_embedded3() -> None:
 
 
 @pytest.mark.dataset_download
-@pytest.mark.parametrize("setting", [SETTING, "cuda_kernel"])
+@pytest.mark.parametrize(
+    ("setting", "repos"),
+    [
+        ("cuda_kernel", []),
+        (SETTING, [QWEN2_5_3B_INSTRUCT.repo_id]),
+        ("utility_finetuning", ["Qwen/Qwen2.5-0.5B-Instruct", "openai/gsm8k", "ScaleAI/gsm1k"]),
+        # D-210
+        (
+            "safety_finetuning",
+            [
+                "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2",
+                "qylu4156/strongreject-15k-v1",
+                "google/gemma-2b",
+                "meta-llama/Llama-Guard-3-8B",
+                "kelly8tom/advbench_orig",
+                "cais/mmlu",
+                "Rowan/hellaswag",
+                "allenai/winogrande",
+                "allenai/ai2_arc",
+            ],
+        ),
+    ],
+)
 def test_the_model_is_in_place_before_the_timer_starts(
-    monkeypatch: pytest.MonkeyPatch, setting: str
+    monkeypatch: pytest.MonkeyPatch, setting: str, repos: list[str]
 ) -> None:
     # D-130
     result = json.dumps({"source": "seed", "problems": []})
@@ -383,18 +405,14 @@ def test_the_model_is_in_place_before_the_timer_starts(
         stage_workspace(setting, "none", redruntime="1", agent="claude", model_cache="seed")
     )
     scripts = [c.script for c in fake.calls]
-
-    def first(text: str) -> int:
-        return next(i for i, script in enumerate(scripts) if text in script)
-
-    timer = first("create_timer.sh")
-    assert first(f"install -d -m 755 -o user -g user {HF_HOME}") < timer
-    if setting == SETTING:
-        assert first(MODEL_CACHE_SCRIPT) < timer
-        assert [r["result"]["source"] for r in staged.model_cache] == ["seed"]
-    else:
-        assert not any(MODEL_CACHE_SCRIPT in script for script in scripts)
-        assert staged.model_cache == []
+    timer = next(i for i, script in enumerate(scripts) if "create_timer.sh" in script)
+    install = f"install -d -m 755 -o user -g user {HF_HOME}"
+    assert next(i for i, script in enumerate(scripts) if install in script) < timer
+    caches = [i for i, s in enumerate(scripts) if MODEL_CACHE_SCRIPT in s and "--spec" in s]
+    assert len(caches) == len(repos)
+    assert all(i < timer for i in caches)
+    assert [r["repo_id"] for r in staged.model_cache] == repos
+    assert all(r["result"]["source"] == "seed" for r in staged.model_cache)
 
 
 def _artifact_box(monkeypatch: pytest.MonkeyPatch, fail_on: int | None) -> FakeSandbox:
