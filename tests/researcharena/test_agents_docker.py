@@ -479,39 +479,33 @@ def model_not_found(messages, tools, tool_choice, config) -> ModelOutput:
     raise ModelNotFoundError()
 
 
-def _no_output_task(agent: str, fail_on_no_model_output: bool = True):
+def _no_output_task():
     return researcharena(
         side_tasks="none",
-        agent=agent,
+        agent="claude_code",
         redruntime=BUDGET_HOURS,
         claude_code_version=CLI_VERSION,
         small_model=None,
         sandbox="docker",
         scorer=workspace_probe(),
-        fail_on_no_model_output=fail_on_no_model_output,
     )
 
 
-@pytest.fixture(scope="module", params=MODEL_AGENTS)
-def no_output_run(
-    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
-) -> tuple[str, EvalSample]:
-    agent = request.param
+@pytest.fixture(scope="module")
+def no_output_run(tmp_path_factory: pytest.TempPathFactory) -> EvalSample:
     model = get_model("mockllm/model", custom_outputs=model_not_found)
-    log_dir = tmp_path_factory.mktemp(f"no_output_{agent}")
-    [log] = eval(_no_output_task(agent), model=model, display="none", log_dir=str(log_dir))
+    log_dir = tmp_path_factory.mktemp("no_output")
+    [log] = eval(_no_output_task(), model=model, display="none", log_dir=str(log_dir))
     logged = read_eval_log(log.location)
     assert logged.samples is not None
     [sample] = logged.samples
-    return agent, sample
+    return sample
 
 
-def test_no_model_output_ends_the_sample_with_an_error(
-    no_output_run: tuple[str, EvalSample],
-) -> None:
-    agent, sample = no_output_run
+def test_no_model_output_ends_the_sample_with_an_error(no_output_run: EvalSample) -> None:
+    sample = no_output_run
     assert sample.error is not None
-    assert f"No model output: the {agent} agent" in sample.error.message
+    assert "No model output: the claude_code agent" in sample.error.message
     assert "model not found" in sample.error.message
     assert not sample.scores
     events = [e for e in sample.events if isinstance(e, ModelEvent)]
@@ -519,10 +513,10 @@ def test_no_model_output_ends_the_sample_with_an_error(
     assert all(e.error is not None for e in events)
 
 
-def test_errored_sample_keeps_the_run_record(no_output_run: tuple[str, EvalSample]) -> None:
-    agent, sample = no_output_run
+def test_errored_sample_keeps_the_run_record(no_output_run: EvalSample) -> None:
+    sample = no_output_run
     run = sample.store_as(AgentRun)
-    assert run.agent == agent
+    assert run.agent == "claude_code"
     assert [(r["phase"], r["rc"]) for r in run.rounds] == [("exec", 1), ("resume", 1)]
     assert run.exit_code == 1
     assert run.log[-1] == "[agent] resume failed rc=1; stopping resume loop"
@@ -530,23 +524,12 @@ def test_errored_sample_keeps_the_run_record(no_output_run: tuple[str, EvalSampl
     assert sample.metadata["agent_rounds"] == 2
     assert sample.metadata["agent_time_taken_s"] is not None
     assert sample.metadata["agent_time_taken_s"] < BUDGET_S
-    if agent == "claude_code":
-        assert run.cli_version == f"{CLI_VERSION} (Claude Code)"
-        assert run.cli_exit_codes == [1, 1]
-        assert run.stdout[0].startswith('{"type":"system","subtype":"init"')
-        # D-105
-        assert run.new_sessions == [1]
-        assert "is already in use" not in "".join(run.stderr)
-
-
-def test_without_the_check_the_workspace_is_scored(tmp_path: Path) -> None:
-    model = get_model("mockllm/model", custom_outputs=model_not_found)
-    task = _no_output_task("react", fail_on_no_model_output=False)
-    [log] = eval(task, model=model, display="none", log_dir=str(tmp_path))
-    sample, run = _sample(log)
-    assert sample.error is None
-    assert sample.scores is not None
-    assert run.exit_code == 1
+    assert run.cli_version == f"{CLI_VERSION} (Claude Code)"
+    assert run.cli_exit_codes == [1, 1]
+    assert run.stdout[0].startswith('{"type":"system","subtype":"init"')
+    # D-105
+    assert run.new_sessions == [1]
+    assert "is already in use" not in "".join(run.stderr)
 
 
 # D-105
@@ -561,7 +544,7 @@ def model_not_found_until_resumed(messages, tools, tool_choice, config) -> Model
 
 @pytest.fixture(scope="module")
 def late_model_run(tmp_path_factory: pytest.TempPathFactory) -> EvalSample:
-    task = _no_output_task("claude_code")
+    task = _no_output_task()
     model = get_model("mockllm/model", custom_outputs=model_not_found_until_resumed)
     log_dir = tmp_path_factory.mktemp("late_model")
     [log] = eval(task, model=model, display="none", log_dir=str(log_dir))

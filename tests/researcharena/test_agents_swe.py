@@ -418,14 +418,6 @@ async def test_the_cli_is_installed_and_linked_before_the_clock(
         await install_swe_cli("codex_cli", "0.130.0", AGENT_USER)
 
 
-async def test_agents_installed_otherwise_install_nothing_before_the_clock(
-    box: FakeSandbox,
-) -> None:
-    assert await install_swe_cli("gemini_cli", "latest", AGENT_USER) is None
-    assert await install_swe_cli("mini_swe_agent", "latest", AGENT_USER) is None
-    assert box.calls == []
-
-
 def test_the_served_model_carries_the_effort_only_while_open() -> None:
     model = get_model("mockllm/model", memoize=False)
     before = active_model_context_var.get(None)

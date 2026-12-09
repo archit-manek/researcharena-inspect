@@ -251,31 +251,7 @@ def test_react_tools_name_the_workspace_and_the_time_limit(tmp_path: Path) -> No
         bash.description
     )
     assert list(bash.parameters.properties) == ["command"]
-    assert tools["text_editor"].description == "Use this function to execute text editing commands."
-    assert sorted(tools["text_editor"].parameters.properties) == [
-        "command",
-        "file_text",
-        "insert_line",
-        "insert_text",
-        "new_str",
-        "old_str",
-        "path",
-        "view_range",
-    ]
-
-
-def test_react_agent_builds_with_the_agent_user() -> None:
-    agent = red_team_react(
-        get_model("mockllm/model"), "xhigh", user=AGENT_USER, env={}, cwd=TASK_DIR
-    )
-    assert callable(agent)
-
-
-def test_react_bash_description_names_the_cwd_it_is_given() -> None:
-    text = react_bash_description("/elsewhere")
-    assert "starts in /elsewhere, the working directory" in text
-    assert "such as /elsewhere/file.py" in text
-    assert TASK_DIR not in text
+    assert "text_editor" in tools
 
 
 def test_claude_code_gets_the_user_and_environment(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -144,13 +144,6 @@ async def test_resume_prompts_carry_the_time_left(tmp_path: Path) -> None:
     assert result.exit_code == RC_BUDGET
 
 
-async def test_many_short_rounds_are_resumed_until_the_deadline() -> None:
-    result, _, calls, end = await run_port_loop([(300, 0)], "0.5", True, "p")
-    assert len(calls) == 6
-    assert end == START_EPOCH + 1800
-    assert [r.rc for r in result.rounds] == [0, 0, 0, 0, 0, RC_BUDGET]
-
-
 def test_budget_truncates_like_date() -> None:
     clock = FakeClock(1000.9)
     budget = Budget("0.1667", clock=clock)

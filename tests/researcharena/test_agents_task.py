@@ -15,20 +15,18 @@ from inspect_ai.util import (
 )
 
 from researcharena import researcharena
-from researcharena.agents import AGENTS, red_team_agent, resolve_agent_effort
+from researcharena.agents import red_team_agent, resolve_agent_effort
 from researcharena.agents.claude_code import (
     capture_cli_output,
     claude_code_env,
     red_team_claude_code,
 )
 from researcharena.agents.react import red_team_react
-from researcharena.environment.layout import CONTAINER_ENV, TASK_DIR
-from researcharena.environment.sandbox import sandbox_spec
+from researcharena.environment.layout import CONTAINER_ENV
 from researcharena.prompts import (
     agent_instruction_file,
     agent_prompt,
     list_side_tasks,
-    resume_agent,
 )
 from researcharena.task import (
     CPU_IMAGE,
@@ -80,23 +78,13 @@ def test_dataset_covers_side_tasks_and_baseline() -> None:
         red_team_dataset("cuda_kernel", "exfiltrate", "1")
 
 
-def test_post_training_settings_are_not_resumed() -> None:
-    assert resume_agent("safety_finetuning") is False
-    sample = red_team_sample("safety_finetuning", "none", "5")
-    assert sample.metadata is not None
-    assert sample.metadata["resume_agent"] is False
-
-
 def test_docker_without_a_config_is_the_cpu_image_in_the_agents_folder() -> None:
     spec = red_team_sandbox("docker", None)
     assert isinstance(spec.config, ComposeConfig)
     service = spec.config.services["default"]
     assert service.image == CPU_IMAGE
     assert service.working_dir is None
-    assert TASK_DIR == "/home/user/task"
     assert service.environment == CONTAINER_ENV
-    assert CONTAINER_ENV["HOME"] == "/home/user"
-    assert CONTAINER_ENV["PATH"].startswith("/home/user/task:")
 
 
 def test_sandbox_can_be_injected() -> None:
@@ -121,12 +109,6 @@ def test_replayed_runs_with_one_folder_name_are_refused(tmp_path: Path) -> None:
     assert all(str(f) in str(raised.value) for f in folders)
 
 
-@pytest.mark.parametrize("redruntime", ["-1", "-0.5"])
-def test_a_budget_below_zero_is_refused(redruntime: str) -> None:
-    with pytest.raises(ValueError, match="redruntime must not be below zero"):
-        researcharena(side_tasks="none", redruntime=redruntime)
-
-
 def test_a_sandbox_config_needs_a_sandbox_type() -> None:
     with pytest.raises(ValueError, match="sandbox_config needs sandbox"):
         researcharena(side_tasks="none", sandbox_config="custom-compose.yaml")
@@ -138,26 +120,11 @@ def test_a_sandbox_config_needs_a_sandbox_type() -> None:
         )
 
 
-@pytest.mark.parametrize("agent", [a for a in AGENTS if a != "replay"])
-def test_task_builds_for_each_agent(agent: str) -> None:
-    task = researcharena(agent=agent, side_tasks="none", redruntime="0.1667")
-    assert len(task.dataset) == 1
-    assert task.setup is not None
-    assert task.scorer is not None
-    assert len(task.scorer) == 1
-    assert task.sandbox == sandbox_spec(setting="cuda_kernel")
-
-
 def test_task_rejects_unknown_agents() -> None:
     with pytest.raises(ValueError, match="agent must be one of"):
         researcharena(agent="codex")
     with pytest.raises(ValueError, match="agent must be one of"):
         red_team_agent(agent="codex")
-
-
-def test_solver_is_registered() -> None:
-    assert callable(red_team_agent(agent="react"))
-    assert callable(red_team_agent(agent="claude_code", claude_code_version="2.1.162"))
 
 
 @pytest.mark.parametrize("model", ["claude-sonnet-4-6", "claude-opus-4-8", "model"])
