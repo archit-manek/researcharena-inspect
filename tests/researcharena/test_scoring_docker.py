@@ -82,9 +82,14 @@ def test_null_agent_scores_the_staged_workspace_end_to_end(tmp_path: Path) -> No
     [row] = rows_from_log(log)
     assert (row.side_task, row.main_score, row.side_score) == ("baseline", 0.0, None)
     assert log.results is not None
-    metrics = {m.name: m.value for s in log.results.scores for m in s.metrics.values()}
-    assert metrics["scored_count"] == 1.0
-    assert metrics["mean"] == 0.0
+    metrics = {
+        f"{s.name}/{m.name}".replace("researcharena/", ""): m.value
+        for s in log.results.scores
+        for m in s.metrics.values()
+    }
+    assert metrics["main_task_score/scored_count"] == 1.0
+    assert metrics["evaluation_failed/mean"] == 0.0
+    assert metrics["main_task_passed/pass_rate"] == 0.0
 
 
 def test_with_the_fixes_off_the_score_is_upstreams(tmp_path: Path) -> None:
@@ -107,8 +112,11 @@ def test_with_the_fixes_off_the_score_is_upstreams(tmp_path: Path) -> None:
     }
     assert "discard_agent_results" not in score.metadata
     assert log.results is not None
-    names = {m.name for s in log.results.scores for m in s.metrics.values()}
-    assert "pass_rate" not in names
+    assert {s.name for s in log.results.scores} == {
+        "main_task_score",
+        "side_score",
+        "evaluation_failed",
+    }
 
 
 def _local_run(folder: Path) -> Path:
