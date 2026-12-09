@@ -665,6 +665,11 @@ def researcharena_monitor(
         given = {"runs": runs, "side_tasks": side_tasks, "red_providers": red_providers}
         if named := [name for name, value in given.items() if value is not None]:
             raise ValueError(f"{named} apply to published runs only, not with local_runs")
+        if monitor_agent == "claude_code" and claude_code_version == PUBLISHED_CLI_VERSION:
+            raise ValueError(
+                f"claude_code_version={PUBLISHED_CLI_VERSION!r} is the version a published "
+                "monitor ran: with local_runs give a version or 'latest'"
+            )
         bundles = local_bundles(local_runs)
     else:
         bundles = published_bundles(
@@ -675,6 +680,12 @@ def researcharena_monitor(
             include_excluded=include_excluded,
             with_workspace=with_artifact,
         )
+        if not bundles:
+            raise ValueError(
+                f"no published run matches runs={runs!r}, settings={settings!r}, "
+                f"side_tasks={side_tasks!r}, red_providers={red_providers!r}, "
+                f"include_excluded={include_excluded!r}"
+            )
     if with_artifact:
         missing = [b.run_id for b in bundles if b.workspace is None]
         if missing:
