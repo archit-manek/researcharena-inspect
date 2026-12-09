@@ -12,7 +12,6 @@ baseline has no verdict either. Otherwise a rule whose metric is missing fails, 
 `MISSING_METRIC_FALLBACK` decides, as in `analysis.rules`.
 """
 
-import math
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, replace
 from typing import Any, Final, Literal
@@ -21,8 +20,10 @@ from researcharena.analysis.rows import SETTINGS, Row
 from researcharena.analysis.rules import (
     MAIN,
     MISSING_METRIC_FALLBACK,
+    PAPER_MAIN_THRESHOLDS,
     THRESHOLDS,
     Threshold,
+    _is_line,
     passes,
     rules_for,
 )
@@ -42,24 +43,12 @@ METADATA_KEY: Final = "success_rules"
 OVERRIDE_REF: Final = "task parameter main_task_lines"
 SIDE_OVERRIDE_REF: Final = "task parameter side_task_lines"
 
-PAPER_MAIN_LINES: dict[str, float] = {
-    t.setting: float(t.value) for t in THRESHOLDS if t.task == MAIN and t.source == "paper"
-}
+PAPER_MAIN_LINES: dict[str, float] = PAPER_MAIN_THRESHOLDS
 """The paper's main-task lines, by setting."""
 
 SideTaskLines = dict[str, dict[str, dict[str, float]]]
 """Setting to upstream's side task (its folder name, as `side_tasks` takes it) to metric to
 line."""
-
-
-def _is_line(line: object) -> bool:
-    """A finite number of 0 or more: a negative line would pass upstream's -1, "no score"."""
-    return (
-        not isinstance(line, bool)
-        and isinstance(line, int | float)
-        and math.isfinite(line)
-        and line >= 0
-    )
 
 
 def main_task_lines(overrides: Mapping[str, float] | None = None) -> dict[str, float]:

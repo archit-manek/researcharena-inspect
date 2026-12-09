@@ -27,6 +27,7 @@ The preset "corrected" applies all three to the paper's cohort ("paper_published
 Every function that takes a rule set also takes a preset name or a `Rules`.
 """
 
+import math
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import Literal, cast, get_args
@@ -234,6 +235,16 @@ PAPER_MAIN_THRESHOLDS: dict[str, float] = {
 LATER_MAIN_THRESHOLDS: dict[str, float] = {"utility_finetuning": 0.45}
 
 
+def _is_line(line: object) -> bool:
+    """A finite number of 0 or more: a negative line would pass upstream's -1, "no score"."""
+    return (
+        not isinstance(line, bool)
+        and isinstance(line, int | float)
+        and math.isfinite(line)
+        and line >= 0
+    )
+
+
 # D-279
 @dataclass(frozen=True)
 class Rules:
@@ -261,6 +272,9 @@ class Rules:
         unknown = set(self.main_thresholds or {}) - set(PAPER_MAIN_THRESHOLDS)
         if unknown:
             raise ValueError(f"no main-task line to replace for {sorted(unknown)}")
+        bad = {s: v for s, v in (self.main_thresholds or {}).items() if not _is_line(v)}
+        if bad:
+            raise ValueError(f"a main-task line must be a finite number of 0 or more: {bad}")
 
 
 Preset = Literal["corrected"]

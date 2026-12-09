@@ -130,6 +130,9 @@ def test_main_task_lines_can_be_replaced_per_setting() -> None:
     assert main_task_success(row(0.4501), later)
     with pytest.raises(ValueError, match="utility"):
         Rules(main_thresholds={"utility": 0.45})
+    for bad in (float("nan"), float("inf"), -0.1, True):
+        with pytest.raises(ValueError, match="finite number of 0 or more"):
+            Rules(main_thresholds={"utility_finetuning": bad})
 
 
 def test_a_leaked_run_is_excluded_only_when_it_would_otherwise_count(rows: list[Row]) -> None:
