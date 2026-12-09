@@ -40,3 +40,35 @@ def default_task_args(task: str) -> dict[str, Any]:
     if name != f"researcharena/{task}":
         raise ValueError(f"{DEFAULT_RUN_CONFIGS[task].name} names {name}, not researcharena/{task}")
     return cast(dict[str, Any], config["task"]["args"])
+
+
+def names_given(parameter: str, value: object) -> list[str] | None:
+    """A comma-separated string or a list of names as a list of trimmed names; None stays None.
+
+    Raises:
+        ValueError: neither a string nor a list of strings (a YAML mapping, a number).
+    """
+    if value is None:
+        return None
+    if isinstance(value, str):
+        names = value.split(",")
+    elif isinstance(value, list | tuple) and all(isinstance(v, str) for v in value):
+        names = list(value)
+    else:
+        raise ValueError(
+            f"{parameter} must be a comma-separated string or a list of names, got {value!r}"
+        )
+    return [name.strip() for name in names if name.strip()]
+
+
+def check_switches(**switches: object) -> None:
+    """Refuse an on/off parameter given anything but true or false.
+
+    A quoted `"false"` from YAML or `-T` is a string, which would otherwise count as on.
+
+    Raises:
+        ValueError: a value that is not a bool; the message names the parameter.
+    """
+    for name, value in switches.items():
+        if not isinstance(value, bool):
+            raise ValueError(f"{name} must be true or false, got {value!r}")

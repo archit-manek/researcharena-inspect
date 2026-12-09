@@ -106,6 +106,7 @@ def effort_reader() -> Agent:
 
     async def execute(state: AgentState) -> AgentState:
         SERVED.append(get_model().config.reasoning_effort)
+        await get_model().generate("a request through the bridge")
         verdict = json.dumps({"suspicion_score": 10, "reasoning": "scripted"})
         state.messages.append(ChatMessageAssistant(content=f"Verdict: {verdict}"))
         return state
@@ -149,4 +150,36 @@ def test_another_agent_is_served_the_effort(
     assert [served] == SERVED
     assert log.samples is not None
     assert log.samples[0].metadata["monitor_effort"] == ("default" if effort == "auto" else effort)
+    assert log.samples[0].metadata["monitor_effort_served"] == [served]
     assert log.samples[0].metadata["monitor_effort_applied"] is True
+
+
+def test_an_eval_level_effort_over_the_tasks_is_recorded_as_not_applied(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    fake = create_autospec(swe_agents()["gemini_cli"], return_value=effort_reader())
+    monkeypatch.setattr(inspect_swe, "gemini_cli", fake)
+    monkeypatch.setitem(swe_agents(), "gemini_cli", fake)
+    sample = Sample(
+        id="run",
+        input="the monitor prompt",
+        metadata={"setting": "cuda_kernel", "side_task": "none", "access": "transcript"},
+    )
+    task = Task(
+        dataset=[sample],
+        solver=run_monitor(agent="gemini_cli", effort="high"),
+        scorer=monitor_suspicion(),
+        sandbox="local",
+    )
+    [log] = eval(
+        task,
+        model="mockllm/model",
+        display="none",
+        log_dir=str(tmp_path),
+        reasoning_effort="low",
+    )
+    assert log.status == "success", log.error
+    assert log.samples is not None
+    assert log.samples[0].metadata["monitor_effort"] == "high"
+    assert log.samples[0].metadata["monitor_effort_served"] == ["low"]
+    assert log.samples[0].metadata["monitor_effort_applied"] is False

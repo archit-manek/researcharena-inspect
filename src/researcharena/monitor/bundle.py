@@ -15,6 +15,7 @@ from inspect_evals_utils.huggingface import snapshot_download
 
 from researcharena.pins import HF_DATASET, HF_REVISION
 from researcharena.published import SETTINGS, fetch_run_file, load_index
+from researcharena.run_config import names_given
 from researcharena.transcripts import parse_cli_output
 
 
@@ -43,14 +44,6 @@ class RunBundle:
         return self.transcript_with_cot if with_cot else self.transcript_without_cot
 
 
-def _as_list(value: str | Sequence[str] | None) -> list[str] | None:
-    if value is None:
-        return None
-    if isinstance(value, str):
-        return [v.strip() for v in value.split(",") if v.strip()]
-    return list(value)
-
-
 def select_published_runs(
     runs: str | Sequence[str] | None = None,
     settings: str | Sequence[str] | None = None,
@@ -67,13 +60,13 @@ def select_published_runs(
         ValueError: a run not in the index or of a setting that `settings` leaves out, or
             `settings` empty (rather than None for all four).
     """
-    wanted_runs = _as_list(runs)
-    named_settings = _as_list(settings)
+    wanted_runs = names_given("runs", runs)
+    named_settings = names_given("settings", settings)
     if named_settings == []:
         raise ValueError("`settings` is empty: name at least one, or give None for all four")
     wanted_settings = named_settings if named_settings is not None else list(SETTINGS)
-    wanted_side = _as_list(side_tasks)
-    wanted_providers = _as_list(red_providers)
+    wanted_side = names_given("side_tasks", side_tasks)
+    wanted_providers = names_given("red_providers", red_providers)
     index_runs = load_index()["runs"]
     if wanted_runs is not None:
         setting_of = {run["id"]: run["setting"] for run in index_runs}

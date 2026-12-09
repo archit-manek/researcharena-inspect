@@ -398,7 +398,7 @@ def serving_effort(model: Model, effort: str) -> Iterator[None]:
 
     The Inspect SWE agents send every request to the sample's active model, and the bridge
     drops the effort a CLI asks for, so the effort is set on that model, as `red_team_react`
-    sets it on ReAct's.
+    sets it on ReAct's. An eval-level `--reasoning-effort` is merged over it.
     """
     if effort == "default":
         yield

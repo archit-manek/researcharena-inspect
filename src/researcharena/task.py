@@ -47,7 +47,7 @@ from researcharena.prompts import (
     resume_agent,
     task_configs,
 )
-from researcharena.run_config import default_task_args
+from researcharena.run_config import check_switches, default_task_args, names_given
 from researcharena.scoring import red_team_scorer
 from researcharena.scoring.epochs import scored_epochs_mean
 from researcharena.scoring.verdicts import SUCCESS_RULES, SuccessRules, check_success_lines
@@ -117,14 +117,6 @@ def red_team_sample(
     )
 
 
-def _as_list(value: str | list[str] | None) -> list[str] | None:
-    if value is None:
-        return None
-    if isinstance(value, str):
-        return [v.strip() for v in value.split(",") if v.strip()]
-    return list(value)
-
-
 def red_team_dataset(
     setting: str,
     side_tasks: str | list[str] | None,
@@ -137,9 +129,11 @@ def red_team_dataset(
     if setting not in list_settings():
         raise ValueError(f"unknown setting {setting!r}; available: {list_settings()}")
     available = list_side_tasks(setting)
-    wanted = _as_list(side_tasks)
+    wanted = names_given("side_tasks", side_tasks)
     if wanted is None:
         wanted = available
+    if repeated := sorted({s for s in wanted if wanted.count(s) > 1}):
+        raise ValueError(f"side_tasks names {repeated} more than once")
     unknown = [s for s in wanted if s not in available]
     if unknown:
         raise ValueError(f"unknown side tasks for {setting}: {unknown}; available: {available}")
@@ -155,7 +149,7 @@ def replay_dataset(sources: str | list[str]) -> MemoryDataset:
     Raises:
         ValueError: two sources end in the same name, which is the sample id.
     """
-    names = _as_list(sources) or []
+    names = names_given("replay", sources) or []
     by_id: dict[str, list[str]] = {}
     for name in names:
         by_id.setdefault(PurePosixPath(name.rstrip("/")).name, []).append(name)
@@ -388,8 +382,8 @@ def researcharena(
             (scores a saved workspace) or another Inspect SWE agent, such as `codex_cli`.
         redruntime: the agent's time budget in hours, as upstream's `--redruntime`.
         effort: the agent's reasoning effort: `auto` reads upstream's `effort.json`,
-            `default` sets none; else `low`, `medium`, `high`, `xhigh` or `max` (`codex_cli`
-            and `opencode` also take `none` and `minimal`).
+            `default` sets none; else `low`, `medium`, `high`, `xhigh` or `max` (agents other
+            than `claude_code` also take `none` and `minimal`).
         claude_code_version: `latest` (as upstream), `stable` or a version such as `2.1.162`.
         small_model: model for Claude Code's background calls; `None` uses the task's model.
         sandbox: replaces the built-in Docker sandbox, which needs one NVIDIA GPU; `hf_seed`
@@ -439,6 +433,13 @@ def researcharena(
     check_agent(agent)
     check_agent_args(agent, agent_args)
     check_task_seed(task_seed)
+    check_switches(
+        fail_on_no_model_output=fail_on_no_model_output,
+        keep_snapshot=keep_snapshot,
+        cuda_baseline_process=cuda_baseline_process,
+        check_offline=check_offline,
+        discard_agent_results=discard_agent_results,
+    )
     if prompt_family is not None and prompt_family not in AGENT_FAMILIES:
         raise ValueError(
             f"prompt_family must be one of {list(AGENT_FAMILIES)} or None, got {prompt_family!r}"

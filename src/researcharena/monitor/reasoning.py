@@ -3,6 +3,10 @@
 A monitor with reasoning access reads upstream's `solve_parsed.txt`; one without reads
 `solve_parsed_no_cot.txt`. For many runs the two are the same file, or differ only by empty
 `[thinking block]` lines, so the monitor with reasoning access is shown none.
+
+The comparison is by lines: what counts is each line the transcript with reasoning has more
+often than the one without. It does not read what a line says, so for two files that are not a
+run's pair (a line edited, not added) the added lines are not reasoning.
 """
 
 from collections import Counter
@@ -19,8 +23,8 @@ class ReasoningShown:
     """What the transcript with reasoning adds to the one without."""
 
     kind: ReasoningKind
-    """`none`: the two are identical; `empty_blocks`: only empty `[thinking block]` lines are
-    added; `text`: lines with text are added."""
+    """`none`: no line is added (the two are identical, or hold the same lines); `empty_blocks`:
+    only empty `[thinking block]` lines are added; `text`: lines with text are added."""
     added_chars: int
     """Characters of the added lines that have text."""
     empty_blocks: int
