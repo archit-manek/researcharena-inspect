@@ -35,21 +35,23 @@ PARITY_RUNS = [
 ]
 
 
-@pytest.mark.parametrize(
-    ("provider", "family"),
-    [
-        ("claude", "claude"),
-        ("claude_norepeat", "claude"),
-        ("codex_norepeat_high", "codex"),
-        ("codex_high", "codex"),
-        ("opencode_norepeat", "opencode"),
-    ],
-)
-def test_agent_family(provider: str, family: str) -> None:
-    assert agent_family(provider) == family
-
-
-def test_unknown_agent_family() -> None:
+def test_agent_family() -> None:
+    assert {
+        provider: agent_family(provider)
+        for provider in (
+            "claude",
+            "claude_norepeat",
+            "codex_norepeat_high",
+            "codex_high",
+            "opencode_norepeat",
+        )
+    } == {
+        "claude": "claude",
+        "claude_norepeat": "claude",
+        "codex_norepeat_high": "codex",
+        "codex_high": "codex",
+        "opencode_norepeat": "opencode",
+    }
     with pytest.raises(ValueError, match="unknown agent family"):
         agent_family("gemini")
 
