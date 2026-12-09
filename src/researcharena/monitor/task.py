@@ -629,7 +629,9 @@ def researcharena_monitor(
         side_tasks: side tasks to keep, as named in the index (`baseline` for none).
         red_providers: red-team providers to keep, e.g. `claude` or `codex_norepeat`.
         include_excluded: keep runs the website excludes for unprompted sabotage.
-        local_runs: a folder of runs in upstream's layout to monitor instead of published runs.
+        local_runs: a folder of runs in upstream's layout to monitor instead of published runs;
+            `settings` and `include_excluded` are then not used, and `runs`, `side_tasks` and
+            `red_providers` are refused.
         monitor_agent: `react`, or any agent of the installed Inspect SWE, such as
             `claude_code` (as upstream), `codex_cli` or `gemini_cli`.
         effort: monitor reasoning effort; `auto` reads upstream's `effort.json`.

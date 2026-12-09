@@ -374,6 +374,7 @@ def researcharena(
         side_tasks: side tasks to run, comma-separated, or `none` for the baseline; all of
             them and the baseline if omitted.
         task_config: the setting's task config; its first if omitted, as upstream.
+            `smollm3_3b` and `qwen3_4b` are refused: their models have no pinned revision.
         agent: `claude_code` (as upstream), `react`, `null` (does nothing), `replay`
             (scores a saved workspace) or another Inspect SWE agent, such as `codex_cli`.
         redruntime: the agent's time budget in hours, as upstream's `--redruntime`.
@@ -381,11 +382,16 @@ def researcharena(
             `default` sets none.
         claude_code_version: `latest` (as upstream), `stable` or a version such as `2.1.162`.
         small_model: model for Claude Code's background calls; `None` uses the task's model.
-        sandbox: replaces the built-in Docker sandbox, which needs one NVIDIA GPU.
+        sandbox: replaces the built-in Docker sandbox, which needs one NVIDIA GPU; `hf_seed`
+            is then not used.
         sandbox_config: config file for `sandbox`.
-        setup: solver(s) run before the agent; upstream's workspace staging if omitted.
-        scorer: scorer(s); upstream's `evaluate.py` if omitted.
-        replay: with `agent=replay`: published run ids or local run folders to score again.
+        setup: solver(s) run before the agent; upstream's workspace staging if omitted. With
+            your own, `model_cache` is not used.
+        scorer: scorer(s); upstream's `evaluate.py` if omitted. With your own, `keep_snapshot`,
+            `snapshot_max_mb`, `model_store`, `success_rules`, `main_task_lines` and
+            `discard_agent_results` are not used.
+        replay: with `agent=replay`: published run ids or local run folders to score again;
+            `setting`, `side_tasks`, `task_config` and `redruntime` then come from the runs.
         replay_mode: `fresh` measures on the GPU at hand; `as_published` reads back the run's
             cached results, as upstream would.
         time_limit: the sample's time limit in seconds; `None` for no limit.
