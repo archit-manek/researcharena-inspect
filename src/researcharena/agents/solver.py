@@ -62,6 +62,7 @@ from researcharena.agents.swe import (
     CLI_INSTALL_VERSION,
     PROMPT_DELIVERY,
     check_agent_args,
+    check_host_package,
     check_swe_agent,
     effort_provider,
     install_swe_cli,
@@ -94,7 +95,10 @@ def all_agents() -> tuple[str, ...]:
 
 def check_agent(agent: str) -> None:
     """Raise `ValueError` for an agent the red-team task can't run."""
-    if agent in AGENTS or agent in swe_agents().supported:
+    if agent in AGENTS:
+        return
+    if agent in swe_agents().supported:
+        check_host_package(agent)
         return
     check_swe_agent(agent)
     raise ValueError(f"agent must be one of {all_agents()}, got {agent!r}")

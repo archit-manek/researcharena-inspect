@@ -10,6 +10,7 @@ has its own path) and the interactive ACP agents.
 """
 
 import importlib
+import importlib.util
 import inspect
 import typing
 from collections.abc import Callable, Iterator, Mapping
@@ -83,6 +84,39 @@ CLAUDE_CODE_OPTIONS: dict[str, str] = {
 
 CLAUDE_CODE_ONLY = ("claude_code_version", "small_model")
 """Task options only Claude Code reads; another agent leaves them unused."""
+
+HOST_PACKAGES: dict[str, tuple[str, str]] = {
+    "gemini_cli": ("google.genai", "google-genai"),
+    "antigravity": ("google.genai", "google-genai"),
+}
+"""Agents whose CLI talks the Gemini API to Inspect's model bridge, with the module and package
+the bridge then needs where Inspect runs: its Gemini route imports `google.genai`
+(`inspect_ai/model/_providers/_google_computer_use.py`), and without it every model call is
+answered with a 400. The package is not a dependency of this project: every release old enough
+to add needs `tenacity<9.2.0`, which would move the locked tenacity down."""
+
+
+def check_host_package(agent: str) -> None:
+    """Refuse an agent whose model bridge needs a Python package that is not installed.
+
+    Raises:
+        ValueError: the package of `HOST_PACKAGES[agent]` cannot be imported; the message gives
+            the install command.
+    """
+    entry = HOST_PACKAGES.get(agent)
+    if entry is None:
+        return
+    module, package = entry
+    try:
+        found = importlib.util.find_spec(module) is not None
+    except ModuleNotFoundError:
+        found = False
+    if not found:
+        raise ValueError(
+            f"{agent} needs the Python package {package} where Inspect runs: the model bridge "
+            f"answers its CLI through Inspect's Gemini API route, which imports {module}. "
+            f"Install it with `uv pip install {package}`"
+        )
 
 
 @dataclass(frozen=True)

@@ -27,6 +27,12 @@ from researcharena.monitor.task import monitor_suspicion
 from researcharena.pins import CLAUDE_CODE_SMALL_MODEL
 
 
+@pytest.fixture(autouse=True)
+def stand_ins_need_no_host_package(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The stand-in agents never reach the model bridge, so they need no `HOST_PACKAGES`."""
+    monkeypatch.setattr("researcharena.agents.swe.HOST_PACKAGES", {})
+
+
 @agent
 def agent_without_cwd(version: str = "auto") -> Agent:
     """An agent whose factory, like a future Inspect SWE agent's might, takes no `cwd`."""

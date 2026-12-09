@@ -32,6 +32,12 @@ from researcharena.published import load_index
 OTHER_AGENTS = sorted(set(swe_agents()) - {"claude_code", "codex_cli"})
 
 
+@pytest.fixture(autouse=True)
+def stand_ins_need_no_host_package(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The mocked factories never reach the model bridge, so they need no `HOST_PACKAGES`."""
+    monkeypatch.setattr("researcharena.agents.swe.HOST_PACKAGES", {})
+
+
 def test_every_agent_inspect_swe_registers_is_a_monitor_agent() -> None:
     registered = set(inspect_swe._registry.__all__)
     assert set(swe_agents()) == registered

@@ -29,6 +29,7 @@ from inspect_ai.agent import Agent, react
 from inspect_ai.model import GenerateConfig, Model
 from inspect_ai.tool import bash, text_editor
 
+from researcharena.agents.swe import check_host_package
 from researcharena.monitor.staging import SANDBOX_HOME, SANDBOX_TASK_DIR
 from researcharena.pins import CLAUDE_CODE_SMALL_MODEL
 
@@ -173,6 +174,7 @@ def check_agent_args(name: str, agent_args: Mapping[str, Any] | None) -> dict[st
             f"monitor_agent={name!r} can't be the monitor: its factory takes no cwd, so it can't "
             f"run in the staged folder, {SANDBOX_TASK_DIR}"
         )
+    check_host_package(name)
     if unknown := sorted(set(args) - named):
         raise ValueError(f"monitor_agent_args: {name} takes no {unknown}; it takes {sorted(named)}")
     for key, reason in REFUSED_ARGS.items():

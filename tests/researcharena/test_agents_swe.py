@@ -50,6 +50,12 @@ SETUP_PATH = "/usr/bin:/bin"
 SWE_AGENTS = sorted(swe_agents().supported)
 
 
+@pytest.fixture(autouse=True)
+def stand_ins_need_no_host_package(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The stand-in agents never reach the model bridge, so they need no `HOST_PACKAGES`."""
+    monkeypatch.setattr("researcharena.agents.swe.HOST_PACKAGES", {})
+
+
 def _setup_ok(call: Call) -> Any:
     if PRE_AGENT_SETUP in call.script:
         return ok(f"Pre-agent setup complete.\n__researcharena_agent_path__={SETUP_PATH}\n")

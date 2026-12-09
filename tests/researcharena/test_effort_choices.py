@@ -19,6 +19,12 @@ from researcharena.pins import UPSTREAM_COMMIT
 from researcharena.upstream import upstream_dir
 
 
+@pytest.fixture(autouse=True)
+def no_cli_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only built here, the agents never reach the model bridge: they need no `HOST_PACKAGES`."""
+    monkeypatch.setattr("researcharena.agents.swe.HOST_PACKAGES", {})
+
+
 def upstream_constant(name: str) -> Any:
     """A literal constant of upstream's `src/resolve_effort.py`, read without running it."""
     path = upstream_dir(UPSTREAM_COMMIT) / "src" / "resolve_effort.py"
