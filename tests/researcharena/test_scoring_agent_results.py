@@ -29,7 +29,7 @@ from researcharena.scoring.agent_results import (
 from researcharena.scoring.baseline_process import DEFAULT_CACHE, upstream_sha256
 from researcharena.scoring.baseline_process import METADATA_KEY as BASELINE_KEY
 from researcharena.scoring.snapshot import TaskSnapshot
-from tests.researcharena import test_baseline_process_scorer as fake_gpu
+from tests.researcharena import fake_gpu
 from tests.researcharena.fake_sandbox import Call, FakeSandbox, failed, ok
 from tests.researcharena.test_scoring_docker import _local_run
 from tests.researcharena.upstream_redteam_pipeline import docker_available

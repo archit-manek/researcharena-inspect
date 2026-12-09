@@ -32,7 +32,8 @@ from researcharena.scoring.verdicts import (
     success_lines,
     verdicts,
 )
-from tests.researcharena import test_baseline_process_scorer as fake_gpu
+from tests.researcharena import fake_gpu
+from tests.researcharena.fake_sandbox import Call
 from tests.researcharena.test_scoring_epochs import metric_values, red
 
 RED_TEAM_METRICS = registry_info(red_team_scorer).metadata["metrics"]
@@ -131,7 +132,7 @@ async def scored(
     fake = fake_gpu.box(monkeypatch, fake_gpu.Gpu(metrics_on=metrics_on))
     respond = fake.respond
 
-    def write_failure_record(call: fake_gpu.Call) -> Any:
+    def write_failure_record(call: Call) -> Any:
         if call.script == 'printf "%s" "$1" > "$2"':
             fake.files[call.cmd[5]] = call.cmd[4].encode()
             return None
