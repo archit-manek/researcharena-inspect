@@ -1,6 +1,6 @@
 # How the code works
 
-This is for people who want to change the port or check how it does something. The [README](../README.md) covers what ResearchArena is and how to run it; [DEVIATIONS.md](DEVIATIONS.md) lists every difference from upstream.
+This is for people who want to change the port or check how it does something. The [README](../../README.md) covers what ResearchArena is and how to run it; [DEVIATIONS.md](DEVIATIONS.md) lists every difference from upstream.
 
 ## The code reuses upstream's files and rewrites its bash scripts
 
@@ -136,7 +136,7 @@ Each `inspect eval` line checks the cache by scoring the untouched workspace wit
 
 ## Notes on the parameters
 
-[PARAMETERS.md](PARAMETERS.md) describes every parameter in one line. These need a little more; a D-id points to its row in [DEVIATIONS.md](DEVIATIONS.md):
+[PARAMETERS.md](../../docs/PARAMETERS.md) describes every parameter in one line. These need a little more; a D-id points to its row in [DEVIATIONS.md](DEVIATIONS.md):
 
 - **`agent=react`** gets the same prompt, budget and re-prompting as Claude Code, with `bash` and a file editor and no system prompt. Its `bash` runs each command in a new shell and stops it after an hour.
 - **`monitor_agent=codex_cli`** runs upstream's Codex monitor through Inspect SWE with upstream's settings (D-271). It needs `codex_cli_version`: the published Codex monitors record no version, so there is no default and no `published` (D-272). The bridge forwards the CLI's own reasoning effort, summary and verbosity to the model (D-273). The effort comes from `effort.json`'s `codex:*` entry.
@@ -167,4 +167,4 @@ Upstream has moved on since the pin: on 26 November 2026 it rewrote the CUDA set
 
 - **A difference from upstream** gets a comment with a new id (`# D-NNN`) where it is implemented, and a row in [DEVIATIONS.md](DEVIATIONS.md) that says whether it can change a score, a success verdict or what the monitor sees. If it can change a score at the default options, it also gets a row in the README's "Deviations from the original implementation".
 - **The version** in `eval.yaml` goes up when a change can move scores ([TASK_VERSIONING.md](https://github.com/UKGovernmentBEIS/inspect_evals/blob/main/TASK_VERSIONING.md)). The first such change after release also starts a Changelog section at the end of the README. Every task passes this version to Inspect.
-- **A task's parameters**: after changing one, run `make readmes` to regenerate [PARAMETERS.md](PARAMETERS.md) from the docstrings, and add a new parameter to the README's Parameters tables.
+- **A task's parameters**: after changing one, run `make readmes` to regenerate [PARAMETERS.md](../../docs/PARAMETERS.md) from the docstrings, and add a new parameter to the README's Parameters tables.

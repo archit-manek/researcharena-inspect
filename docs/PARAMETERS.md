@@ -1,6 +1,6 @@
 # Every parameter of every task
 
-`make readmes` writes this list from the task functions' docstrings, so don't edit it by hand. Pass a parameter on the command line as `-T name=value`. The [README](../README.md#parameters) groups them by what you want to do, and [DESIGN.md](DESIGN.md#notes-on-the-parameters) says more about the ones that need it.
+`make readmes` writes this list from the task functions' docstrings, so don't edit it by hand. Pass a parameter on the command line as `-T name=value`. The [README](../README.md#parameters) groups them by what you want to do, and [DESIGN.md](../agent_artefacts/researcharena/DESIGN.md#notes-on-the-parameters) says more about the ones that need it.
 
 <!-- Parameters: Automatically Generated -->
 ## Parameters

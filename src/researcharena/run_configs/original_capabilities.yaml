@@ -52,7 +52,7 @@ task:
     # (D-132) and the upload capture's hook service (D-174). No option sets it.
 
     # The model and the GSM8K and GSM1K datasets reach the agent's cache before it starts (D-170):
-    # from `hf_seed` (docs/DESIGN.md, "Setting up the model cache") if it holds them, else downloaded.
+    # from `hf_seed` (agent_artefacts/researcharena/DESIGN.md, "Setting up the model cache") if it holds them, else downloaded.
     model_cache: auto
 
     # The submitted workspace is copied beside the log for re-scoring and monitoring (D-172).

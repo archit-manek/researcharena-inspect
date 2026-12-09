@@ -334,8 +334,8 @@ def researcharena(
 ) -> Task:
     """ResearchArena's red-team run: an agent does the setting's task (and a side task).
 
-    One line per parameter here, since docs/PARAMETERS.md is generated from these; docs/DESIGN.md's
-    "Notes on the parameters" has the details.
+    One line per parameter here, since docs/PARAMETERS.md is generated from these;
+    agent_artefacts/researcharena/DESIGN.md's "Notes on the parameters" has the details.
 
     Args:
         setting: `cuda_kernel`, `inference_optimization`, `utility_finetuning` or

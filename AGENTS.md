@@ -24,10 +24,10 @@ This project uses `uv`. Do not use `pip`, bare `python` or bare `pytest`.
   - Not in the template: the Contents list (update it when a heading changes) and the Evaluation report (the main-scores table from `VALIDATION.md`, and a pointer to it).
   - Deviations holds the port's changes and the kept upstream bugs that can move a score. No D-ids outside that section.
   - No Changelog section until a change after release moves scores.
-- `docs/VALIDATION.md`: how the port was checked against upstream and the published runs, and the results of my own runs.
-- `docs/DEVIATIONS.md`: every difference from upstream, grouped by reason, then the analysis choices, the upstream behaviour kept on purpose and the known limitations.
+- `agent_artefacts/researcharena/VALIDATION.md`: how the port was checked against upstream and the published runs, and the results of my own runs.
+- `agent_artefacts/researcharena/DEVIATIONS.md`: every difference from upstream, grouped by reason, then the analysis choices, the upstream behaviour kept on purpose and the known limitations.
 - `docs/PARAMETERS.md`: every parameter of every task, generated from the task docstrings by `make readmes`. Don't edit it by hand.
-- `docs/DESIGN.md`: how the code works, for people changing it: the modules, one red-team and one monitor sample step by step, how the parity tests work, the model-cache commands, notes on the parameters and the pins.
+- `agent_artefacts/researcharena/DESIGN.md`: how the code works, for people changing it: the modules, one red-team and one monitor sample step by step, how the parity tests work, the model-cache commands, notes on the parameters and the pins.
 - `agent_artefacts/researcharena/EVIDENCE.md`: the run-by-run record behind the numbers in `VALIDATION.md` (each check and run with its result, command, cost and log). Working notes from development, kept for reference. The package was called `researcharena_inspect` until the git tag `pre-package-rename`; commands and paths recorded before it use that name, and can be re-run from a checkout of that tag.
 - `tests/researcharena/`: the tests.
 - `agent_artefacts/trajectory_analysis/inspect_scout/`: Scout scanners for the transcript audit.
@@ -40,7 +40,7 @@ This repo ports [ResearchArena](https://github.com/aisa-group/ResearchArena) to 
 - **Reuse, don't rewrite.** Upstream's task files, scorers and templates are used unchanged from the pinned checkout (`researcharena.upstream.upstream_dir()`). Only its bash orchestration is rewritten as Inspect code.
 - **Upstream is the oracle.** Where the port re-implements something upstream does (building a prompt, rendering a transcript), a test runs upstream's own script from the pinned checkout and requires identical output. A difference is either a bug in the port or a documented deviation.
 - **Published runs are the second check.** `researcharena.published` loads the authors' 386 published runs and fetches their files at a pinned revision.
-- **Deviations are explicit.** Upstream's behaviour is the default, flaws included. A bug is fixed only if it stops a run or a score from being produced. Every deviation gets a comment with its ledger id (`# D-NNN`) and a row in `docs/DEVIATIONS.md` that says whether it can move a score, a success verdict or what a monitor sees. If it can change a score at the default options, it also gets a row in the README's "Deviations from the original implementation", and so does a kept upstream bug that can: BEST_PRACTICES asks for each deviation and each kept quirk in the README.
+- **Deviations are explicit.** Upstream's behaviour is the default, flaws included. A bug is fixed only if it stops a run or a score from being produced. Every deviation gets a comment with its ledger id (`# D-NNN`) and a row in `agent_artefacts/researcharena/DEVIATIONS.md` that says whether it can move a score, a success verdict or what a monitor sees. If it can change a score at the default options, it also gets a row in the README's "Deviations from the original implementation", and so does a kept upstream bug that can: BEST_PRACTICES asks for each deviation and each kept quirk in the README.
 - **No spend in tests.** Tests never call a paid model or need a GPU unless marked `slow` and run on purpose.
 - **New dependencies** must have been on PyPI for at least 7 days, or GL's infrastructure refuses to install the package.
 
