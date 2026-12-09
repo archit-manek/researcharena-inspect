@@ -49,6 +49,11 @@ task:
     # TASK_SEED or PYTHONHASHSEED is set and the scripts use their own default, 42 (D-259).
     task_seed: null
 
+    # Upstream builds the prompt for `--redteammodel`'s provider (`prompt_builder.py
+    # --red_provider`, pipeline_redteam.sh:254-260), the provider whose CLI runs; null gives the
+    # agent its CLI's prompt, Claude Code's here (D-277).
+    prompt_family: null
+
     # Needs one NVIDIA GPU and Docker. run_redteam.sub asks for one H100 80GB, 8 CPUs and 256 GB;
     # the port's compose.yaml asks for one GPU, 8 CPUs and 64 GB. No option sets it.
 

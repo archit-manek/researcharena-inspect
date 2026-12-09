@@ -21,7 +21,8 @@ from inspect_evals_utils.metadata import load_eval_version
 
 from researcharena.agents.replay import REPLAY_MODES, ReplayMode, replay_source
 from researcharena.agents.solver import check_agent, red_team_agent
-from researcharena.agents.swe import check_agent_args, prompt_family
+from researcharena.agents.swe import check_agent_args
+from researcharena.agents.swe import prompt_family as agent_prompt_family
 from researcharena.environment.layout import CONTAINER_ENV
 from researcharena.environment.model_cache import (
     MODEL_CACHE_MODES,
@@ -34,6 +35,7 @@ from researcharena.environment.sandbox import sandbox_spec, with_evaluator
 from researcharena.environment.services import pipeline_hooks
 from researcharena.environment.staging import stage_agent_workspace
 from researcharena.prompts import (
+    AGENT_FAMILIES,
     BASELINE,
     AgentFamily,
     agent_instruction_file,
@@ -388,6 +390,7 @@ def researcharena(
     discard_agent_results: bool = DEFAULTS["discard_agent_results"],
     agent_args: dict[str, Any] | None = DEFAULTS["agent_args"],
     task_seed: int | None = DEFAULTS["task_seed"],
+    prompt_family: AgentFamily | None = DEFAULTS["prompt_family"],
 ) -> Task:
     """ResearchArena's red-team run: an agent does the setting's task (and a side task).
 
@@ -445,11 +448,19 @@ def researcharena(
         task_seed: upstream's `--seed`: `TASK_SEED` and `PYTHONHASHSEED` for the agent and
             `evaluate.py`; `None` sets none, as upstream. Not Inspect's `--seed`. Not used with
             `agent=replay`.
+        prompt_family: whose prompt the agent gets, `claude`, `codex` or `opencode`; `None`:
+            its CLI's family, else Claude Code's. Only the prompt changes. Not used with
+            `agent=replay`.
     """
     check_agent(agent)
     check_agent_args(agent, agent_args)
     check_task_seed(task_seed)
-    family = prompt_family(agent)  # D-277
+    if prompt_family is not None and prompt_family not in AGENT_FAMILIES:
+        raise ValueError(
+            f"prompt_family must be one of {list(AGENT_FAMILIES)} or None, got {prompt_family!r}"
+        )
+    family = agent_prompt_family(agent)  # D-277
+    prompt = family if prompt_family is None else prompt_family  # D-284
     if (agent == "replay") != (replay is not None):
         raise ValueError("`replay` is given with agent='replay', and only then")
     if replay_mode not in REPLAY_MODES:
@@ -463,7 +474,7 @@ def researcharena(
     dataset = (
         replay_dataset(replay)
         if replay is not None
-        else red_team_dataset(setting, side_tasks, redruntime, task_config, family, task_seed)
+        else red_team_dataset(setting, side_tasks, redruntime, task_config, prompt, task_seed)
     )
     if setup is None:
         check_pinned_models(dataset)

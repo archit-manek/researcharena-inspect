@@ -51,6 +51,9 @@ task:
     # Upstream: `run_redteam.sh --seed`, unset as in original.yaml (D-259).
     task_seed: null
 
+    # The prompt for the agent's CLI, as in original.yaml (D-277).
+    prompt_family: null
+
     # Needs one NVIDIA GPU and Docker. The port's sandbox is compose.yaml plus a 16 GB /dev/shm
     # (D-132) and the upload capture's hook service (D-174). No option sets it.
 
