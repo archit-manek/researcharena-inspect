@@ -22,8 +22,8 @@ from researcharena.scoring.crash_check import kernel_crash_check
 from researcharena.scoring.rows import rows_from_log
 from researcharena.task import red_team_sandbox
 from tests.researcharena.local_runs import write_cuda_run
+from tests.researcharena.pre_uplift import FIXES_OFF
 from tests.researcharena.scores import metric_values
-from tests.researcharena.test_run_configs import FIXES_OFF
 from tests.researcharena.upstream_redteam_pipeline import docker_available
 
 pytestmark = [

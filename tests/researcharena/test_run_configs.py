@@ -5,7 +5,6 @@ task arguments through, so a renamed task parameter would only be dropped with a
 """
 
 import inspect
-import json
 from pathlib import Path
 from typing import Any
 
@@ -15,36 +14,11 @@ import yaml
 import researcharena as package
 from researcharena import researcharena
 from researcharena.run_config import DEFAULT_RUN_CONFIGS, default_task_args
+from tests.researcharena.pre_uplift import FIXES_OFF, PRE_UPLIFT, PRE_UPLIFT_DEFAULTS
 
 RUN_CONFIGS = Path(package.__file__).parent / "run_configs"
 CONFIG_NAMES = sorted(p.name for p in RUN_CONFIGS.glob("*.yaml"))
 
-PRE_UPLIFT: dict[str, Any] = json.loads(
-    (Path(__file__).parent / "pre_uplift_run_configs.json").read_text(encoding="utf-8")
-)
-"""Each original config's task arguments, model and eval settings at the tag `pre-uplift`: what
-the file set, over the task's defaults of the time."""
-
-PRE_UPLIFT_DEFAULTS: dict[str, dict[str, Any]] = json.loads(
-    (Path(__file__).parent / "pre_uplift_task_defaults.json").read_text(encoding="utf-8")
-)
-"""Each task's parameters and their defaults at the tag `pre-uplift`, in the signature's order."""
-
-FIXES_OFF: dict[str, dict[str, Any]] = {
-    "researcharena": {
-        "agent_args": None,
-        "success_rules": None,
-        "main_task_lines": None,
-        "discard_agent_results": False,
-    },
-    "researcharena_monitor": {
-        "codex_cli_version": None,
-        "monitor_agent_args": None,
-        "flag_threshold": 50.0,
-        "leaked_runs": "keep",
-    },
-}
-"""The parameters added since `pre-uplift`, at the value that keeps the behaviour of that tag."""
 
 RUN_CONFIG_FIELDS = {
     "task",
