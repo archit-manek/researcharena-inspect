@@ -2,6 +2,7 @@
 
 import re
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -25,10 +26,10 @@ from researcharena import researcharena, researcharena_monitor
     ],
 )
 def test_the_agent_task_refuses_a_value_it_cannot_run(
-    arguments: dict[str, str], message: str
+    arguments: dict[str, Any], message: str
 ) -> None:
     with pytest.raises(ValueError, match=re.escape(message)):
-        researcharena(**arguments)  # pyright: ignore[reportArgumentType]
+        researcharena(**arguments)
 
 
 @pytest.mark.parametrize(
@@ -41,7 +42,7 @@ def test_the_agent_task_refuses_a_value_it_cannot_run(
 @pytest.mark.dataset_download
 @pytest.mark.huggingface
 def test_the_monitor_task_names_the_filters_that_match_no_run(
-    arguments: dict[str, str], message: str
+    arguments: dict[str, Any], message: str
 ) -> None:
     with pytest.raises(ValueError, match=re.escape(message)):
         researcharena_monitor(**arguments)
