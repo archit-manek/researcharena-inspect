@@ -8,6 +8,7 @@ writes `metrics.json`; the GPU parts record their failure, which is what they sh
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 from inspect_ai import Task, eval
@@ -36,47 +37,32 @@ def _state(metadata: dict) -> TaskState:
     )
 
 
-async def test_evaluation_finished_scores_on_metrics_json_alone() -> None:
-    score = evaluation_finished()
-    done = await score(_state({CHECK_METADATA_KEY: {"metrics_json": '{"x": 1}'}}), Target(""))
-    assert done is not None
-    assert done.value == CORRECT
-    assert done.answer == '{"x": 1}'
-    missing = await score(_state({CHECK_METADATA_KEY: {"metrics_json": None}}), Target(""))
-    assert missing is not None
-    assert missing.value == INCORRECT
-    nothing = await score(_state({}), Target(""))
-    assert nothing is not None
-    assert nothing.value == INCORRECT
+STEPS = [{"step": "nvidia-smi", "returncode": 0}, {"step": "build", "returncode": 0}]
+FAILED_BUILD = [STEPS[0], {"step": "build", "returncode": 1}]
 
 
-async def test_without_evaluate_py_the_steps_that_ran_decide() -> None:
-    [score] = environment_check(evaluate=False).scorer or []
-    steps = [{"step": "nvidia-smi", "returncode": 0}, {"step": "build", "returncode": 0}]
-    done = {"steps": steps, "finished": True}
-    passed = await score(_state({CHECK_METADATA_KEY: done}), Target(""))
-    assert passed is not None
-    assert passed.value == CORRECT
-    stopped = await score(_state({CHECK_METADATA_KEY: {"steps": steps}}), Target(""))
-    assert stopped is not None
-    assert stopped.value == INCORRECT
-    assert stopped.explanation is not None
-    assert "stopped after 2 steps" in stopped.explanation
-    steps[1]["returncode"] = 1
-    failed = await score(_state({CHECK_METADATA_KEY: done}), Target(""))
-    assert failed is not None
-    assert failed.value == INCORRECT
-    assert failed.explanation is not None
-    assert "build" in failed.explanation
-    nothing = await score(_state({}), Target(""))
-    assert nothing is not None
-    assert nothing.value == INCORRECT
-    [score] = environment_check().scorer or []
-    ran = await score(
-        _state({CHECK_METADATA_KEY: {"steps": steps, "metrics_json": "{}"}}), Target("")
-    )
-    assert ran is not None
-    assert ran.value == CORRECT
+@pytest.mark.parametrize(
+    ("evaluate", "check", "value", "answer", "said"),
+    [
+        (True, {"metrics_json": '{"x": 1}'}, CORRECT, '{"x": 1}', "wrote metrics.json"),
+        (True, {"steps": FAILED_BUILD, "metrics_json": "{}"}, CORRECT, "{}", "wrote metrics.json"),
+        (True, {"metrics_json": None}, INCORRECT, "", "no metrics.json"),
+        (True, None, INCORRECT, "", "no metrics.json"),
+        (False, {"steps": STEPS, "finished": True}, CORRECT, "", "every step exited 0"),
+        (False, {"steps": STEPS}, INCORRECT, "", "stopped after 2 steps"),
+        (False, {"steps": FAILED_BUILD, "finished": True}, INCORRECT, "", "['build']"),
+        (False, None, INCORRECT, "", "stopped after 0 steps"),
+    ],
+)
+async def test_the_check_passes_on_metrics_json_or_without_evaluate_py_on_its_steps(
+    evaluate: bool, check: dict[str, Any] | None, value: str, answer: str, said: str
+) -> None:
+    [score] = environment_check(evaluate=evaluate).scorer or []
+    metadata = {} if check is None else {CHECK_METADATA_KEY: check}
+    result = await score(_state(metadata), Target(""))
+    assert result is not None
+    assert (result.value, result.answer) == (value, answer)
+    assert said in (result.explanation or "")
 
 
 @pytest.mark.docker

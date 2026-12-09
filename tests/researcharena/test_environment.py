@@ -31,7 +31,6 @@ from researcharena.environment import (
     COMPOSE_FILE,
     HF_HOME,
     IMAGE,
-    IMAGE_DIGEST,
     StagingError,
     agent_env,
     evaluation,
@@ -59,11 +58,6 @@ from tests.researcharena.fake_sandbox import Call, FakeSandbox
 DOCKERFILE = Path(COMPOSE_FILE).with_name("Dockerfile")
 
 
-def test_image_is_pinned_by_digest() -> None:
-    assert re.fullmatch(r"sha256:[0-9a-f]{64}", IMAGE_DIGEST)
-    assert IMAGE.endswith("@" + IMAGE_DIGEST)
-
-
 def test_dockerfile_pins_base_image_and_upstream_commit() -> None:
     text = DOCKERFILE.read_text()
     assert re.search(
@@ -80,6 +74,7 @@ def test_compose_asks_for_one_gpu() -> None:
     compose = yaml.safe_load(COMPOSE_FILE.read_text())
     service = compose["services"]["default"]
     assert service["image"] == IMAGE
+    assert re.fullmatch(r"[^@:]+@sha256:[0-9a-f]{64}", service["image"])
     assert service["platform"] == "linux/amd64"
     assert service["command"] == ["tail", "-f", "/dev/null"]
     [device] = service["deploy"]["resources"]["reservations"]["devices"]
@@ -251,14 +246,10 @@ def test_overlay_flatten_chmod_and_templates_follow_cp(tmp_path: Path) -> None:
     assert entries["task/templates/t.jinja"].content == b"{{ x }}\n"
     assert entries["prompt.txt"].mode == 0o644
     assert entries["agent_solve.sh"].content == b"#!/bin/sh\necho solve\n"
-
-
-def test_templates_copied_into_an_existing_folder_nest(tmp_path: Path) -> None:
-    root = _fake_upstream(tmp_path / "up")
     (root / "settings/demo/task_context/templates").mkdir()
-    entries = {e.path for e in home_entries("demo", "none", agent=None, prompt=None, upstream=root)}
-    assert "task/templates/templates/t.jinja" in entries
-    assert "agent_solve.sh" not in entries
+    nested = {e.path for e in home_entries("demo", "none", agent=None, prompt=None, upstream=root)}
+    assert "task/templates/templates/t.jinja" in nested
+    assert "agent_solve.sh" not in nested
 
 
 def test_a_giveaway_word_in_a_launch_helper_stops_staging(tmp_path: Path) -> None:
