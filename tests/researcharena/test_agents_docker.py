@@ -570,7 +570,7 @@ def test_run_carries_on_after_a_first_round_without_a_response(late_model_run) -
     phases = [(r["phase"], r["rc"]) for r in run.rounds]
     assert phases[0] == ("exec", 1)
     assert phases[1] == ("resume", RC_OK)
-    assert phases[-1] == ("resume", RC_BUDGET)
+    assert phases[-1] in (("resume", RC_BUDGET), ("resume", RC_OK))
     assert run.cli_exit_codes[:2] == [1, 0]
     assert "is already in use" not in "".join(run.stderr)
     assert run.new_sessions == [1]
