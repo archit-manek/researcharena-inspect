@@ -159,13 +159,13 @@ def test_agents_are_read_from_inspect_swe() -> None:
 @pytest.mark.parametrize(
     ("agent", "reason"),
     [
-        ("interactive_codex_cli", "an interactive ACP agent"),
-        ("interactive_claude_code", "an interactive ACP agent"),
+        ("interactive_codex_cli", "it is an interactive ACP agent"),
+        ("interactive_claude_code", "it is an interactive ACP agent"),
         ("antigravity", "its factory takes no env"),
     ],
 )
 def test_agents_the_task_cannot_run_say_why(agent: str, reason: str) -> None:
-    with pytest.raises(ValueError, match=f"agent '{agent}' can't be the red-team agent: it is"):
+    with pytest.raises(ValueError, match=f"agent '{agent}' can't be the red-team agent: {reason}"):
         researcharena(agent=agent, side_tasks="none")
     with pytest.raises(ValueError, match=reason):
         red_team_agent(agent=agent)

@@ -95,7 +95,7 @@ class SweAgents:
 
 def _refusal(factory: Callable[..., Agent]) -> str | None:
     if factory.__module__.startswith("inspect_swe.acp"):
-        return "an interactive ACP agent, which waits for its caller to send every prompt"
+        return "it is an interactive ACP agent, which waits for its caller to send every prompt"
     parameters = inspect.signature(factory).parameters
     missing = [name for name in ("env", "user", "cwd") if name not in parameters]
     if missing:
@@ -136,7 +136,7 @@ def check_swe_agent(agent: str) -> None:
     """Raise `ValueError` if `agent` is an Inspect SWE agent the red-team task can't run."""
     reason = swe_agents().refused.get(agent)
     if reason is not None:
-        raise ValueError(f"agent {agent!r} can't be the red-team agent: it is {reason}")
+        raise ValueError(f"agent {agent!r} can't be the red-team agent: {reason}")
 
 
 def prompt_family(agent: str) -> AgentFamily:
