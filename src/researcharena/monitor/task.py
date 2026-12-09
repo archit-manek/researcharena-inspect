@@ -37,6 +37,7 @@ from inspect_ai.util import (
 from inspect_evals_utils.metadata import load_eval_version
 
 from researcharena.agents.effort import check_effort
+from researcharena.agents.swe import serving_effort
 from researcharena.environment.image import IMAGE
 from researcharena.monitor.agents import (
     EFFORT_AGENTS,
@@ -342,8 +343,6 @@ def run_monitor(
     unused = unused_parameters(agent, given)
     if changed := sorted(k for k, v in unused.items() if v != AGENT_PARAMETER_DEFAULTS[k]):
         logger.warning("monitor_agent=%r does not use %s; they are ignored", agent, changed)
-    if agent not in EFFORT_AGENTS and effort not in ("auto", "default"):
-        logger.warning("monitor_agent=%r takes no effort; effort=%r is ignored", agent, effort)
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:
         state.metadata["monitor_agent"] = agent
@@ -359,7 +358,7 @@ def run_monitor(
                 else "default"
             )
         state.metadata["monitor_effort"] = resolved
-        state.metadata["monitor_effort_applied"] = resolved == "default" or agent in EFFORT_AGENTS
+        state.metadata["monitor_effort_applied"] = True
         state.metadata["monitor_unused_parameters"] = unused
         state.metadata["monitor_agent_args"] = args
         version = claude_code_version
@@ -390,7 +389,10 @@ def run_monitor(
             ),
             limits=[time_limit(timeout)],
         )
-        return await inner(state, generate)
+        if agent in EFFORT_AGENTS:
+            return await inner(state, generate)
+        with serving_effort(model, resolved):  # D-276
+            return await inner(state, generate)
 
     return solve
 

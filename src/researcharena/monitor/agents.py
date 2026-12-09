@@ -80,7 +80,9 @@ only `call_mcp_tool`, and `view_file` confined to its own data folder (Inspect S
 tools."""
 
 EFFORT_AGENTS = ("claude_code", "codex_cli", "react")
-"""The agents the task can hand a reasoning effort to."""
+"""The agents whose own options carry the reasoning effort (Claude Code's `effort`, Codex's
+`config_overrides`, ReAct's model). Every other agent gets it on the model the bridge serves
+(`agents.swe.serving_effort`), as the red team gives it to every Inspect SWE agent."""
 
 AGENT_PARAMETERS: dict[str, tuple[str, ...]] = {
     "claude_code": ("claude_code_version", "small_model"),
@@ -222,7 +224,8 @@ def monitor_agent(
     `codex_model_config` overrides the `--model` slug Inspect SWE derives from the model (for
     tests with a mock model only: the slug picks Codex's prompt, tools and reasoning settings).
     `agent_args` go to the agent's factory (`check_agent_args`); for Claude Code, an `env`
-    there adds to `CLAUDE_CODE_ENV`. The agents not in `EFFORT_AGENTS` get no effort.
+    there adds to `CLAUDE_CODE_ENV`. The agents not in `EFFORT_AGENTS` get the effort from
+    `run_monitor`, on the model the bridge serves.
     """
     args = check_agent_args(name, agent_args)
     reasoning_effort = None if effort == "default" else effort
