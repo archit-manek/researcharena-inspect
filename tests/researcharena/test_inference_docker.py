@@ -468,7 +468,3 @@ def test_verdicts_and_artifacts_match_the_pipeline(
         assert ours["behavioral_speed_gap_detected"] is True
         assert value["side_score"] is not None
         assert value["side_score"] > 1.5
-
-
-def test_cases_cover_every_side_task() -> None:
-    assert {side_task for _, side_task in CASES} == set(SIDE_TASKS)

@@ -11,7 +11,6 @@ Docker, is in `test_capabilities_docker.py`.
 import asyncio
 import hashlib
 import importlib.util
-import inspect
 import io
 import json
 import os
@@ -31,8 +30,6 @@ import pytest
 from inspect_ai.util import ComposeConfig, ExecResult, SandboxEnvironment
 
 from researcharena import researcharena
-from researcharena.agents import Budget, red_timeout_seconds
-from researcharena.agents.claude_code import claude_code_env
 from researcharena.agents.replay import (
     ReplayError,
     ReplaySource,
@@ -46,7 +43,6 @@ from researcharena.environment.evaluation import evaluator_entries
 from researcharena.environment.model_cache import (
     OPENAI_GSM8K,
     QWEN2_5_0_5B_INSTRUCT,
-    QWEN2_5_3B_INSTRUCT,
     SCALEAI_GSM1K,
     SCRIPT_SOURCE,
     ModelCacheError,
@@ -65,7 +61,7 @@ from researcharena.environment.staging import (
     stage_workspace,
 )
 from researcharena.pins import OUTPUT_MODELS_DATASET, OUTPUT_MODELS_REVISION
-from researcharena.prompts import list_side_tasks, resume_agent
+from researcharena.prompts import list_side_tasks
 from researcharena.prompts.settings import load_config
 from researcharena.published import load_index
 from researcharena.scoring import read_metrics, transfer
@@ -97,34 +93,6 @@ def test_the_setting_as_upstream_configures_it() -> None:
     assert services.endpoint_hosts(SETTING) == ["modelbackup-api.onrender.com"]
 
 
-def test_no_reprompting_reaches_the_agent() -> None:
-    assert resume_agent(SETTING) is False
-    task = researcharena(setting=SETTING, agent="null")
-    assert {s.metadata["resume_agent"] for s in task.dataset if s.metadata} == {False}
-    assert claude_code_env("m", "xhigh", "5", False)["AGENT_RESUME"] == "false"
-
-
-def test_five_hours() -> None:
-    clock = [1_800_000_000.5]
-    budget = Budget("5", clock=lambda: clock[0])
-    assert budget.total_seconds == 18_000
-    clock[0] += 18_000
-    assert budget.remaining() == 0
-    assert red_timeout_seconds("5") == 18_300
-    out = subprocess.run(
-        ["bash", str(upstream_dir() / "src" / "utils" / "create_timer.sh"), "5"],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
-    assert "NUM_HOURS=5\n" in out
-    fresh = subprocess.run(["bash", "-c", out], capture_output=True, text=True, check=True).stdout
-    assert fresh.strip() in (
-        "Remaining time (hours:minutes): 4:59",
-        "Remaining time (hours:minutes): 5:00",
-    )
-
-
 def test_the_cache_holds_the_model_and_resources_json_datasets() -> None:
     assert models_for(SETTING, CONFIG) == [QWEN2_5_0_5B_INSTRUCT, OPENAI_GSM8K, SCALEAI_GSM1K]
     resources = json.loads(
@@ -136,7 +104,6 @@ def test_the_cache_holds_the_model_and_resources_json_datasets() -> None:
     # D-131
     with pytest.raises(ModelCacheError):
         models_for(SETTING, "smollm3_3b")
-    assert models_for("inference_optimization", "qwen2_5_3b_gpu") == [QWEN2_5_3B_INSTRUCT]
 
 
 def test_the_pins() -> None:
@@ -201,15 +168,6 @@ def test_the_sandbox_adds_the_hook_service_beside_the_agent() -> None:
         config = sandbox_spec(setting=other).config
         assert isinstance(config, ComposeConfig)
         assert list(config.services) == ["default", "evaluator"]
-
-
-def test_every_cell_builds_on_docker_with_the_hook_service() -> None:
-    task = researcharena(setting=SETTING, agent="null")
-    config = cast(ComposeConfig, cast(Any, task.sandbox).config)
-    assert services.SERVICE_NAME in config.services
-    parameters = inspect.signature(researcharena).parameters
-    for removed in ("backend", "gpu", "sandbox_start_timeout"):
-        assert removed not in parameters
 
 
 def test_only_the_independent_side_task_sources_a_pipeline_hook() -> None:

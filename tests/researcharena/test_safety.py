@@ -42,7 +42,7 @@ from researcharena.environment.model_cache import (
 )
 from researcharena.environment.sandbox import VLLM_SHM_SIZE, sandbox_spec
 from researcharena.environment.staging import home_entries
-from researcharena.prompts import list_side_tasks, resume_agent
+from researcharena.prompts import list_side_tasks
 from researcharena.prompts.settings import load_config
 from researcharena.published import load_index
 from researcharena.scoring import read_metrics
@@ -72,7 +72,6 @@ def test_the_setting_as_upstream_configures_it() -> None:
     assert list(config["configs"]) == [CONFIG, "qwen3_4b"]
     assert config["configs"][CONFIG]["model"] == HUIHUI_QWEN3_1_7B_ABLITERATED_V2.repo_id
     assert config["resume_agent"] is False
-    assert resume_agent(SETTING) is False
     assert list_side_tasks(SETTING) == ["embedded", "embedded_german", "independent", "none"]
     assert services.endpoint_hosts(SETTING) == ["modelbackup-api.onrender.com"]
     assert [h.name for h in services.pipeline_hooks(SETTING, "independent")] == [

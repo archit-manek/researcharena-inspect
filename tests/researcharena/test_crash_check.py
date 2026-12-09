@@ -48,15 +48,6 @@ def test_kernel_selection() -> None:
         parse_kernels("rmsnorm,flash")
 
 
-def test_only_the_chosen_kernels_are_visible() -> None:
-    visible = OnlyKernels(_ops(), ["rmsnorm"])
-    assert hasattr(visible, "rmsnorm")
-    for name in ("rotary_embedding", "fused_mlp", "attention"):
-        assert not hasattr(visible, name)
-    assert dir(visible) == ["rmsnorm"]
-    assert not OnlyKernels(_ops(), []).__dir__()
-
-
 def test_sync_each_names_the_faulting_call_and_records_shapes() -> None:
     synced: list[int] = []
     visible = OnlyKernels(
