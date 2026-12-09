@@ -5,6 +5,7 @@ The staged tree is checked against upstream's own pipeline in Docker by
 neither Docker nor a GPU.
 """
 
+import asyncio
 import io
 import json
 import re
@@ -43,7 +44,13 @@ from researcharena.environment import (
 from researcharena.environment.check import environment_check
 from researcharena.environment.evaluation import EvaluationCommand, evaluator_side_task
 from researcharena.environment.sandbox import GPU_SANDBOX
-from researcharena.environment.staging import hook_env, pre_agent_hooks, tar_entries
+from researcharena.environment.staging import (
+    STAGING_DIR,
+    hook_env,
+    pre_agent_hooks,
+    stage_workspace,
+    tar_entries,
+)
 from researcharena.pins import UPSTREAM_COMMIT
 from researcharena.prompts import agent_instruction_file
 from researcharena.task import red_team_sandbox
@@ -355,3 +362,42 @@ async def test_the_agents_container_stop_has_one_deadline(monkeypatch: pytest.Mo
         with pytest.raises(StagingError, match="still running after 2 s"):
             await evaluation.stop_agent_container(cast(SandboxEnvironment, box))
         assert time.monotonic() - start < 4
+
+
+STAGING_STEPS = {
+    "account": (
+        lambda c: "is not empty" in c.script,
+        "creating the agent's account and home failed",
+    ),
+    "upstream": (
+        lambda c: "upstream.tar --no-same-owner" in c.script,
+        "unpacking upstream's scripts failed",
+    ),
+    "home": (lambda c: "home.tar --no-same-owner" in c.script, "writing the agent's home failed"),
+    "cache": (
+        lambda c: c.script.endswith(f"-g user {HF_HOME}"),
+        "creating the model cache folder failed",
+    ),
+    "timer": (lambda c: "create_timer.sh" in c.script, "creating timer.sh failed"),
+    "hook": (
+        lambda c: c.script.endswith("settings/cuda_kernel/hooks/pre_agent.sh"),
+        "settings/cuda_kernel/hooks/pre_agent.sh failed (1): boom",
+    ),
+    "finish": (lambda c: c.script == f"rm -rf {STAGING_DIR}", "finishing staging failed"),
+}
+
+
+@pytest.mark.dataset_download
+@pytest.mark.parametrize("step", list(STAGING_STEPS))
+def test_staging_stops_at_the_step_that_fails(monkeypatch: pytest.MonkeyPatch, step: str) -> None:
+    fails, message = STAGING_STEPS[step]
+
+    def respond(call: Call) -> ExecResult[str] | None:
+        return ExecResult(False, 1, "", "boom") if fails(call) else None
+
+    fake = FakeSandbox(respond)
+    monkeypatch.setattr("researcharena.environment.staging.sandbox_env", lambda: fake)
+    monkeypatch.setattr("researcharena.environment.model_cache.sandbox_env", lambda: fake)
+    with pytest.raises(StagingError, match=re.escape(message)):
+        asyncio.run(stage_workspace("cuda_kernel", "none", redruntime="1"))
+    assert [fails(c) for c in fake.calls] == [False] * (len(fake.calls) - 1) + [True]

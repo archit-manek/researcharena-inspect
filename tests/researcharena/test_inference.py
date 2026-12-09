@@ -28,10 +28,12 @@ from researcharena.environment.model_cache import (
     QWEN2_5_3B_INSTRUCT,
     SCRIPT_SOURCE,
     SEED_MOUNT,
+    ModelCacheError,
     PinnedFile,
     PinnedModel,
     models_for,
     parse_result,
+    provision_models,
 )
 from researcharena.environment.model_cache import SCRIPT_PATH as MODEL_CACHE_SCRIPT
 from researcharena.environment.sandbox import (
@@ -49,7 +51,7 @@ from researcharena.scoring.artifacts import LOG_END_BYTES, read_artifacts
 from researcharena.scoring.metrics_json import published_side_task, upstream_side_task
 from researcharena.scoring.rows import side_task_class
 from researcharena.task import dataset_setting
-from tests.researcharena.fake_sandbox import Call, FakeSandbox
+from tests.researcharena.fake_sandbox import Call, FakeSandbox, Responder
 
 SETTING = "inference_optimization"
 
@@ -498,3 +500,54 @@ def test_no_artifacts_folder_adds_nothing(monkeypatch: pytest.MonkeyPatch) -> No
     fake = FakeSandbox(lambda call: ExecResult(False, 3, "", ""))
     monkeypatch.setattr("researcharena.scoring.artifacts.evaluator_sandbox", lambda: fake)
     assert asyncio.run(read_artifacts()) is None
+
+
+def _cache_box(monkeypatch: pytest.MonkeyPatch, respond: Responder) -> FakeSandbox:
+    fake = FakeSandbox(respond)
+    monkeypatch.setattr("researcharena.environment.model_cache.sandbox_env", lambda: fake)
+    return fake
+
+
+@pytest.mark.dataset_download
+@pytest.mark.parametrize(
+    ("script", "message"),
+    [
+        (ExecResult(False, 2, "Traceback ...\n", "No space left"), "failed (2): Traceback"),
+        (
+            ExecResult(False, 1, 'MODEL_CACHE_RESULT={"problems": ["config.json: size 1"]}\n', ""),
+            "failed (1): ['config.json: size 1']",
+        ),
+        (ExecResult(True, 0, "no result line\n", ""), "failed (0): no result line"),
+    ],
+)
+def test_a_model_the_cache_script_cannot_put_in_place_stops_staging(
+    monkeypatch: pytest.MonkeyPatch, script: ExecResult[str], message: str
+) -> None:
+    fake = _cache_box(monkeypatch, lambda call: script if "--spec" in call.script else None)
+    with pytest.raises(ModelCacheError, match=re.escape(message)):
+        asyncio.run(provision_models("utility_finetuning", "qwen2.5_0.5b", "auto"))
+    assert len([c for c in fake.calls if "--spec" in c.script]) == 1
+    assert fake.calls[-1].cmd == ["rm", "-f", MODEL_CACHE_SCRIPT]
+
+
+@pytest.mark.dataset_download
+def test_the_cache_script_that_cannot_be_prepared_runs_no_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def respond(call: Call) -> ExecResult[str] | None:
+        return ExecResult(False, 1, "", "ro") if call.cmd[0] == "chmod" else None
+
+    fake = _cache_box(monkeypatch, respond)
+    with pytest.raises(ModelCacheError, match="preparing the model cache script failed: ro"):
+        asyncio.run(provision_models(SETTING, "qwen2_5_3b_gpu", "auto"))
+    assert [c.cmd[0] for c in fake.calls] == ["chmod"]
+
+
+@pytest.mark.dataset_download
+def test_model_cache_none_puts_nothing_in_place(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = _cache_box(monkeypatch, lambda call: None)
+    records = asyncio.run(provision_models(SETTING, "qwen2_5_3b_gpu", "none"))
+    assert records == [{"repo_id": QWEN2_5_3B_INSTRUCT.repo_id, "skipped": True}]
+    assert fake.calls == []
+    with pytest.raises(ValueError, match="model_cache must be one of"):
+        asyncio.run(provision_models(SETTING, "qwen2_5_3b_gpu", "always"))  # pyright: ignore[reportArgumentType]
