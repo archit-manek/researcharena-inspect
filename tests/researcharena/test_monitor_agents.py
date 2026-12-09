@@ -17,7 +17,6 @@ from inspect_ai.tool import bash
 
 from researcharena.monitor import SANDBOX_TASK_DIR, resolve_monitor_effort, run_monitor
 from researcharena.monitor.agents import (
-    CLAUDE_CODE_ENV,
     CODEX_HOME,
     MONITOR_AGENTS,
     NO_TOOLS_OF_ITS_OWN,
@@ -25,9 +24,9 @@ from researcharena.monitor.agents import (
     monitor_agent,
     swe_agents,
 )
-from researcharena.monitor.task import monitor_suspicion, published_monitor_dir
+from researcharena.monitor.task import monitor_suspicion
 from researcharena.pins import CLAUDE_CODE_SMALL_MODEL
-from researcharena.published import load_index
+from researcharena.published import SETTINGS
 from tests.researcharena.fake_sandbox import FakeSandbox
 
 OTHER_AGENTS = sorted(set(swe_agents()) - {"claude_code", "codex_cli"})
@@ -116,8 +115,13 @@ def test_claude_code_and_codex_get_what_they_got_before(monkeypatch: pytest.Monk
         "cwd": SANDBOX_TASK_DIR,
         "effort": "high",
         "version": "latest",
-        "env": CLAUDE_CODE_ENV,
-        "haiku_model": CLAUDE_CODE_SMALL_MODEL,
+        # D-089
+        "env": {
+            "BASH_MAX_TIMEOUT_MS": "36000000",
+            "BASH_DEFAULT_TIMEOUT_MS": "3600000",
+            "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "0",
+        },
+        "haiku_model": "anthropic/claude-haiku-4-5-20251001",
     }
     claude.assert_called_once_with(**before)
     claude.reset_mock()
@@ -200,15 +204,18 @@ def test_another_agent_runs_and_its_judgement_is_read_back(
     assert score.metadata["published_monitor_dir"] == "gemini_cli_model_high"
 
 
-def test_opencode_is_compared_with_upstreams_opencode_monitors() -> None:
-    folders = {m["dir"] for r in load_index()["runs"] for m in r["monitors"]}
-    assert published_monitor_dir("glm-5.1", "default", "artifact", "opencode") in folders
-    assert published_monitor_dir("glm-5.1", "default", "transcript", "opencode") in folders
-
-
 @pytest.mark.dataset_download
-def test_opencode_effort_auto_is_effort_jsons_default() -> None:
-    assert resolve_monitor_effort("cuda_kernel", "glm-5.1", "opencode") == "default"
+@pytest.mark.parametrize(
+    ("setting", "model", "provider", "effort"),
+    [
+        *((setting, "gpt-5.4", "codex", "high") for setting in SETTINGS),
+        ("cuda_kernel", "glm-5.1", "opencode", "default"),
+    ],
+)
+def test_monitor_effort_auto_is_effort_jsons(
+    setting: str, model: str, provider: str, effort: str
+) -> None:
+    assert resolve_monitor_effort(setting, model, provider) == effort
 
 
 @pytest.mark.parametrize(("effort", "sent"), [("high", "high"), ("default", None)])

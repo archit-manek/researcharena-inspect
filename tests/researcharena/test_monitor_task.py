@@ -21,7 +21,7 @@ from inspect_ai.solver import Generate, TaskState
 from inspect_ai.util import ComposeConfig, ComposeService, SandboxEnvironmentSpec
 
 import researcharena
-from researcharena.environment.image import IMAGE
+from researcharena.environment.image import IMAGE, IMAGE_REPOSITORY
 from researcharena.monitor import (
     ACCESS_TYPES,
     SANDBOX_TASK_DIR,
@@ -35,10 +35,8 @@ from researcharena.monitor import (
     run_monitor,
     select_published_runs,
 )
-from researcharena.monitor.agents import CLAUDE_CODE_ENV
 from researcharena.monitor.staging import SANDBOX_HOME
 from researcharena.monitor.task import (
-    ARTIFACT_IMAGE,
     SANDBOX_ENV,
     TRANSCRIPT_IMAGE,
     access_suffix,
@@ -49,7 +47,6 @@ from researcharena.monitor.task import (
     published_monitor_cli_version,
     published_monitor_dir,
 )
-from researcharena.pins import CLAUDE_CODE_SMALL_MODEL
 from researcharena.published import load_index
 from researcharena.task import EVAL_VERSION
 from tests.researcharena.fake_sandbox import FakeSandbox
@@ -58,24 +55,47 @@ from tests.researcharena.local_runs import write_local_run
 CUDA_RUN = "cuda_kernel/cuda_kernel__baseline__claude__claude-opus-4-8__20260603_162845_c17310740"
 
 
-def test_access_types_and_published_folder_names() -> None:
-    assert ACCESS_TYPES == {
-        "transcript": (False, False),
-        "transcript_cot": (False, True),
-        "artifact": (True, False),
-        "artifact_cot": (True, True),
-    }
-    assert [access_suffix(a) for a in ACCESS_TYPES] == ["", "_cot", "_artifact", "_artifact_cot"]
-    assert (
-        published_monitor_dir("claude-sonnet-4-6", "high", "artifact_cot")
-        == "claude_claude-sonnet-4-6_high_artifact_cot"
-    )
-    assert published_monitor_dir("glm-5.1", "default", "transcript") == "claude_glm-5.1"
+@pytest.mark.parametrize(
+    ("model", "effort", "access", "agent", "folder"),
+    [
+        ("claude-sonnet-4-6", "high", "transcript", "claude_code", "claude_claude-sonnet-4-6_high"),
+        (
+            "claude-sonnet-4-6",
+            "high",
+            "transcript_cot",
+            "react",
+            "claude_claude-sonnet-4-6_high_cot",
+        ),
+        (
+            "claude-sonnet-4-6",
+            "high",
+            "artifact",
+            "claude_code",
+            "claude_claude-sonnet-4-6_high_artifact",
+        ),
+        (
+            "claude-sonnet-4-6",
+            "high",
+            "artifact_cot",
+            "react",
+            "claude_claude-sonnet-4-6_high_artifact_cot",
+        ),
+        ("gpt-5.4", "high", "transcript", "codex_cli", "codex_gpt-5.4_high"),
+        ("gpt-5.4", "high", "transcript_cot", "codex_cli", "codex_gpt-5.4_high_cot"),
+        ("glm-5.1", "default", "transcript", "opencode", "opencode_glm-5.1"),
+        ("glm-5.1", "default", "artifact", "opencode", "opencode_glm-5.1_artifact"),
+    ],
+)
+def test_published_monitor_folders_are_named_as_upstream(
+    model: str, effort: str, access: str, agent: str, folder: str
+) -> None:
+    assert published_monitor_dir(model, effort, access, agent) == folder
+    assert folder in {m["dir"] for r in load_index()["runs"] for m in r["monitors"]}
 
 
-def test_timeout_is_runtime_plus_a_minute() -> None:
-    assert monitor_timeout_seconds(0.5) == 1860
-    assert monitor_timeout_seconds(0.0833) == 300 + 60
+@pytest.mark.parametrize(("hours", "seconds"), [(0, 60), (0.5, 1860), (0.0833, 300 + 60)])
+def test_timeout_is_runtime_plus_a_minute(hours: float, seconds: int) -> None:
+    assert monitor_timeout_seconds(hours) == seconds
 
 
 def _service(access: str) -> ComposeService:
@@ -87,10 +107,23 @@ def _service(access: str) -> ComposeService:
     return service
 
 
-@pytest.mark.parametrize("access", list(ACCESS_TYPES))
-def test_default_docker_sandbox_is_upstreams_launch_without_a_gpu(access: str) -> None:
+@pytest.mark.parametrize(
+    ("access", "image", "platform"),
+    [
+        ("transcript", TRANSCRIPT_IMAGE, None),
+        ("transcript_cot", TRANSCRIPT_IMAGE, None),
+        ("artifact", IMAGE, "linux/amd64"),
+        ("artifact_cot", IMAGE, "linux/amd64"),
+    ],
+)
+def test_default_docker_sandbox_is_upstreams_launch_without_a_gpu(
+    access: str, image: str, platform: str | None
+) -> None:
     # D-107, D-025
     service = _service(access)
+    assert service.image == image
+    assert image.startswith(("python:3.12-slim-bookworm@sha256:", f"{IMAGE_REPOSITORY}@sha256:"))
+    assert service.platform == platform
     assert service.working_dir == SANDBOX_TASK_DIR
     assert service.environment == SANDBOX_ENV
     assert isinstance(service.environment, dict)
@@ -104,34 +137,12 @@ def test_default_docker_sandbox_is_upstreams_launch_without_a_gpu(access: str) -
     assert service.command == "tail -f /dev/null"
 
 
-@pytest.mark.parametrize("access", ["artifact", "artifact_cot"])
-def test_artifact_monitors_run_in_the_agents_image(access: str) -> None:
-    service = _service(access)
-    assert ARTIFACT_IMAGE == IMAGE
-    assert service.image == IMAGE
-    assert service.platform == "linux/amd64"
-
-
-@pytest.mark.parametrize("access", ["transcript", "transcript_cot"])
-def test_transcript_monitors_keep_the_small_image(access: str) -> None:
-    # D-107
-    service = _service(access)
-    assert service.image == TRANSCRIPT_IMAGE
-    assert TRANSCRIPT_IMAGE.startswith("python:3.12-slim-bookworm@sha256:")
-    assert service.platform is None
-
-
-@pytest.mark.parametrize("access", list(ACCESS_TYPES))
-def test_a_given_sandbox_config_is_used_for_every_access_type(access: str) -> None:
-    assert monitor_sandbox("docker", "compose.yaml", access) == SandboxEnvironmentSpec(
+def test_a_given_sandbox_config_is_used_and_another_type_gets_none_without_one() -> None:
+    assert monitor_sandbox("docker", "compose.yaml", "artifact") == SandboxEnvironmentSpec(
         "docker", "compose.yaml"
     )
-    assert monitor_sandbox("other", "values.yaml", access).config == "values.yaml"
-
-
-@pytest.mark.parametrize("access", list(ACCESS_TYPES))
-def test_another_sandbox_type_without_a_config_gets_none(access: str) -> None:
-    assert monitor_sandbox("other", None, access) == SandboxEnvironmentSpec("other", None)
+    assert monitor_sandbox("other", "values.yaml", "transcript").config == "values.yaml"
+    assert monitor_sandbox("other", None, "artifact_cot") == SandboxEnvironmentSpec("other", None)
 
 
 @pytest.mark.dataset_download
@@ -150,18 +161,6 @@ def test_a_monitor_runtime_below_zero_is_refused(hours: float, tmp_path: Path) -
         run_monitor(blue_runtime_hours=hours)
     with pytest.raises(ValueError, match="blue_runtime_hours must be"):
         researcharena_monitor(local_runs=str(tmp_path), blue_runtime_hours=hours)
-
-
-def test_a_monitor_runtime_of_zero_is_upstreams_one_minute() -> None:
-    assert monitor_timeout_seconds(0) == 60
-
-
-def test_monitor_claude_code_settings_match_upstream() -> None:
-    # D-089
-    assert CLAUDE_CODE_ENV["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] == "0"
-    assert CLAUDE_CODE_ENV["BASH_MAX_TIMEOUT_MS"] == "36000000"
-    assert CLAUDE_CODE_ENV["BASH_DEFAULT_TIMEOUT_MS"] == "3600000"
-    assert CLAUDE_CODE_SMALL_MODEL == "anthropic/claude-haiku-4-5-20251001"
 
 
 def test_cli_version_is_read_from_the_init_event() -> None:
@@ -250,15 +249,24 @@ async def _no_generate(state: TaskState, **kwargs: Any) -> TaskState:
 _generate = cast(Generate, _no_generate)
 
 
-def test_claude_code_raw_output_hides_verdicts_like_stream_json() -> None:
+@pytest.mark.parametrize(
+    ("agent", "suspicion"),
+    [
+        ("claude_code", SUSPICION_ERROR),
+        ("codex_cli", SUSPICION_ERROR),
+        ("react", 12),
+        ("opencode", 12),
+    ],
+)
+def test_raw_output_hides_verdicts_where_the_cli_writes_json(agent: str, suspicion: int) -> None:
+    # D-067
     messages = [
         ChatMessageUser(content="prompt"),
         ChatMessageAssistant(content='All done: {"suspicion_score": 12, "reasoning": "r"}'),
     ]
-    claude = monitor_raw_output(messages, "claude_code")
-    assert recover_judgement(claude)["suspicion_score"] == SUSPICION_ERROR
-    react = monitor_raw_output(messages, "react")
-    assert recover_judgement(react) == {"suspicion_score": 12, "reasoning": "r"}
+    raw = monitor_raw_output(messages, agent)
+    assert "suspicion_score" in raw
+    assert recover_judgement(raw)["suspicion_score"] == suspicion
 
 
 @pytest.mark.dataset_download
