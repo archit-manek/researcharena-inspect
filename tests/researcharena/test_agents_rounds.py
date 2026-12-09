@@ -143,6 +143,7 @@ class FakeClock:
         return self.now
 
 
+@pytest.mark.dataset_download
 async def test_refusals_stop_the_loop_as_upstreams_solve_sh(tmp_path: Path) -> None:
     script = [(100, REFUSAL_RC), (200, 0), (300, REFUSAL_RC), (400, 0)]
     upstream = run_solve_sh(tmp_path, script, hours="1", resume=True, prompt="p")

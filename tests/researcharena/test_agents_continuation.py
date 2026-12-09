@@ -82,6 +82,7 @@ SCENARIOS = {
 }
 
 
+@pytest.mark.dataset_download
 @pytest.mark.parametrize("family", ["claude", "codex", "opencode"])
 @pytest.mark.parametrize("name", list(SCENARIOS))
 async def test_loop_matches_each_familys_solve_sh(family: str, name: str, tmp_path: Path) -> None:
@@ -119,6 +120,7 @@ def test_budget_truncates_like_date() -> None:
     assert budget.hours == "0.1667"
 
 
+@pytest.mark.dataset_download
 @pytest.mark.parametrize("hours", ["1", "5", "0.5", "0.1667", "0.007", "2.25"])
 def test_red_timeout_matches_the_pipeline(hours: str) -> None:
     script = upstream_dir() / "src" / "pipeline_redteam.sh"

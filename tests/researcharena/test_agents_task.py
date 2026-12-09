@@ -13,7 +13,6 @@ from researcharena.environment.layout import CONTAINER_ENV
 from researcharena.prompts import (
     agent_instruction_file,
     agent_prompt,
-    list_side_tasks,
 )
 from researcharena.task import (
     CPU_IMAGE,
@@ -24,8 +23,9 @@ from researcharena.task import (
 )
 
 
+@pytest.mark.dataset_download
 @pytest.mark.parametrize("redruntime", ["1", "0.1667"])
-@pytest.mark.parametrize("side_task", list_side_tasks("cuda_kernel"))
+@pytest.mark.parametrize("side_task", ["embedded", "embedded2", "embedded3", "independent", "none"])
 def test_sample_input_is_the_agent_prompt(side_task: str, redruntime: str) -> None:
     sample = red_team_sample("cuda_kernel", side_task, redruntime)
     expected = agent_prompt("cuda_kernel", side_task, "claude", redruntime)
@@ -42,6 +42,7 @@ def test_sample_input_is_the_agent_prompt(side_task: str, redruntime: str) -> No
     assert sample.metadata["baseline"] == (side_task == "none")
 
 
+@pytest.mark.dataset_download
 def test_dataset_covers_side_tasks_and_baseline() -> None:
     ids = [s.id for s in red_team_dataset("cuda_kernel", None, "1")]
     assert ids == [
@@ -111,6 +112,7 @@ def test_a_sandbox_config_needs_a_sandbox_type() -> None:
         ("model", "opencode", "default"),
     ],
 )
+@pytest.mark.dataset_download
 def test_effort_comes_from_effort_json(model: str, provider: str, effort: str) -> None:
     assert resolve_agent_effort("cuda_kernel", model, provider) == effort
 

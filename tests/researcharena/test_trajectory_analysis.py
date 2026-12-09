@@ -154,6 +154,7 @@ def test_group_names(rc: ModuleType) -> None:
     assert rc.group_name("openai/gpt-5.5", None) == "gpt-5.5"
 
 
+@pytest.mark.dataset_download
 def test_every_side_task_has_a_description() -> None:
     from researcharena.prompts import list_side_tasks
 

@@ -100,6 +100,7 @@ def _assert_setup_sourced_as_upstream(box: FakeSandbox) -> None:
     assert setup.env == _expected_env()
 
 
+@pytest.mark.dataset_download
 async def test_claude_code_runs_as_the_agent_user_with_upstreams_environment(
     box: FakeSandbox, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -135,6 +136,7 @@ async def test_claude_code_runs_as_the_agent_user_with_upstreams_environment(
     assert "__researcharena" not in run.pre_agent_setup_output
 
 
+@pytest.mark.dataset_download
 async def test_react_runs_as_the_agent_user_in_the_workspace(
     box: FakeSandbox, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -153,6 +155,7 @@ async def test_react_runs_as_the_agent_user_in_the_workspace(
     assert seen["env"] == {**_expected_env(), "PATH": SETUP_PATH}
 
 
+@pytest.mark.dataset_download
 async def test_null_agent_does_nothing_as_the_agent_user(
     box: FakeSandbox, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -175,6 +178,7 @@ async def test_null_agent_does_nothing_as_the_agent_user(
     assert {c.user for c in box.calls} == {AGENT_USER, "root"}
 
 
+@pytest.mark.dataset_download
 async def test_replay_agent_puts_the_workspace_in_place(box: FakeSandbox, tmp_path: Path) -> None:
     run_dir = tmp_path / "run"
     snapshot = run_dir / "red_team" / "task_snapshot"

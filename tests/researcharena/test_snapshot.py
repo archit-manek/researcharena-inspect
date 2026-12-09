@@ -182,6 +182,7 @@ def _kept(sample: EvalSample, archive: bytes) -> EvalSample:
     return sample.model_copy(update={"store": dict(store.items())})
 
 
+@pytest.mark.dataset_download
 def test_write_run_dir_restores_the_snapshot(tmp_path: Path) -> None:
     source = tmp_path / "source"
     _make_workspace(source)
@@ -204,6 +205,7 @@ def test_write_run_dir_restores_the_snapshot(tmp_path: Path) -> None:
             _unlock(red)
 
 
+@pytest.mark.dataset_download
 def test_write_run_dir_without_a_kept_snapshot(tmp_path: Path) -> None:
     sample = claude_sample()
     store = Store(dict(sample.store))
@@ -219,6 +221,7 @@ def test_write_run_dir_without_a_kept_snapshot(tmp_path: Path) -> None:
     assert local_bundle(run_dir).workspace is None
 
 
+@pytest.mark.dataset_download
 def test_damaged_archive_is_refused(tmp_path: Path) -> None:
     archive = _tar(_dir(SNAPSHOT_NAME))
     sample = _kept(claude_sample(), archive)

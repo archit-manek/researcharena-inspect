@@ -81,6 +81,7 @@ def test_compose_asks_for_one_gpu() -> None:
     assert "network_mode" not in service
 
 
+@pytest.mark.dataset_download
 def test_every_docker_sandbox_of_the_task_gets_the_evaluator() -> None:
     # D-093
     config = sandbox_spec(setting="cuda_kernel").config

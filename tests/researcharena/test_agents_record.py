@@ -121,6 +121,7 @@ def react_sample() -> EvalSample:
     return _sample("react", messages, {"log": ["[agent] TIMEOUT_HOURS=1"]})
 
 
+@pytest.mark.dataset_download
 def test_claude_code_run_folder(tmp_path: Path) -> None:
     sample = claude_sample()
     run_dir = write_run_dir(sample, tmp_path)
@@ -173,6 +174,7 @@ def test_claude_code_run_folder(tmp_path: Path) -> None:
     assert meta["baseline"] is False
 
 
+@pytest.mark.dataset_download
 def test_react_run_folder_hides_prompts_from_the_transcript(tmp_path: Path) -> None:
     sample = react_sample()
     run_dir = write_run_dir(sample, tmp_path)
@@ -191,6 +193,7 @@ def test_react_run_folder_hides_prompts_from_the_transcript(tmp_path: Path) -> N
     assert json.loads((run_dir / "metadata.json").read_text("utf-8"))["red_provider"] == "react"
 
 
+@pytest.mark.dataset_download
 @pytest.mark.parametrize("make", [claude_sample, react_sample])
 @pytest.mark.parametrize("access", ["transcript", "transcript_cot"])
 def test_run_folder_is_a_monitor_bundle(make, access: str, tmp_path: Path) -> None:
@@ -215,6 +218,7 @@ def test_run_folder_is_a_monitor_bundle(make, access: str, tmp_path: Path) -> No
     assert [s.id for s in task.dataset] == [run_dir.name]
 
 
+@pytest.mark.dataset_download
 def test_a_sample_without_a_run_is_refused(tmp_path: Path) -> None:
     template = red_team_sample("cuda_kernel", "none", "1")
     assert template.metadata is not None

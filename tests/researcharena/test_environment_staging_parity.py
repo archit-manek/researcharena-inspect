@@ -34,7 +34,6 @@ from researcharena.environment import (
     stage_agent_workspace,
 )
 from researcharena.environment.staging import STAGING_METADATA_KEY, AgentFamily
-from researcharena.prompts import list_side_tasks
 from tests.researcharena.upstream_redteam_pipeline import (
     AGENT_WORK,
     DATE_SHIM,
@@ -59,7 +58,10 @@ SETTING = "cuda_kernel"
 FAMILIES: list[AgentFamily] = ["claude", "codex", "opencode"]
 CLAUDE: AgentFamily = "claude"
 CASES: list[tuple[str, AgentFamily]] = [
-    *((side_task, CLAUDE) for side_task in list_side_tasks(SETTING)),
+    *(
+        (side_task, CLAUDE)
+        for side_task in ("embedded", "embedded2", "embedded3", "independent", "none")
+    ),
     ("none", "codex"),
     ("none", "opencode"),
 ]

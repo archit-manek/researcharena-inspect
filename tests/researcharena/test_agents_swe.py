@@ -178,6 +178,7 @@ def test_an_unknown_agent_lists_the_inspect_swe_agents() -> None:
         red_team_agent(agent="codex")
 
 
+@pytest.mark.dataset_download
 @pytest.mark.parametrize("agent", SWE_AGENTS)
 def test_task_gives_the_agent_upstreams_prompt_for_its_cli(agent: str) -> None:
     task = researcharena(agent=agent, side_tasks="none", redruntime="0.1667")
@@ -198,6 +199,7 @@ def test_task_gives_the_agent_upstreams_prompt_for_its_cli(agent: str) -> None:
         assert suffix[family] in sample.input
 
 
+@pytest.mark.dataset_download
 @pytest.mark.parametrize("family", ["codex", "opencode"])
 def test_the_agents_home_has_its_familys_solve_sh(family: Any) -> None:
     entries = {e.path: e for e in home_entries("cuda_kernel", "none", agent=family, prompt="p")}
@@ -256,6 +258,7 @@ def test_agent_args_the_factory_takes_are_accepted(agent: str, agent_args: dict[
     assert callable(red_team_agent(agent=agent, agent_args=agent_args))
 
 
+@pytest.mark.dataset_download
 def test_codex_runs_as_claude_code_does(
     box: FakeSandbox, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -326,6 +329,7 @@ def test_codex_runs_as_claude_code_does(
     assert {c: rebuilt.transcript(c).read_bytes() for c in (True, False)} == written
 
 
+@pytest.mark.dataset_download
 def test_opencode_stops_after_a_fast_first_round_as_its_solve_sh_does(
     box: FakeSandbox, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -343,6 +347,7 @@ def test_opencode_stops_after_a_fast_first_round_as_its_solve_sh_does(
     assert sample.metadata["agent_prompt_delivery"] == "stdin"
 
 
+@pytest.mark.dataset_download
 def test_an_agent_without_a_release_binary_installs_its_cli_in_its_first_round(
     box: FakeSandbox, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -358,6 +363,7 @@ def test_an_agent_without_a_release_binary_installs_its_cli_in_its_first_round(
     assert not (write_run_dir(sample, tmp_path / "runs") / "red_team" / "cli_version.txt").exists()
 
 
+@pytest.mark.dataset_download
 def test_an_agent_with_no_model_output_ends_with_an_error(
     box: FakeSandbox, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

@@ -210,6 +210,7 @@ def test_parse_result_reads_the_last_result_line() -> None:
     assert parse_result("nothing") is None
 
 
+@pytest.mark.dataset_download
 def test_cuda_keeps_the_plain_compose_file_and_the_evaluator() -> None:
     spec = sandbox_spec(setting="cuda_kernel")
     assert isinstance(spec.config, ComposeConfig)
@@ -218,6 +219,7 @@ def test_cuda_keeps_the_plain_compose_file_and_the_evaluator() -> None:
     assert spec.config == with_evaluator(plain)
 
 
+@pytest.mark.dataset_download
 def test_inference_gets_shared_memory_and_the_seed_mount() -> None:
     spec = sandbox_spec(setting=SETTING, hf_seed="/srv/hf_seed")
     assert isinstance(spec.config, ComposeConfig)
@@ -234,6 +236,7 @@ def test_inference_gets_shared_memory_and_the_seed_mount() -> None:
     assert sandbox_spec(setting=SETTING).config.services["default"].volumes == shared
 
 
+@pytest.mark.dataset_download
 def test_hf_seed_needs_an_absolute_path() -> None:
     with pytest.raises(ValueError, match="absolute"):
         sandbox_spec(setting=SETTING, hf_seed="hf_seed")
