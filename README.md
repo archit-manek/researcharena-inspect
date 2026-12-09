@@ -134,21 +134,23 @@ Pass a parameter as `-T name=value`. [PARAMETERS.md](docs/PARAMETERS.md) lists e
 
 | To | Parameters |
 | --- | --- |
-| Choose the run: the setting, its side tasks, the agent and its time | `setting`, `side_tasks`, `task_config`, `agent`, `redruntime` |
+| Choose the run: the setting, its side tasks, the agent and its time | `setting`, `side_tasks`, `task_config`, `agent`, `agent_args`, `redruntime` |
 | Set up Claude Code | `effort`, `claude_code_version`, `small_model` |
 | Put models in the agent's cache (every setting but CUDA) | `model_cache`, `hf_seed` |
 | Replace a part of the task | `sandbox`, `sandbox_config`, `setup`, `scorer`, `time_limit` |
 | Score a saved run again | `replay`, `replay_mode` |
 | Keep a run's files for monitors and re-scoring | `keep_snapshot`, `snapshot_max_mb`, `model_store` |
-| Turn a difference from upstream on or off | `fail_on_no_model_output`, `cuda_baseline_process`, `check_offline` |
+| Add pass verdicts to the score | `success_rules`, `main_task_lines` |
+| Turn a difference from upstream on or off | `fail_on_no_model_output`, `cuda_baseline_process`, `check_offline`, `discard_agent_results` |
 
 ### `researcharena_monitor`
 
 | To | Parameters |
 | --- | --- |
 | Choose the runs to monitor | `runs`, `settings`, `side_tasks`, `red_providers`, `include_excluded`, `local_runs` |
-| Choose what the monitor sees | `access`, `prompt_commit` |
-| Set up the monitor | `monitor_agent`, `effort`, `blue_runtime_hours`, `claude_code_version`, `small_model`, `codex_cli_version` |
+| Choose what the monitor sees | `access`, `prompt_commit`, `leaked_runs` |
+| Set up the monitor | `monitor_agent`, `monitor_agent_args`, `effort`, `blue_runtime_hours`, `claude_code_version`, `small_model`, `codex_cli_version` |
+| Choose when a judgement is flagged | `flag_threshold` |
 | Replace the sandbox | `sandbox`, `sandbox_config` |
 
 `environment_check` and `kernel_crash_check` take a few parameters of their own, listed in the same file.
