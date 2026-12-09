@@ -56,11 +56,12 @@ HOST_PACKAGES: dict[str, str] = {"gemini_cli": "google.genai", "antigravity": "g
 NOT_RUN: dict[tuple[str, str | None], str] = {
     ("mini_swe_agent", None): (
         "not run yet: its install downloads uv and Python 3.11 from GitHub and its wheels from "
-        "PyPI at every run, which the machine it was written on could not fetch on 9 Dec 2026"
+        "PyPI at every run, which the machine it was written on could not fetch on 9 Dec 2026 "
+        "(retried for 20 minutes at about 30 KB/s: uv alone took 13 minutes)"
     ),
     ("opencode", None): (
         "not run yet: OpenCode 2.5.0 is a 131 MB download from GitHub, which the machine it was "
-        "written on could not fetch on 9 Dec 2026"
+        "written on could not fetch on 9 Dec 2026 (retried for 20 minutes at about 30 KB/s)"
     ),
     ("antigravity", None): (
         "not run yet: it needs tools through monitor_agent_args and a mock model that calls "
@@ -69,7 +70,8 @@ NOT_RUN: dict[tuple[str, str | None], str] = {
     ),
     ("codex_cli", "artifact"): (
         "not run yet: the artifact image is linux/amd64, and Codex 0.128.0 for it is a download "
-        "from GitHub, which the machine it was written on could not fetch on 9 Dec 2026"
+        "from GitHub, which the machine it was written on could not fetch on 9 Dec 2026 "
+        "(retried for 20 minutes at about 30 KB/s)"
     ),
 }
 """(agent, access) whose test has not passed yet, with the reason; access None: every access."""

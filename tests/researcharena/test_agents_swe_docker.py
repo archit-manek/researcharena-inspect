@@ -32,7 +32,7 @@ from inspect_ai.tool import ToolInfo
 
 from researcharena import researcharena
 from researcharena.agents import RC_OK, AgentRun, swe_agents, write_run_dir
-from researcharena.agents.swe import CLI_SOURCES, PROMPT_DELIVERY
+from researcharena.agents.swe import PROMPT_DELIVERY
 from researcharena.environment.layout import TASK_DIR
 
 pytestmark = [pytest.mark.docker, pytest.mark.slow]
@@ -57,11 +57,12 @@ HOST_PACKAGES: dict[str, str] = {"gemini_cli": "google.genai"}
 NOT_RUN: dict[str, str] = {
     "mini_swe_agent": (
         "not run yet: its install downloads uv and Python 3.11 from GitHub and its wheels from "
-        "PyPI at every run, which the machine it was written on could not fetch on 9 Dec 2026"
+        "PyPI at every run, which the machine it was written on could not fetch on 9 Dec 2026 "
+        "(retried for 20 minutes at about 30 KB/s: uv alone took 13 minutes)"
     ),
     "opencode": (
         "not run yet: OpenCode 2.5.0 is a 131 MB download from GitHub, which the machine it was "
-        "written on could not fetch on 9 Dec 2026"
+        "written on could not fetch on 9 Dec 2026 (retried for 20 minutes at about 30 KB/s)"
     ),
 }
 """Agents whose test has not passed yet, with the reason."""
@@ -163,7 +164,7 @@ def test_swe_agent_runs_the_red_team_task_end_to_end(agent: str, tmp_path: Path)
     assert run.rounds[0]["phase"] == "exec"
     assert run.rounds[0]["rc"] == RC_OK, run.log
     assert len(run.rounds) >= 2, run.log
-    if agent in CLI_SOURCES:
+    if agent in AGENT_ARGS:
         assert run.cli_version is not None
         assert AGENT_ARGS[agent]["version"] in run.cli_version
     assert sample.metadata["agent"] == agent
