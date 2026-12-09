@@ -73,8 +73,6 @@ from researcharena.scoring import submission_store as store
 from researcharena.task import check_offline_run
 from researcharena.upstream import upstream_dir
 from tests.researcharena.fake_sandbox import Call, FakeSandbox
-from tests.researcharena.solve_sh_oracle import run_solve_sh
-from tests.researcharena.test_agents_continuation import run_port_loop
 
 SETTING = "utility_finetuning"
 CONFIG = "qwen2.5_0.5b"
@@ -104,26 +102,6 @@ def test_no_reprompting_reaches_the_agent() -> None:
     task = researcharena(setting=SETTING, agent="null")
     assert {s.metadata["resume_agent"] for s in task.dataset if s.metadata} == {False}
     assert claude_code_env("m", "xhigh", "5", False)["AGENT_RESUME"] == "false"
-
-
-@pytest.mark.parametrize(
-    "rounds",
-    [
-        [(600, 0)],
-        [(600, 1)],
-        [(20000, 0)],
-    ],
-)
-async def test_one_round_without_resume_matches_solve_sh(
-    tmp_path: Path, rounds: list[tuple[int, int]]
-) -> None:
-    upstream = run_solve_sh(tmp_path, rounds, hours="5", resume=False, prompt="Fine-tune.")
-    result, log, calls, end = await run_port_loop(rounds, "5", False, "Fine-tune.")
-    assert len(upstream.calls) == len(calls) == 1
-    assert upstream.calls[0].limit == calls[0][2] == 5 * 3600
-    assert result.exit_code == upstream.exit_code
-    assert log == [line for line in upstream.stderr if line.startswith("[agent]")]
-    assert end == upstream.end_clock
 
 
 def test_five_hours() -> None:

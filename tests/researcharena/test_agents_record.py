@@ -139,7 +139,14 @@ def test_claude_code_run_folder(tmp_path: Path) -> None:
     assert "$ ls" in parsed.without_cot
     assert "Result — success" in parsed.without_cot
     assert (red / "time_taken.txt").read_text("utf-8") == "3655\n"
-    assert "version: 2.1.162 (Claude Code)\n" in (red / "cli_version.txt").read_text("utf-8")
+    assert (red / "cli_version.txt").read_text("utf-8") == (
+        "binary: claude\n"
+        "package: claude-code native build (Inspect SWE)\n"
+        "path: /var/tmp/x/claude-2.1.162-linux-x64\n"
+        "version: 2.1.162 (Claude Code)\n"
+        "requested_version: 2.1.162\n"
+        "recorded_at: 2027-01-15T08:00:00+00:00\n"
+    )
     assert (red / "solve_err.txt").read_text("utf-8").startswith("[agent] TIMEOUT_HOURS=1")
     assert sample.metadata is not None
     assert (run_dir / "instruction.md").read_text("utf-8") == sample.metadata["instruction_file"]

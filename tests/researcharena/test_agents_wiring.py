@@ -36,7 +36,7 @@ from researcharena.environment.layout import (
     agent_env,
 )
 from researcharena.task import red_team_sample
-from tests.researcharena.fake_sandbox import Call, FakeSandbox, failed, ok
+from tests.researcharena.fake_sandbox import Call, FakeSandbox, ok
 
 SETUP_PATH = f"{TASK_DIR}:{AGENT_PATH}"
 """`PATH` after `pre_agent_setup.sh` prepends the workspace once more (its line 7)."""
@@ -175,18 +175,6 @@ async def test_null_agent_does_nothing_as_the_agent_user(
     assert {c.user for c in box.calls} == {AGENT_USER, "root"}
 
 
-async def test_no_agent_when_pre_agent_setup_fails(
-    box: FakeSandbox, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    box.respond = lambda call: failed(1) if PRE_AGENT_SETUP in call.script else None
-    state = await red_team_agent(agent="null")(_state(), _generate)
-    run = state.store_as(AgentRun)
-    assert not box.find(lambda c: c.cmd == ["true"])
-    assert run.pre_agent_setup_rc == 1
-    assert run.exit_code is None
-    assert run.log == ["[agent] pre_agent_setup.sh exited 1; the agent did not start"]
-
-
 async def test_replay_agent_puts_the_workspace_in_place(box: FakeSandbox, tmp_path: Path) -> None:
     run_dir = tmp_path / "run"
     snapshot = run_dir / "red_team" / "task_snapshot"
@@ -254,15 +242,33 @@ def test_react_tools_name_the_workspace_and_the_time_limit(tmp_path: Path) -> No
     assert "text_editor" in tools
 
 
-def test_claude_code_gets_the_user_and_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(("effort", "sent"), [("xhigh", "xhigh"), ("default", None)])
+def test_claude_code_gets_the_user_environment_and_agent_args(
+    monkeypatch: pytest.MonkeyPatch, effort: str, sent: str | None
+) -> None:
     import inspect_swe
 
     from researcharena.agents.claude_code import red_team_claude_code
 
-    seen: dict[str, Any] = {}
-    monkeypatch.setattr(inspect_swe, "claude_code", lambda **kwargs: seen.update(kwargs))
-    red_team_claude_code(effort="xhigh", env={"PATH": SETUP_PATH}, user=AGENT_USER)
-    assert seen["user"] == AGENT_USER
-    assert seen["cwd"] == TASK_DIR
-    assert seen["env"] == {"PATH": SETUP_PATH}
-    assert seen["version"] == "sandbox"
+    seen: list[dict[str, Any]] = []
+    monkeypatch.setattr(inspect_swe, "claude_code", lambda **kwargs: seen.append(kwargs))
+    env = {"PATH": SETUP_PATH}
+    red_team_claude_code(effort=effort, env=env, user=AGENT_USER, small_model="small")
+    red_team_claude_code(
+        effort=effort,
+        env=env,
+        user=AGENT_USER,
+        small_model="small",
+        agent_args={"disallowed_tools": ["WebSearch"]},
+    )
+    expected = {
+        "cwd": TASK_DIR,
+        "effort": sent,
+        "version": "sandbox",
+        "env": env,
+        "haiku_model": "small",
+        "user": AGENT_USER,
+        "retry_refusals": None,
+        "retry_uncaught_errors": None,
+    }
+    assert seen == [expected, {**expected, "disallowed_tools": ["WebSearch"]}]

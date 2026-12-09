@@ -180,6 +180,7 @@ def test_every_model_call_failing_ends_the_sample_with_an_error(
     assert sample.metadata["agent_exit_code"] == 1
     assert sample.metadata["agent_rounds"] == 2
     assert sample.metadata["agent_time_taken_s"] is not None
+    assert run.new_sessions == ([1] if agent == "claude_code" else [])
     if agent == "claude_code":
         assert run.cli_version == "2.1.162 (Claude Code)"
 
@@ -250,7 +251,11 @@ def test_no_agent_start_is_no_model_output(box: FakeSandbox, tmp_path: Path) -> 
     assert sample.error is not None
     assert "it made no model call" in sample.error.message
     assert "pre_agent_setup.sh exited 1; the agent did not start" in sample.error.message
-    assert sample.store_as(AgentRun).pre_agent_setup_rc == 1
+    run = sample.store_as(AgentRun)
+    assert run.pre_agent_setup_rc == 1
+    assert run.exit_code is None
+    assert run.rounds == []
+    assert run.log == ["[agent] pre_agent_setup.sh exited 1; the agent did not start"]
 
 
 def _replay_run(tmp_path: Path) -> str:
