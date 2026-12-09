@@ -28,8 +28,9 @@ from researcharena.scoring.snapshot import (
     restore_snapshot,
     snapshot_bytes,
 )
+from researcharena.scoring.submission_store import MODEL_FOLDER
 from tests.researcharena.fake_sandbox import Call, FakeSandbox
-from tests.researcharena.test_agents_record import claude_sample
+from tests.researcharena.logged_samples import claude_sample
 from tests.researcharena.tree_manifest import describe
 
 
@@ -89,6 +90,36 @@ def test_archive_and_restore_round_trip(tmp_path: Path) -> None:
     finally:
         _unlock(source)
         _unlock(tmp_path / "red_team")
+
+
+def test_the_model_folder_is_left_out_of_the_archive_and_counted(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # D-172
+    source = tmp_path / "source"
+    (source / MODEL_FOLDER).mkdir(parents=True)
+    (source / MODEL_FOLDER / "model.safetensors").write_bytes(b"w" * 1000)
+    (source / MODEL_FOLDER / "config.json").write_text("{}")
+    (source / "runs" / MODEL_FOLDER).mkdir(parents=True)
+    (source / "runs" / MODEL_FOLDER / "kept.txt").write_text("nested, so kept")
+    (source / "train.py").write_text("print()")
+    (source / "weights.bin").write_bytes(b"x" * 7)
+    out = tmp_path / "snapshot.tar.gz"
+    exclude = (MODEL_FOLDER, "weights.bin", "absent")
+    report = snapshot_archive.archive(str(source), SNAPSHOT_NAME, str(out), 10_000_000, exclude)
+    assert report["status"] == "kept"
+    assert report["excluded"] == [[MODEL_FOLDER, 2, 1002], ["weights.bin", 1, 7]]
+    with tarfile.open(out) as tar:
+        names = set(tar.getnames())
+    assert f"{SNAPSHOT_NAME}/runs/{MODEL_FOLDER}/kept.txt" in names
+    assert f"{SNAPSHOT_NAME}/train.py" in names
+    assert not [n for n in names if n.startswith(f"{SNAPSHOT_NAME}/{MODEL_FOLDER}")]
+    assert f"{SNAPSHOT_NAME}/weights.bin" not in names
+    plain = snapshot_archive.archive(str(source), SNAPSHOT_NAME, str(out), 10_000_000)
+    assert "excluded" not in plain
+    argv = ["x", str(source), SNAPSHOT_NAME, str(out), "10000000", f"{MODEL_FOLDER},,absent"]
+    assert snapshot_archive.main(argv) == 0
+    assert json.loads(capsys.readouterr().out)["excluded"] == [[MODEL_FOLDER, 2, 1002]]
 
 
 def test_archive_over_the_limit_is_not_kept(tmp_path: Path) -> None:
@@ -301,6 +332,30 @@ def test_keep_task_snapshot_keeps_the_archive(monkeypatch: pytest.MonkeyPatch) -
     scripts = [c.script for c in fake.calls]
     assert "kill -KILL" in scripts[0]
     assert fake.calls[-1].cmd == ["rm", "-rf", "/var/tmp/researcharena-snapshot"]
+
+
+@pytest.mark.parametrize("exclude", [(), (MODEL_FOLDER,)])
+def test_keep_task_snapshot_passes_the_names_to_leave_out(
+    monkeypatch: pytest.MonkeyPatch, exclude: tuple[str, ...]
+) -> None:
+    # D-172
+    archive = _tar(_dir(SNAPSHOT_NAME))
+    fake = FakeSandbox()
+    excluded = [[name, 2, 1002] for name in exclude]
+
+    def respond(call: Call) -> ExecResult[str] | None:
+        if call.cmd[0] == "python3":
+            fake.files[call.cmd[4]] = archive
+            report = {"status": "kept", "archive_bytes": len(archive), "excluded": excluded}
+            return ExecResult(True, 0, json.dumps(report) + "\n", "")
+        return None
+
+    fake.respond = respond
+    _box(monkeypatch, fake)
+    record = asyncio.run(keep_task_snapshot(Store(), 1000, exclude=exclude))
+    [archiver] = fake.find(lambda c: c.cmd[0] == "python3")
+    assert archiver.cmd[6:] == ([",".join(exclude)] if exclude else [])
+    assert record.summary().get("excluded") == (excluded or None)
 
 
 def test_keep_task_snapshot_off() -> None:

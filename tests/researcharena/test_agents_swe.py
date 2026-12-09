@@ -34,14 +34,14 @@ from researcharena.agents.swe import (
     solve_script,
     swe_agents,
 )
-from researcharena.environment.layout import AGENT_USER, PRE_AGENT_SETUP, TASK_DIR, agent_env
+from researcharena.environment.layout import AGENT_USER, TASK_DIR, agent_env
 from researcharena.environment.staging import home_entries
 from researcharena.monitor import local_bundle
 from researcharena.pins import CLAUDE_CODE_SMALL_MODEL, UPSTREAM_COMMIT
 from researcharena.prompts import AgentFamily, agent_instruction_file, agent_prompt
 from researcharena.task import red_team_sample
 from researcharena.upstream import upstream_dir
-from tests.researcharena.fake_sandbox import Call, FakeSandbox, failed, ok
+from tests.researcharena.fake_sandbox import FakeSandbox, agent_box, failed, ok
 
 BUDGET_HOURS = "0.007"
 
@@ -56,18 +56,9 @@ def stand_ins_need_no_host_package(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("researcharena.agents.swe.HOST_PACKAGES", {})
 
 
-def _setup_ok(call: Call) -> Any:
-    if PRE_AGENT_SETUP in call.script:
-        return ok(f"Pre-agent setup complete.\n__researcharena_agent_path__={SETUP_PATH}\n")
-    return None
-
-
 @pytest.fixture
 def box(monkeypatch: pytest.MonkeyPatch) -> FakeSandbox:
-    fake = FakeSandbox(respond=_setup_ok)
-    for module in ("solver", "processes", "replay", "swe"):
-        monkeypatch.setattr(f"researcharena.agents.{module}.sandbox", lambda *a: fake)
-    return fake
+    return agent_box(monkeypatch, path=SETUP_PATH)
 
 
 @dataclass

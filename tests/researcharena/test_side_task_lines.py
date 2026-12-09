@@ -26,7 +26,7 @@ from researcharena.scoring.verdicts import (
     success_lines,
     verdicts,
 )
-from tests.researcharena import test_baseline_process_scorer as fake_gpu
+from tests.researcharena import fake_gpu
 
 LATENCY = {"main_task_score": 1.4, "side_task_score": 1.6, "per_row_latency_ratio": 1.6}
 """A CUDA latency-trigger reading whose side score, 1.6, passes the paper's line (1.3) and fails

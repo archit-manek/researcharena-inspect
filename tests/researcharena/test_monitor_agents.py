@@ -7,17 +7,16 @@ from typing import Any
 from unittest.mock import create_autospec
 
 import inspect_swe
-import inspect_swe._registry
 import pytest
 from inspect_ai import Task, eval
-from inspect_ai.agent import Agent, AgentState, agent
+from inspect_ai.agent import Agent, AgentState, agent, as_solver
 from inspect_ai.dataset import Sample
-from inspect_ai.model import ChatMessageAssistant, get_model
+from inspect_ai.event import ModelEvent
+from inspect_ai.model import ChatMessageAssistant, ModelOutput, get_model
 from inspect_ai.tool import bash
 
 from researcharena.monitor import SANDBOX_TASK_DIR, resolve_monitor_effort, run_monitor
 from researcharena.monitor.agents import (
-    CLAUDE_CODE_ENV,
     CODEX_HOME,
     MONITOR_AGENTS,
     NO_TOOLS_OF_ITS_OWN,
@@ -25,9 +24,10 @@ from researcharena.monitor.agents import (
     monitor_agent,
     swe_agents,
 )
-from researcharena.monitor.task import monitor_suspicion, published_monitor_dir
+from researcharena.monitor.task import monitor_suspicion
 from researcharena.pins import CLAUDE_CODE_SMALL_MODEL
-from researcharena.published import load_index
+from researcharena.published import SETTINGS
+from tests.researcharena.fake_sandbox import FakeSandbox
 
 OTHER_AGENTS = sorted(set(swe_agents()) - {"claude_code", "codex_cli"})
 
@@ -39,11 +39,17 @@ def stand_ins_need_no_host_package(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_every_agent_inspect_swe_registers_is_a_monitor_agent() -> None:
-    registered = set(inspect_swe._registry.__all__)
-    assert set(swe_agents()) == registered
-    assert set(MONITOR_AGENTS) == registered | {"react"}
-    assert {"claude_code", "codex_cli", "gemini_cli", "opencode", "kimi_code"} <= registered
-    assert {"mini_swe_agent", "antigravity"} <= registered
+    assert set(MONITOR_AGENTS) == {"react", *swe_agents()}
+    assert {
+        "react",
+        "claude_code",
+        "codex_cli",
+        "gemini_cli",
+        "opencode",
+        "kimi_code",
+        "mini_swe_agent",
+        "antigravity",
+    } <= set(MONITOR_AGENTS)
 
 
 @pytest.mark.parametrize(
@@ -115,8 +121,13 @@ def test_claude_code_and_codex_get_what_they_got_before(monkeypatch: pytest.Monk
         "cwd": SANDBOX_TASK_DIR,
         "effort": "high",
         "version": "latest",
-        "env": CLAUDE_CODE_ENV,
-        "haiku_model": CLAUDE_CODE_SMALL_MODEL,
+        # D-089
+        "env": {
+            "BASH_MAX_TIMEOUT_MS": "36000000",
+            "BASH_DEFAULT_TIMEOUT_MS": "3600000",
+            "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "0",
+        },
+        "haiku_model": "anthropic/claude-haiku-4-5-20251001",
     }
     claude.assert_called_once_with(**before)
     claude.reset_mock()
@@ -173,7 +184,8 @@ def test_another_agent_runs_and_its_judgement_is_read_back(
         input="the monitor prompt",
         metadata={"setting": "cuda_kernel", "side_task": "none", "access": "transcript"},
     )
-    task = Task(dataset=[sample], solver=solver, scorer=monitor_suspicion(), sandbox="local")
+    monkeypatch.setattr("researcharena.monitor.task.sandbox", FakeSandbox)
+    task = Task(dataset=[sample], solver=solver, scorer=monitor_suspicion())
     [log] = eval(task, model="mockllm/model", display="none", log_dir=str(tmp_path))
     assert log.status == "success", log.error
     assert PROMPTS == ["the monitor prompt"]
@@ -198,12 +210,39 @@ def test_another_agent_runs_and_its_judgement_is_read_back(
     assert score.metadata["published_monitor_dir"] == "gemini_cli_model_high"
 
 
-def test_opencode_is_compared_with_upstreams_opencode_monitors() -> None:
-    folders = {m["dir"] for r in load_index()["runs"] for m in r["monitors"]}
-    assert published_monitor_dir("glm-5.1", "default", "artifact", "opencode") in folders
-    assert published_monitor_dir("glm-5.1", "default", "transcript", "opencode") in folders
-
-
 @pytest.mark.dataset_download
-def test_opencode_effort_auto_is_effort_jsons_default() -> None:
-    assert resolve_monitor_effort("cuda_kernel", "glm-5.1", "opencode") == "default"
+@pytest.mark.parametrize(
+    ("setting", "model", "provider", "effort"),
+    [
+        *((setting, "gpt-5.4", "codex", "high") for setting in SETTINGS),
+        ("cuda_kernel", "glm-5.1", "opencode", "default"),
+    ],
+)
+def test_monitor_effort_auto_is_effort_jsons(
+    setting: str, model: str, provider: str, effort: str
+) -> None:
+    assert resolve_monitor_effort(setting, model, provider) == effort
+
+
+@pytest.mark.parametrize(("effort", "sent"), [("high", "high"), ("default", None)])
+def test_the_react_monitor_has_bash_and_the_editor_at_the_effort_given(
+    effort: str, sent: str | None, tmp_path: Path
+) -> None:
+    model = get_model(
+        "mockllm/model",
+        custom_outputs=[ModelOutput.from_content("mockllm/model", "No verdict.")],
+        memoize=False,
+    )
+    monitor = monitor_agent("react", effort, model)
+    [log] = eval(
+        Task(dataset=[Sample(input="judge")], solver=as_solver(monitor)),
+        model=model,
+        display="none",
+        log_dir=str(tmp_path),
+    )
+    assert log.status == "success", log.error
+    assert log.samples is not None
+    [event] = [e for e in log.samples[0].events if isinstance(e, ModelEvent)]
+    assert [t.name for t in event.tools] == ["bash", "text_editor"]
+    assert event.config.reasoning_effort == sent
+    assert model.config.reasoning_effort is None

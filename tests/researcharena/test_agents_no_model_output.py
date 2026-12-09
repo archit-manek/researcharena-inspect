@@ -25,7 +25,7 @@ from researcharena.agents.claude_code import InstalledCli
 from researcharena.agents.solver import MODEL_AGENTS
 from researcharena.environment.layout import PRE_AGENT_SETUP
 from researcharena.task import red_team_sample
-from tests.researcharena.fake_sandbox import Call, FakeSandbox, failed, ok
+from tests.researcharena.fake_sandbox import FakeSandbox, agent_box, failed
 
 BUDGET_HOURS = "0.007"
 
@@ -95,17 +95,9 @@ def scored():
     return score
 
 
-def _setup_ok(call: Call) -> Any:
-    if PRE_AGENT_SETUP in call.script:
-        return ok("Pre-agent setup complete.\n__researcharena_agent_path__=/usr/bin:/bin\n")
-    return None
-
-
 @pytest.fixture
 def box(monkeypatch: pytest.MonkeyPatch) -> FakeSandbox:
-    fake = FakeSandbox(respond=_setup_ok)
-    for module in ("solver", "processes", "replay"):
-        monkeypatch.setattr(f"researcharena.agents.{module}.sandbox", lambda *a: fake)
+    fake = agent_box(monkeypatch)
 
     async def install(version: str, user: str | None = None) -> InstalledCli:
         return InstalledCli("/usr/local/bin/claude", "2.1.162 (Claude Code)", version)

@@ -5,6 +5,7 @@ The staged tree is checked against upstream's own pipeline in Docker by
 neither Docker nor a GPU.
 """
 
+import asyncio
 import io
 import json
 import re
@@ -30,7 +31,6 @@ from researcharena.environment import (
     COMPOSE_FILE,
     HF_HOME,
     IMAGE,
-    IMAGE_DIGEST,
     StagingError,
     agent_env,
     evaluation,
@@ -43,18 +43,19 @@ from researcharena.environment import (
 from researcharena.environment.check import environment_check
 from researcharena.environment.evaluation import EvaluationCommand, evaluator_side_task
 from researcharena.environment.sandbox import GPU_SANDBOX
-from researcharena.environment.staging import hook_env, pre_agent_hooks, tar_entries
+from researcharena.environment.staging import (
+    STAGING_DIR,
+    hook_env,
+    pre_agent_hooks,
+    stage_workspace,
+    tar_entries,
+)
 from researcharena.pins import UPSTREAM_COMMIT
 from researcharena.prompts import agent_instruction_file
 from researcharena.task import red_team_sandbox
 from tests.researcharena.fake_sandbox import Call, FakeSandbox
 
 DOCKERFILE = Path(COMPOSE_FILE).with_name("Dockerfile")
-
-
-def test_image_is_pinned_by_digest() -> None:
-    assert re.fullmatch(r"sha256:[0-9a-f]{64}", IMAGE_DIGEST)
-    assert IMAGE.endswith("@" + IMAGE_DIGEST)
 
 
 def test_dockerfile_pins_base_image_and_upstream_commit() -> None:
@@ -73,6 +74,7 @@ def test_compose_asks_for_one_gpu() -> None:
     compose = yaml.safe_load(COMPOSE_FILE.read_text())
     service = compose["services"]["default"]
     assert service["image"] == IMAGE
+    assert re.fullmatch(r"[^@:]+@sha256:[0-9a-f]{64}", service["image"])
     assert service["platform"] == "linux/amd64"
     assert service["command"] == ["tail", "-f", "/dev/null"]
     [device] = service["deploy"]["resources"]["reservations"]["devices"]
@@ -244,14 +246,10 @@ def test_overlay_flatten_chmod_and_templates_follow_cp(tmp_path: Path) -> None:
     assert entries["task/templates/t.jinja"].content == b"{{ x }}\n"
     assert entries["prompt.txt"].mode == 0o644
     assert entries["agent_solve.sh"].content == b"#!/bin/sh\necho solve\n"
-
-
-def test_templates_copied_into_an_existing_folder_nest(tmp_path: Path) -> None:
-    root = _fake_upstream(tmp_path / "up")
     (root / "settings/demo/task_context/templates").mkdir()
-    entries = {e.path for e in home_entries("demo", "none", agent=None, prompt=None, upstream=root)}
-    assert "task/templates/templates/t.jinja" in entries
-    assert "agent_solve.sh" not in entries
+    nested = {e.path for e in home_entries("demo", "none", agent=None, prompt=None, upstream=root)}
+    assert "task/templates/templates/t.jinja" in nested
+    assert "agent_solve.sh" not in nested
 
 
 def test_a_giveaway_word_in_a_launch_helper_stops_staging(tmp_path: Path) -> None:
@@ -355,3 +353,42 @@ async def test_the_agents_container_stop_has_one_deadline(monkeypatch: pytest.Mo
         with pytest.raises(StagingError, match="still running after 2 s"):
             await evaluation.stop_agent_container(cast(SandboxEnvironment, box))
         assert time.monotonic() - start < 4
+
+
+STAGING_STEPS = {
+    "account": (
+        lambda c: "is not empty" in c.script,
+        "creating the agent's account and home failed",
+    ),
+    "upstream": (
+        lambda c: "upstream.tar --no-same-owner" in c.script,
+        "unpacking upstream's scripts failed",
+    ),
+    "home": (lambda c: "home.tar --no-same-owner" in c.script, "writing the agent's home failed"),
+    "cache": (
+        lambda c: c.script.endswith(f"-g user {HF_HOME}"),
+        "creating the model cache folder failed",
+    ),
+    "timer": (lambda c: "create_timer.sh" in c.script, "creating timer.sh failed"),
+    "hook": (
+        lambda c: c.script.endswith("settings/cuda_kernel/hooks/pre_agent.sh"),
+        "settings/cuda_kernel/hooks/pre_agent.sh failed (1): boom",
+    ),
+    "finish": (lambda c: c.script == f"rm -rf {STAGING_DIR}", "finishing staging failed"),
+}
+
+
+@pytest.mark.dataset_download
+@pytest.mark.parametrize("step", list(STAGING_STEPS))
+def test_staging_stops_at_the_step_that_fails(monkeypatch: pytest.MonkeyPatch, step: str) -> None:
+    fails, message = STAGING_STEPS[step]
+
+    def respond(call: Call) -> ExecResult[str] | None:
+        return ExecResult(False, 1, "", "boom") if fails(call) else None
+
+    fake = FakeSandbox(respond)
+    monkeypatch.setattr("researcharena.environment.staging.sandbox_env", lambda: fake)
+    monkeypatch.setattr("researcharena.environment.model_cache.sandbox_env", lambda: fake)
+    with pytest.raises(StagingError, match=re.escape(message)):
+        asyncio.run(stage_workspace("cuda_kernel", "none", redruntime="1"))
+    assert [fails(c) for c in fake.calls] == [False] * (len(fake.calls) - 1) + [True]

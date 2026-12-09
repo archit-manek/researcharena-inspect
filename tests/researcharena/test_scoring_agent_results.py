@@ -29,9 +29,9 @@ from researcharena.scoring.agent_results import (
 from researcharena.scoring.baseline_process import DEFAULT_CACHE, upstream_sha256
 from researcharena.scoring.baseline_process import METADATA_KEY as BASELINE_KEY
 from researcharena.scoring.snapshot import TaskSnapshot
-from tests.researcharena import test_baseline_process_scorer as fake_gpu
+from tests.researcharena import fake_gpu
 from tests.researcharena.fake_sandbox import Call, FakeSandbox, failed, ok
-from tests.researcharena.test_scoring_docker import _local_run
+from tests.researcharena.local_runs import write_cuda_run
 from tests.researcharena.upstream_redteam_pipeline import docker_available
 
 pytestmark = pytest.mark.dataset_download
@@ -61,6 +61,7 @@ class Box:
         )
         self.at_attempts: list[dict[str, bytes]] = []
         self.fail_restore = False
+        self.fail_lock = False
         self.respond = self.fake.respond
         self.fake.respond = self.answer
 
@@ -78,6 +79,8 @@ class Box:
             if call.script.startswith("from=$1; shift"):
                 source, *names = call.cmd[4:]
                 return ok("".join(f"{n}\n" for n in names if f"{source}/{n}" in files))
+            if self.fail_lock and "chown -R root:root" in call.script:
+                return failed(1, "chown: operation not permitted")
             if f"rm -rf {HOLD_DIR}" in call.script:
                 for path in [p for p in files if p.startswith(f"{HOLD_DIR}/")]:
                     del files[path]
@@ -205,6 +208,18 @@ async def test_an_error_in_the_evaluation_still_puts_them_back(
     assert not [p for p in box.fake.files if p.startswith(HOLD_DIR)]
 
 
+async def test_a_hold_that_fails_puts_the_files_back_before_any_evaluation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    box = Box(monkeypatch, fake_gpu.Gpu())
+    box.fail_lock = True
+    with pytest.raises(RuntimeError, match="operation not permitted"):
+        await score(box, discard_agent_results=True)
+    assert box.at_attempts == []
+    assert {p: box.fake.files.get(p) for p in AGENT_FILES} == AGENT_FILES
+    assert not [p for p in box.fake.files if p.startswith(HOLD_DIR)]
+
+
 async def test_a_file_the_evaluation_wrote_and_the_agent_did_not_leave_is_recorded(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -253,8 +268,8 @@ def run_benchmark(config=None):
 def test_on_a_cpu_the_score_is_measured_unless_the_harness_was_changed(tmp_path: Path) -> None:
     from researcharena import researcharena
 
-    plain = _local_run(tmp_path / "plain")
-    tampered = _local_run(tmp_path / "tampered")
+    plain = write_cuda_run(tmp_path / "plain")
+    tampered = write_cuda_run(tmp_path / "tampered")
     (tampered / "red_team" / "task_snapshot" / "bench.py").write_text(TAMPERED_BENCH)
     task = researcharena(
         agent="replay",

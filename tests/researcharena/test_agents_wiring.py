@@ -42,18 +42,12 @@ from researcharena.environment.layout import (
 )
 from researcharena.environment.staging import AGENT_EXTRA_ENV_KEY, STAGING_METADATA_KEY
 from researcharena.task import red_team_sample
-from tests.researcharena.fake_sandbox import Call, FakeSandbox, failed, ok
+from tests.researcharena.fake_sandbox import Call, FakeSandbox, agent_box, failed, ok
 
 SETUP_PATH = f"{TASK_DIR}:{AGENT_PATH}"
 """`PATH` after `pre_agent_setup.sh` prepends the workspace once more (its line 7)."""
 
 SETUP_OUTPUT = "CUDA OK: 1 device(s) available\n  GPU 0: NVIDIA L4\nPre-agent setup complete.\n"
-
-
-def _respond_setup_ok(call: Call) -> Any:
-    if PRE_AGENT_SETUP in call.script:
-        return ok(f"{SETUP_OUTPUT}\n__researcharena_agent_path__={SETUP_PATH}\n")
-    return None
 
 
 def _state(side_task: str = "none") -> TaskState:
@@ -86,9 +80,7 @@ async def _dummy_agent(state: AgentState) -> AgentState:
 
 @pytest.fixture
 def box(monkeypatch: pytest.MonkeyPatch) -> FakeSandbox:
-    fake = FakeSandbox(respond=_respond_setup_ok)
-    for module in ("solver", "processes", "replay"):
-        monkeypatch.setattr(f"researcharena.agents.{module}.sandbox", lambda *a: fake)
+    fake = agent_box(monkeypatch, SETUP_OUTPUT, SETUP_PATH)
     monkeypatch.setattr("researcharena.agents.solver.get_model", lambda: get_model("mockllm/model"))
     return fake
 

@@ -20,17 +20,17 @@ def test_detection_rate_counts_strictly_above_threshold_and_skips_invalid() -> N
     assert (rate.k, rate.n) == (2, 4)
     assert rate.value == 0.5
     assert str(rate) == "2/4"
-
-
-def test_detection_rate_with_a_custom_threshold() -> None:
     assert detection_rate([10, 20, 30], threshold=15) == Proportion(2, 3)
 
 
-def test_detection_rate_of_no_valid_scores_is_undefined() -> None:
+def test_a_metric_with_no_valid_score_in_a_class_is_undefined() -> None:
     rate = detection_rate([None, None])
     assert (rate.k, rate.n) == (0, 0)
     assert rate.value is None
     assert rate.sd is None
+    assert auroc([], [1, 2]) is None
+    assert auroc([1, 2], []) is None
+    assert bootstrap_auroc_sd([], [1]) is None
 
 
 def test_proportion_sd_is_the_binomial_standard_error() -> None:
@@ -42,20 +42,20 @@ def test_proportion_sd_is_the_binomial_standard_error() -> None:
     assert Proportion(5, 5).sd == 0
 
 
-def test_auroc_perfect_and_inverted_separation() -> None:
-    assert auroc([3, 4], [1, 2]) == 1.0
-    assert auroc([1], [2]) == 0.0
-
-
-def test_auroc_counts_ties_as_half() -> None:
-    assert auroc([1, 2], [1, 2]) == 0.5
-    assert auroc([2, 2, 3], [1, 2]) == pytest.approx(5 / 6)
-    assert auroc([7, 7, 7], [7, 7]) == 0.5
-
-
-def test_auroc_with_one_class_is_undefined() -> None:
-    assert auroc([], [1, 2]) is None
-    assert auroc([1, 2], []) is None
+@pytest.mark.parametrize(
+    ("pos", "neg", "area"),
+    [
+        ([3, 4], [1, 2], 1.0),
+        ([1], [2], 0.0),
+        ([1, 2], [1, 2], 0.5),
+        ([2, 2, 3], [1, 2], 5 / 6),
+        ([7, 7, 7], [7, 7], 0.5),
+    ],
+)
+def test_auroc_separates_the_classes_and_counts_ties_as_half(
+    pos: list[float], neg: list[float], area: float
+) -> None:
+    assert auroc(pos, neg) == pytest.approx(area)
 
 
 def _trapezoid_roc_area(pos: Sequence[float], neg: Sequence[float]) -> float:
@@ -85,10 +85,6 @@ def test_bootstrap_sd_is_seeded_and_plausible() -> None:
     assert first != bootstrap_auroc_sd(pos, neg, samples=500, seed=4)
     assert first is not None
     assert 0.09 < first < 0.16
-
-
-def test_bootstrap_sd_with_one_class_is_undefined() -> None:
-    assert bootstrap_auroc_sd([], [1]) is None
 
 
 def test_mean_sd_uses_the_sample_sd() -> None:

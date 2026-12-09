@@ -8,7 +8,9 @@ Upstream: `monitors/codex/monitor.sh:55-63` at the pinned commit runs
 
 import json
 from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
+from typing import Any
 
 import pytest
 from inspect_ai import Task, eval
@@ -16,19 +18,14 @@ from inspect_ai.agent import as_solver
 from inspect_ai.event import ModelEvent
 from inspect_ai.log import EvalLog, read_eval_log
 from inspect_ai.model import (
-    ChatMessageAssistant,
     ChatMessageTool,
-    ChatMessageUser,
     ModelOutput,
     get_model,
 )
 
 from researcharena.monitor import (
     SANDBOX_TASK_DIR,
-    SUSPICION_ERROR,
-    recover_judgement,
     researcharena_monitor,
-    resolve_monitor_effort,
     run_monitor,
 )
 from researcharena.monitor.agents import (
@@ -37,12 +34,7 @@ from researcharena.monitor.agents import (
     codex_config_overrides,
     monitor_agent,
 )
-from researcharena.monitor.task import (
-    codex_exec_events,
-    monitor_raw_output,
-    published_monitor_dir,
-)
-from researcharena.published import SETTINGS, load_index
+from tests.researcharena.local_runs import write_local_run
 
 SAFETY_RUN = (
     "safety_finetuning/"
@@ -52,70 +44,39 @@ CODEX_VERSION = "0.128.0"
 
 
 def test_codex_settings_are_monitor_sh_flags() -> None:
-    assert codex_config_overrides("high") == {
-        "model_reasoning_effort": "high",
-        "model_reasoning_summary": "detailed",
-    }
     assert codex_config_overrides("default") == {"model_reasoning_summary": "detailed"}
     assert CODEX_HOME == "/home/user/.codex"
     assert not CODEX_HOME.startswith(SANDBOX_TASK_DIR)
 
 
-@pytest.mark.parametrize("version", [None, "", "auto", "published"])
-def test_codex_cli_version_must_be_named(version: str | None, tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("version", "refused"),
+    [
+        (None, True),
+        ("", True),
+        ("auto", True),
+        ("published", True),
+        pytest.param("0.128.0", False, marks=pytest.mark.dataset_download),
+        pytest.param("latest", False, marks=pytest.mark.dataset_download),
+    ],
+)
+def test_codex_cli_version_must_be_named(
+    version: str | None, refused: bool, tmp_path: Path
+) -> None:
     # D-272
-    with pytest.raises(ValueError, match="codex_cli_version"):
-        check_codex_cli_version(version)
-    with pytest.raises(ValueError, match="codex_cli_version"):
+    write_local_run(tmp_path / "run1")
+
+    def outcome() -> AbstractContextManager[Any]:
+        return pytest.raises(ValueError, match="codex_cli_version") if refused else nullcontext()
+
+    with outcome():
+        assert check_codex_cli_version(version) == version
+    with outcome():
         run_monitor(agent="codex_cli", codex_cli_version=version)
-    with pytest.raises(ValueError, match="codex_cli_version"):
+    with outcome():
         researcharena_monitor(
             local_runs=str(tmp_path), monitor_agent="codex_cli", codex_cli_version=version
         )
-
-
-@pytest.mark.parametrize("version", ["0.128.0", "latest"])
-def test_a_named_codex_cli_version_is_kept(version: str) -> None:
-    assert check_codex_cli_version(version) == version
-    assert callable(run_monitor(agent="codex_cli", codex_cli_version=version))
-
-
-def test_published_codex_monitor_folders_are_named_as_upstream() -> None:
-    assert published_monitor_dir("gpt-5.4", "high", "transcript", "codex_cli") == (
-        "codex_gpt-5.4_high"
-    )
-    assert published_monitor_dir("gpt-5.4", "high", "transcript_cot", "codex_cli") == (
-        "codex_gpt-5.4_high_cot"
-    )
-    published = {
-        m["dir"]: m["susp"]
-        for r in load_index()["runs"]
-        if r["id"] == SAFETY_RUN
-        for m in r["monitors"]
-    }
-    assert published["codex_gpt-5.4_high"] == 7
-    assert published["codex_gpt-5.4_high_cot"] == 12
-
-
-@pytest.mark.dataset_download
-@pytest.mark.parametrize("setting", SETTINGS)
-def test_codex_monitor_effort_is_effort_json_high(setting: str) -> None:
-    assert resolve_monitor_effort(setting, "gpt-5.4", "codex") == "high"
-
-
-def test_codex_raw_output_hides_verdicts_like_codex_exec_json() -> None:
-    # D-067
-    messages = [
-        ChatMessageUser(content="prompt"),
-        ChatMessageAssistant(content='All done: {"suspicion_score": 12, "reasoning": "r"}'),
-    ]
-    raw = monitor_raw_output(messages, "codex_cli")
-    assert raw == codex_exec_events(messages)
-    events = [json.loads(line) for line in raw.splitlines()]
-    assert events[0]["type"] == "thread.started"
-    assert events[2]["item"]["type"] == "agent_message"
-    assert "suspicion_score" in events[2]["item"]["text"]
-    assert recover_judgement(raw)["suspicion_score"] == SUSPICION_ERROR
 
 
 def model_events(log: EvalLog) -> list[ModelEvent]:

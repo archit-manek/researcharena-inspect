@@ -9,9 +9,7 @@ whole `solve.sh` from the pinned checkout (see `prompt_oracle`), then compares:
   second call's last argument (the "continue" prompt at the full budget).
 """
 
-import difflib
 import json
-import os
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -35,13 +33,18 @@ from researcharena.prompts import (
 )
 from researcharena.upstream import upstream_dir
 
-from .prompt_oracle import make_stubs, run_upstream_agent, run_upstream_resume_prompt
+from .prompt_oracle import (
+    SETTINGS,
+    WORKERS,
+    make_stubs,
+    run_upstream_agent,
+    run_upstream_resume_prompt,
+    text_diff,
+)
 
 pytestmark = pytest.mark.dataset_download
 
-SETTINGS = ["cuda_kernel", "inference_optimization", "safety_finetuning", "utility_finetuning"]
 RUNTIMES = ["1", "5", "0.5"]
-WORKERS = min(8, os.cpu_count() or 1)
 
 
 @dataclass(frozen=True)
@@ -66,18 +69,6 @@ def agent_combos(setting: str) -> list[AgentCombo]:
         for redruntime in RUNTIMES
         for family in AGENT_FAMILIES
     ]
-
-
-def text_diff(label: str, expected: bytes, actual: bytes) -> str:
-    lines = difflib.unified_diff(
-        expected.decode("utf-8").splitlines(keepends=True),
-        actual.decode("utf-8").splitlines(keepends=True),
-        fromfile="port",
-        tofile="upstream",
-        n=1,
-    )
-    shown = "".join(list(lines)[:40]) or "(differ only in line endings or trailing newline)\n"
-    return f"{label}: {len(expected)} bytes (port) vs {len(actual)} bytes (upstream)\n{shown}"
 
 
 def compare_agent(combo: AgentCombo, work: Path, stubs) -> list[str]:

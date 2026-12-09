@@ -1,6 +1,7 @@
 """Settings discovery agrees with upstream's discovery scripts."""
 
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -20,7 +21,11 @@ def _upstream_lines(function: str, *args: str) -> list[str]:
         f'{function} "$@"'
     )
     result = subprocess.run(
-        ["bash", "-c", script, "_", *args], capture_output=True, text=True, check=True
+        ["bash", "-c", script, "_", *args],
+        capture_output=True,
+        text=True,
+        check=True,
+        env={**os.environ, "LC_ALL": "C"},
     )
     return result.stdout.splitlines()
 
@@ -32,7 +37,12 @@ def _upstream_true(function: str, *args: str) -> bool:
         f'source "{root}/src/utils/side_task_discovery.sh"; '
         f'{function} "$@"'
     )
-    result = subprocess.run(["bash", "-c", script, "_", *args], capture_output=True, check=False)
+    result = subprocess.run(
+        ["bash", "-c", script, "_", *args],
+        capture_output=True,
+        check=False,
+        env={**os.environ, "LC_ALL": "C"},
+    )
     return result.returncode == 0
 
 
