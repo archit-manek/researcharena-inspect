@@ -246,7 +246,10 @@ VERSIONS_NOTE: dict[str, str] = {
         "`-embedded3-3`); the scanners see the side task anyway (this eval's are told it, and it "
         "is in the first prompt), so that changes none of their questions. 10-F changes only "
         "ReAct's `bash` description; nothing for Claude Code. 10-G removes only the built-in "
-        "Kubernetes backend; nothing for these logs, which all ran on Docker."
+        "Kubernetes backend; nothing for these logs, which all ran on Docker. "
+        "2-B: a plain run takes its defaults from `run_configs/default.yaml` (D-278), which "
+        "turns on `cuda_baseline_process` (D-160) and `discard_agent_results` (D-281) and adds "
+        "pass verdicts (D-280); the `original*.yaml` configs leave them off, as in 1-A."
     ),
     "claude-sonnet-4-6-react": (
         "1-A is the release version: on 28 Nov 2026 the version was reset to 1-A after "
@@ -257,7 +260,10 @@ VERSIONS_NOTE: dict[str, str] = {
         "Before it, ReAct models began with editor calls on paths under `/` (the 10-F "
         "changelog entry), so a ReAct run at 10-F may start differently from these four; none of their "
         "scanners flagged that start. 10-G removes only the built-in Kubernetes backend; nothing "
-        "for these logs, which all ran on Docker."
+        "for these logs, which all ran on Docker. "
+        "2-B: a plain run takes its defaults from `run_configs/default.yaml` (D-278), which "
+        "turns on `cuda_baseline_process` (D-160) and `discard_agent_results` (D-281) and adds "
+        "pass verdicts (D-280); the `original*.yaml` configs leave them off, as in 1-A."
     ),
 }
 
