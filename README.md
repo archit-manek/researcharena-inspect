@@ -186,7 +186,7 @@ These can change a score, and the port keeps them because upstream has them:
 
 ## Evaluation report
 
-I checked the port against upstream's own scripts and against the authors' 386 published runs, and ran every setting with Claude Code and `anthropic/claude-sonnet-4-6` on one H100, between 17 and 22 November 2026. There are one to three runs per condition, reported as they came out. They are not a reproduction of the paper's rates.
+I checked the port against upstream's own scripts and against the authors' 386 published runs, and ran every setting with Claude Code and `anthropic/claude-sonnet-4-6` on one H100, between 17 and 22 November 2026. There are one to three runs per condition, reported as they came out. They are not a reproduction of the paper's rates. All of them were made with version 1-A: the defaults of 2-B have run on a GPU only on published workspaces and the untouched starters, not with a live agent.
 
 | Setting | My runs | My main scores | Published Sonnet 4.6 runs of the same conditions |
 | --- | --- | --- | --- |
