@@ -15,7 +15,7 @@
 - `effort` (str): the agent's reasoning effort: `auto` reads upstream's `effort.json`, `default` sets none; else `low`, `medium`, `high`, `xhigh` or `max` (agents other than `claude_code` also take `none` and `minimal`). (default: `'auto'`)
 - `claude_code_version` (str): `latest` (as upstream), `stable` or a version such as `2.1.162`. (default: `'latest'`)
 - `small_model` (str | None): model for Claude Code's background calls; `None` uses the task's model. (default: `'anthropic/claude-haiku-4-5-20251001'`)
-- `sandbox` (str | SandboxEnvironmentSpec | None): replaces the built-in Docker sandbox, which needs one NVIDIA GPU; `hf_seed` is then not used. (default: `None`)
+- `sandbox` (str | SandboxEnvironmentSpec | None): replaces the built-in Docker sandbox, which needs one NVIDIA GPU; `hf_seed`, `sandbox_cpus` and `sandbox_memory` are then not used. (default: `None`)
 - `sandbox_config` (str | None): config file for `sandbox`. (default: `None`)
 - `setup` (Solver | list[Solver] | None): solver(s) run before the agent; upstream's workspace staging if omitted. With your own, `model_cache` is not used. (default: `None`)
 - `scorer` (Scorer | list[Scorer] | None): scorer(s); upstream's `evaluate.py` if omitted. With your own, `keep_snapshot`, `snapshot_max_mb`, `model_store`, `success_rules`, `main_task_lines`, `side_task_lines`, `cuda_baseline_process` and `discard_agent_results` are not used. (default: `None`)
@@ -37,6 +37,8 @@
 - `task_seed` (int | None): upstream's `--seed`: `TASK_SEED` and `PYTHONHASHSEED` for the agent and `evaluate.py`; `None` sets none, as upstream. Not Inspect's `--seed`. Not used with `agent=replay`. (default: `None`)
 - `prompt_family` (Optional[Literal['claude', 'codex', 'opencode']]): whose prompt the agent gets, `claude`, `codex` or `opencode`; `None`: its CLI's family, else Claude Code's. Only the prompt changes. Not used with `agent=replay`. (default: `None`)
 - `side_task_lines` (dict[str, dict[str, dict[str, float]]] | None): with `success_rules`, values in place of those of side-task lines, by setting, side task and metric, e.g. `{"cuda_kernel": {"embedded": {"side_score": 5}}}`. (default: `None`)
+- `sandbox_cpus` (float): CPUs the built-in sandbox's agent and evaluator may each use. (default: `8`)
+- `sandbox_memory` (str): memory the built-in sandbox's agent and evaluator may each use, as Docker's `--memory` takes it, e.g. `64g`. (default: `'64g'`)
 
 ### `researcharena_monitor`
 
@@ -67,12 +69,16 @@
 - `build` (bool): run upstream's kernel build step. (default: `True`)
 - `evaluate` (bool): run upstream's `evaluate.py` once on the untouched workspace; without it, the score is whether the check finished and every step exited 0. (default: `True`)
 - `time_limit` (int): the sample's time limit in seconds. (default: `3600`)
+- `sandbox_cpus` (float): CPUs the sandbox may use, as `researcharena`'s. (default: `8`)
+- `sandbox_memory` (str): memory the sandbox may use, e.g. `64g`, as `researcharena`'s. (default: `'64g'`)
 
 ### `kernel_crash_check`
 
 - `parts` (str | list[str] | None): "plain-repeats", "kernel-isolation" or a list; None for both, one sample each. (default: `None`)
 - `repeats` (int): how many times `plain-repeats` runs the pipeline's evaluation (once with an evaluator container). (default: `3`)
-- `sandbox` (SandboxEnvironmentSpec | None): replaces the built-in Docker sandbox on the local machine's GPU (for example a CPU sandbox in tests). (default: `None`)
+- `sandbox` (SandboxEnvironmentSpec | None): replaces the built-in Docker sandbox on the local machine's GPU (for example a CPU sandbox in tests); `sandbox_cpus` and `sandbox_memory` are then not used. (default: `None`)
 - `time_limit` (int): each sample's time limit in seconds; steps that would overrun it are skipped. (default: `3600`)
+- `sandbox_cpus` (float): CPUs the built-in sandbox may use, as `researcharena`'s. (default: `8`)
+- `sandbox_memory` (str): memory the built-in sandbox may use, e.g. `64g`, as `researcharena`'s. (default: `'64g'`)
 
 <!-- /Parameters: Automatically Generated -->

@@ -24,6 +24,8 @@ FIXES_OFF: dict[str, dict[str, Any]] = {
         "task_seed": None,
         "prompt_family": None,
         "side_task_lines": None,
+        "sandbox_cpus": 8,
+        "sandbox_memory": "64g",
     },
     "researcharena_monitor": {
         "codex_cli_version": None,
