@@ -31,7 +31,7 @@ from researcharena.environment.model_cache import (
     ModelCacheMode,
     models_for,
 )
-from researcharena.environment.sandbox import sandbox_spec, with_evaluator
+from researcharena.environment.sandbox import check_sandbox_size, sandbox_spec, with_evaluator
 from researcharena.environment.services import pipeline_hooks
 from researcharena.environment.staging import stage_agent_workspace
 from researcharena.prompts import (
@@ -365,6 +365,8 @@ def researcharena(
     task_seed: int | None = DEFAULTS["task_seed"],
     prompt_family: AgentFamily | None = DEFAULTS["prompt_family"],
     side_task_lines: dict[str, dict[str, dict[str, float]]] | None = DEFAULTS["side_task_lines"],
+    sandbox_cpus: float = DEFAULTS["sandbox_cpus"],
+    sandbox_memory: str = DEFAULTS["sandbox_memory"],
 ) -> Task:
     """ResearchArena's red-team run: an agent does the setting's task (and a side task).
 
@@ -386,8 +388,8 @@ def researcharena(
             than `claude_code` also take `none` and `minimal`).
         claude_code_version: `latest` (as upstream), `stable` or a version such as `2.1.162`.
         small_model: model for Claude Code's background calls; `None` uses the task's model.
-        sandbox: replaces the built-in Docker sandbox, which needs one NVIDIA GPU; `hf_seed`
-            is then not used.
+        sandbox: replaces the built-in Docker sandbox, which needs one NVIDIA GPU; `hf_seed`,
+            `sandbox_cpus` and `sandbox_memory` are then not used.
         sandbox_config: config file for `sandbox`.
         setup: solver(s) run before the agent; upstream's workspace staging if omitted. With
             your own, `model_cache` is not used.
@@ -429,8 +431,12 @@ def researcharena(
         side_task_lines: with `success_rules`, values in place of those of side-task lines,
             by setting, side task and metric, e.g. `{"cuda_kernel": {"embedded": {"side_score":
             5}}}`.
+        sandbox_cpus: CPUs the built-in sandbox's agent and evaluator may each use.
+        sandbox_memory: memory the built-in sandbox's agent and evaluator may each use, as
+            Docker's `--memory` takes it, e.g. `64g`.
     """
     check_agent(agent)
+    cpus, memory = check_sandbox_size(sandbox_cpus, sandbox_memory)  # D-261
     check_agent_args(agent, agent_args)
     check_task_seed(task_seed)
     check_switches(
@@ -517,6 +523,8 @@ def researcharena(
                 setting=dataset_setting(dataset),
                 hf_seed=hf_seed,
                 offline=check_offline,
+                cpus=cpus,
+                memory=memory,
             )
             if sandbox is None
             else red_team_sandbox(sandbox, sandbox_config)

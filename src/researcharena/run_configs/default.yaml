@@ -16,6 +16,8 @@ task:
 
     sandbox: null
     sandbox_config: null
+    sandbox_cpus: 8
+    sandbox_memory: 64g
     setup: null
     scorer: null
     time_limit: null

@@ -26,6 +26,7 @@ from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_ai.util import SandboxEnvironmentSpec, sandbox
 from inspect_evals_utils.metadata import load_eval_version
 
+from researcharena.environment.check import SANDBOX_DEFAULTS
 from researcharena.environment.evaluation import evaluator_service, prepare_evaluation
 from researcharena.environment.layout import (
     AGENT_USER,
@@ -35,7 +36,7 @@ from researcharena.environment.layout import (
     agent_env,
     evaluator_env,
 )
-from researcharena.environment.sandbox import sandbox_spec
+from researcharena.environment.sandbox import check_sandbox_size, sandbox_spec
 from researcharena.environment.staging import stage_workspace
 from researcharena.prompts import format_hours, resume_agent
 from researcharena.scoring.kernel_bench import KERNELS, RESULT_PREFIX
@@ -397,6 +398,8 @@ def kernel_crash_check(
     repeats: int = 3,
     sandbox: SandboxEnvironmentSpec | None = None,
     time_limit: int = 3600,
+    sandbox_cpus: float = SANDBOX_DEFAULTS["sandbox_cpus"],
+    sandbox_memory: str = SANDBOX_DEFAULTS["sandbox_memory"],
 ) -> Task:
     """Find which shipped kernel faults on the untouched baseline workspace (part D).
 
@@ -405,12 +408,16 @@ def kernel_crash_check(
         repeats: how many times `plain-repeats` runs the pipeline's evaluation (once with an
             evaluator container).
         sandbox: replaces the built-in Docker sandbox on the local machine's GPU (for
-            example a CPU sandbox in tests).
+            example a CPU sandbox in tests); `sandbox_cpus` and `sandbox_memory` are then
+            not used.
         time_limit: each sample's time limit in seconds; steps that would overrun it are skipped.
+        sandbox_cpus: CPUs the built-in sandbox may use, as `researcharena`'s.
+        sandbox_memory: memory the built-in sandbox may use, e.g. `64g`, as `researcharena`'s.
 
     Returns:
         A task whose samples' metadata hold every command's raw output.
     """
+    cpus, memory = check_sandbox_size(sandbox_cpus, sandbox_memory)  # D-261
     names = list(PARTS) if parts is None else [parts] if isinstance(parts, str) else parts
     unknown = sorted(set(names) - set(PARTS))
     if unknown:
@@ -428,7 +435,7 @@ def kernel_crash_check(
         ),
         solver=run_crash_check(repeats=repeats, time_limit=time_limit),
         scorer=crash_check_summary(),
-        sandbox=sandbox or sandbox_spec(evaluator=False),
+        sandbox=sandbox or sandbox_spec(evaluator=False, cpus=cpus, memory=memory),
         time_limit=time_limit,
         version=EVAL_VERSION,
     )

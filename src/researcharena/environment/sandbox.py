@@ -2,7 +2,8 @@
 
 Upstream asks its cluster for one H100, 8 CPUs and 64 GB (`run.sub`) or 256 GB
 (`run_redteam.sub`), and runs the agent with `apptainer exec --nv` and an open network (D-029).
-`compose.yaml` keeps one GPU, 8 CPUs, 64 GB and the open network (D-261). `PROVISIONED_SETTINGS`,
+`compose.yaml` keeps one GPU, 8 CPUs, 64 GB and the open network (D-261); the tasks'
+`sandbox_cpus` and `sandbox_memory` change the CPUs and memory (`with_size`). `PROVISIONED_SETTINGS`,
 whose servers or scorers run vLLM and whose agents may train with PyTorch data loaders, get
 `vllm_compose` (D-130, D-132). A custom `sandbox` with no `evaluator` service scores in the
 agent's container instead (D-093).
@@ -11,6 +12,8 @@ D-282: the sandbox's type is `GPU_SANDBOX`, Inspect's Docker sandbox with one sa
 by default, so that samples take the machine's one GPU in turn whatever `--max-samples` is.
 """
 
+import math
+import re
 from pathlib import Path
 from typing import Final
 
@@ -60,6 +63,60 @@ Docker default; the size they had is not known."""
 
 def _load_compose() -> ComposeConfig:
     return ComposeConfig.model_validate(yaml.safe_load(COMPOSE_FILE.read_text(encoding="utf-8")))
+
+
+DOCKER_MEMORY: Final = re.compile(r"[1-9][0-9]*[bkmg]?", re.IGNORECASE)
+"""A size as Docker's `--memory` takes it: a positive integer and an optional unit."""
+
+DOCKER_MEMORY_MINIMUM: Final = 6 * 1024 * 1024
+"""Docker refuses a memory limit below `6m`."""
+
+_UNIT_BYTES: Final = {"": 1, "b": 1, "k": 1024, "m": 1024**2, "g": 1024**3}
+
+
+def check_sandbox_size(cpus: object, memory: object) -> tuple[float, str]:
+    """Refuse a CPU or memory limit Docker could not take; return them as the compose takes them.
+
+    Not checked against the host: Docker does that when the sandbox starts.
+
+    Raises:
+        ValueError: `cpus` is not a number above 0 (or a string of one), or `memory` is not a
+            size of at least `6m` in Docker's form, such as `64g`; the message names the
+            parameter.
+    """
+    number: float | None = None
+    if isinstance(cpus, int | float) and not isinstance(cpus, bool):
+        number = float(cpus)
+    elif isinstance(cpus, str):
+        try:
+            number = float(cpus)
+        except ValueError:
+            number = None
+    if number is None or not math.isfinite(number) or number <= 0:
+        raise ValueError(f"sandbox_cpus must be a number above 0, such as 8, got {cpus!r}")
+    size = str(memory) if isinstance(memory, int) and not isinstance(memory, bool) else memory
+    if not isinstance(size, str) or not DOCKER_MEMORY.fullmatch(size):
+        raise ValueError(
+            "sandbox_memory must be a Docker memory size, a positive whole number with an "
+            f"optional unit b, k, m or g, such as 64g, got {memory!r}"
+        )
+    digits = size.rstrip("bkmgBKMG")
+    if int(digits) * _UNIT_BYTES[size[len(digits) :].lower()] < DOCKER_MEMORY_MINIMUM:
+        raise ValueError(f"sandbox_memory must be at least 6m, Docker's minimum, got {memory!r}")
+    return number, size
+
+
+def with_size(config: ComposeConfig, cpus: float | None, memory: str | None) -> ComposeConfig:
+    """`config` with the default service's CPU and memory limits, where given (D-261).
+
+    The evaluator's service copies them (`with_evaluator`).
+    """
+    service = config.services["default"]
+    if cpus is not None:
+        service.cpus = cpus
+    if memory is not None:
+        service.mem_limit = memory
+    return config
 
 
 def vllm_compose(hf_seed: str | None = None) -> ComposeConfig:
@@ -149,6 +206,8 @@ def sandbox_spec(
     hf_seed: str | None = None,
     offline: bool = False,
     evaluator: bool = True,
+    cpus: float | None = None,
+    memory: str | None = None,
 ) -> SandboxEnvironmentSpec:
     """The Inspect sandbox for the agent: Docker on the local machine's GPU.
 
@@ -159,13 +218,16 @@ def sandbox_spec(
         offline: no network, for scorer checks with no agent (D-185).
         evaluator: add the evaluator's service (D-093). False for the diagnostic tasks, which
             run `evaluate.py` with no agent in one container.
+        cpus: the agent's and evaluator's CPU limit; `None` keeps `compose.yaml`'s (D-261).
+        memory: their memory limit, such as `64g`; `None` keeps `compose.yaml`'s (D-261).
     """
     hooks = setting is not None and setting_has_hooks(setting)
     if setting in PROVISIONED_SETTINGS or hf_seed is not None:
         config = vllm_compose(hf_seed)
-    elif hooks or offline or evaluator:
-        config = _load_compose()
     else:
+        config = _load_compose()
+    config = with_size(config, cpus, memory)  # D-261
+    if not (hooks or offline or evaluator or config != _load_compose()):
         return SandboxEnvironmentSpec(GPU_SANDBOX, str(COMPOSE_FILE))
     if evaluator:
         config = with_evaluator(config)  # D-093

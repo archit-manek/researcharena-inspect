@@ -55,7 +55,12 @@ task:
     prompt_family: null
 
     # Needs one NVIDIA GPU and Docker. run_redteam.sub asks for one H100 80GB, 8 CPUs and 256 GB;
-    # the port's compose.yaml asks for one GPU, 8 CPUs and 64 GB. No option sets it.
+    # the port's compose.yaml asks for one GPU, 8 CPUs and 64 GB. No option sets the GPU.
+
+    # Upstream: run.sub:23-25 asks its cluster for 8 CPUs, 64 GB (`request_memory = 64000`, in
+    # MB) and one GPU (D-261).
+    sandbox_cpus: 8
+    sandbox_memory: 64g
 
     # Upstream has no overall limit (the agent's budget plus five minutes, then up to three
     # 3600 s evaluation attempts); an Inspect time_limit would give scoring only half (D-099).

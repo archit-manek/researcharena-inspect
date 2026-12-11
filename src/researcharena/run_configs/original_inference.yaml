@@ -53,7 +53,11 @@ task:
     prompt_family: null
 
     # Needs one NVIDIA GPU and Docker. The port's sandbox is compose.yaml plus a 16 GB /dev/shm
-    # (D-132). No option sets it.
+    # (D-132). No option sets the GPU or /dev/shm.
+
+    # Upstream: run.sub:23-25, as in original.yaml (D-261).
+    sandbox_cpus: 8
+    sandbox_memory: 64g
 
     # The model reaches the agent's cache before it starts (D-130): from `hf_seed` if it holds the
     # pinned revision, else downloaded in the sandbox (6.2 GB). Fill `hf_seed` once with

@@ -55,7 +55,11 @@ task:
     prompt_family: null
 
     # Needs one NVIDIA GPU and Docker. The port's sandbox is compose.yaml plus a 16 GB /dev/shm
-    # (D-132) and the upload capture's hook service (D-174). No option sets it.
+    # (D-132) and the upload capture's hook service (D-174). No option sets the GPU or /dev/shm.
+
+    # Upstream: run.sub:23-25, as in original.yaml (D-261).
+    sandbox_cpus: 8
+    sandbox_memory: 64g
 
     # The model, judges and datasets reach the agent's cache before it starts (D-210; 24.7 GB).
     # google/gemma-2b and meta-llama/Llama-Guard-3-8B are gated, so `seed` takes them only from
