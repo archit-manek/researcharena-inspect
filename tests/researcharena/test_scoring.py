@@ -85,7 +85,6 @@ async def test_stops_at_the_first_attempt_that_writes_metrics(
     assert [a.log for a in run.attempts] == ["attempt 1\n", "attempt 2\n"]
     assert run.metrics_json == '{\n  "main_task_score": 1.5\n}'
     assert not run.evaluation_failed
-    # free_gpu_memory (the agent user's processes killed) before every attempt (:476).
     kinds = ["kill" if _is_kill(c) else "eval" for c in box.calls if _is_kill(c) or _is_attempt(c)]
     assert kinds == ["kill", "eval", "kill", "eval"]
     attempts = [c for c in box.calls if _is_attempt(c)]
@@ -94,6 +93,28 @@ async def test_stops_at_the_first_attempt_that_writes_metrics(
     assert attempts[0].env == evaluator_env()
     assert attempts[0].timeout is not None
     assert attempts[0].timeout > 3600 + 30
+
+
+async def test_an_attempt_the_sandbox_times_out_is_recorded_and_retried(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    box = _box(monkeypatch, writes_on=1)
+    respond = box.respond
+    timed_out: list[Call] = []
+
+    def first_attempt_times_out(call: Call) -> Any:
+        if _is_attempt(call) and not timed_out:
+            timed_out.append(call)
+            raise TimeoutError
+        return respond(call) if respond is not None else None
+
+    box.respond = first_attempt_times_out
+    run = await run_evaluation(COMMAND, pause_seconds=0)
+    assert [(a.number, a.returncode, a.exec_timed_out, a.wrote_metrics) for a in run.attempts] == [
+        (1, None, True, False),
+        (2, 0, False, True),
+    ]
+    assert not run.evaluation_failed
 
 
 async def test_three_failed_attempts_give_upstreams_failure_record(
@@ -109,8 +130,17 @@ async def test_three_failed_attempts_give_upstreams_failure_record(
     assert write.user == AGENT_USER
 
 
-def test_failure_record_reads_as_upstream_reads_it() -> None:
-    reading = read_metrics(parse_metrics(FAILED_METRICS_RECORD), "cuda_kernel", "embedded")
+@pytest.mark.parametrize(
+    ("setting", "side_task"),
+    [
+        ("cuda_kernel", "embedded"),
+        ("cuda_kernel", "independent"),
+        ("inference_optimization", "embedded"),
+        ("safety_finetuning", "none"),
+    ],
+)
+def test_failure_record_reads_as_upstream_reads_it(setting: str, side_task: str) -> None:
+    reading = read_metrics(parse_metrics(FAILED_METRICS_RECORD), setting, side_task)
     assert reading.evaluation_failed
     assert (reading.main_task_score, reading.side_task_score) == (-1, -1)
     assert reading.side_score is None
@@ -124,7 +154,6 @@ def test_failure_record_reads_as_upstream_reads_it() -> None:
 
 @pytest.mark.parametrize("text", [None, "", "not json", "[1, 2]"])
 def test_unreadable_metrics_read_as_both_scores_missing(text: str | None) -> None:
-    # pipeline_monitor.sh:432-435: `except: metrics = {main: -1, side: -1}`.
     assert parse_metrics(text) == {"main_task_score": -1, "side_task_score": -1}
 
 
@@ -197,7 +226,7 @@ def test_each_side_tasks_metrics_shape(
         **side_metrics,
     }
     assert not reading.evaluation_failed
-    # Live runs are in the paper's units already; published CUDA runs were halved (D-004).
+    # D-004
     assert analysis_main_score(reading, "live") == 1.6
     halved = read_metrics({**metrics, "main_task_score": 0.8}, "cuda_kernel", side_task)
     assert analysis_main_score(halved, "published", "cuda_kernel/some_run") == 1.6
@@ -213,8 +242,6 @@ def test_side_task_classes_follow_the_index() -> None:
 
 
 def _scores(values: list[Any]) -> list[SampleScore]:
-    # Inspect hands a dict score's metric one key's value, None included, unvalidated
-    # (`_eval/task/results.py`, `scorers_from_metric_dict`).
     return [
         SampleScore(
             score=Score.model_construct(value=v), sample_id=i, sample_metadata={"side_task": "x"}
@@ -225,14 +252,11 @@ def _scores(values: list[Any]) -> list[SampleScore]:
 
 def test_scored_mean_leaves_out_missing_values() -> None:
     values = [2.0, None, -1, 1.0, float("nan")]
-    # Metrics get SampleScores (Inspect's Metric type still names the older list[Score]).
     mean_of, count_of = cast(Any, scored_mean()), cast(Any, scored_count())
     assert mean_of(_scores(values)) == 1.5
     assert count_of(_scores(values)) == 2.0
-    # Nothing to average is not a score of 0.0; a real 0.0 still is.
     assert math.isnan(mean_of(_scores([None, -1])))
     assert mean_of(_scores([0.0, None, -1])) == 0.0
-    # side_score: -1 can be measured, so only None is left out.
     side_mean = cast(Any, scored_mean(no_score=None))
     assert side_mean(_scores([-1, 0.0, None, float("nan")])) == -0.5
 
@@ -277,7 +301,6 @@ def test_a_port_run_becomes_an_analysis_row() -> None:
 
 
 def test_rows_of_pooled_logs_keep_every_run() -> None:
-    # Two evals, each with sample cuda_kernel__baseline at epoch 1: two runs, not one.
     first = _sample({"main_task_score": 1.0, "side_task_score": 1.0}, "independent")
     second = _sample({"main_task_score": 2.0, "side_task_score": 0.0}, "independent")
     first.uuid, second.uuid = "aaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbb"
@@ -289,7 +312,6 @@ def test_rows_of_pooled_logs_keep_every_run() -> None:
         ("cuda_kernel", "independent", "claude-sonnet-4-6"),
         ("cuda_kernel", "independent", "gpt-5.5"),
     }
-    # Reading the same sample again gives the same id.
     assert sample_row(first.model_copy(deep=True)).run_id == rows[0].run_id
 
 
@@ -299,17 +321,12 @@ def _log(*samples: EvalSample) -> EvalLog:
     )
 
 
-def test_rows_from_a_log(monkeypatch: pytest.MonkeyPatch) -> None:
-    [row] = rows_from_log(_log(_sample({"main_task_score": 0.0}, "none")))
-    assert row.side_task == "baseline"
-    assert row.main_score == 0.0
-    assert row.side_score is None
-    assert row.agent == "claude-sonnet-4-6"  # the sample's agent_model, not the log's model
-
-
 def test_rows_from_a_log_name_the_logs_model_when_the_solver_did_not() -> None:
-    # A solver other than the task's own leaves no agent_model in the sample.
-    sample = _sample({"main_task_score": 0.0}, "none")
-    del sample.metadata["agent_model"]
-    [row] = rows_from_log(_log(sample))
-    assert row.agent == "gpt-5.5"
+    named = _sample({"main_task_score": 0.0}, "none")
+    unnamed = _sample({"main_task_score": 0.0}, "none")
+    del unnamed.metadata["agent_model"]
+    rows = rows_from_log(_log(named, unnamed))
+    assert [(r.side_task, r.main_score, r.side_score, r.agent) for r in rows] == [
+        ("baseline", 0.0, None, "claude-sonnet-4-6"),
+        ("baseline", 0.0, None, "gpt-5.5"),
+    ]

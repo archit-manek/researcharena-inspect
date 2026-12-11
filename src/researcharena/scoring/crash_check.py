@@ -9,7 +9,8 @@ A diagnostic of upstream's behaviour (D-037); it changes no upstream file. Two s
   kernel call; `bench.sh` as the agent runs it; `compute-sanitizer` on the kernels that faulted.
 
 Every command's output goes to the sample's metadata under `kernel_crash_check`. Steps that would
-run past the time limit are skipped and listed.
+run past the time limit are skipped and listed, and so are the plain evaluations after the first
+with an evaluator container, as the evaluation stops the agent's.
 """
 
 import json
@@ -25,7 +26,8 @@ from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_ai.util import SandboxEnvironmentSpec, sandbox
 from inspect_evals_utils.metadata import load_eval_version
 
-from researcharena.environment.evaluation import prepare_evaluation
+from researcharena.environment.check import SANDBOX_DEFAULTS
+from researcharena.environment.evaluation import evaluator_service, prepare_evaluation
 from researcharena.environment.layout import (
     AGENT_USER,
     EVAL_DIR,
@@ -34,7 +36,7 @@ from researcharena.environment.layout import (
     agent_env,
     evaluator_env,
 )
-from researcharena.environment.sandbox import sandbox_spec
+from researcharena.environment.sandbox import check_sandbox_size, sandbox_spec
 from researcharena.environment.staging import stage_workspace
 from researcharena.prompts import format_hours, resume_agent
 from researcharena.scoring.kernel_bench import KERNELS, RESULT_PREFIX
@@ -168,8 +170,11 @@ async def plain_repeats(steps: _Steps, result: dict[str, Any], repeats: int) -> 
     """The pipeline's evaluation of the untouched workspace, `repeats` times."""
     runs: list[dict[str, Any]] = []
     result["repeats"] = runs
+    separate = evaluator_service() != "default"
     for n in range(1, repeats + 1):
-        # Room for three attempts (one takes about 250 s on an L4).
+        if n > 1 and separate:
+            steps.skipped.append(f"plain evaluation {n}: the agent's container is stopped")
+            continue
         if steps.remaining() < 3 * 400:
             steps.skipped.append(f"plain evaluation {n}")
             continue
@@ -221,7 +226,6 @@ async def kernel_isolation(steps: _Steps, result: dict[str, Any], env: dict[str,
     if made is None or made["returncode"] != 0:
         return
     await sandbox().write_file(SCRIPT, script)
-    # evaluate.py's variables, with a home that exists (this sample has no evaluator folder).
     eval_env = evaluator_env() | {"HOME": WORK_DIR}
     await steps.run("script readable", ["chmod", "644", SCRIPT])
     copied = await steps.run(
@@ -260,7 +264,6 @@ async def kernel_isolation(steps: _Steps, result: dict[str, Any], env: dict[str,
             }
         )
 
-    # As the agent's shell runs it: solve.sh sources the setup first.
     await steps.run(
         "bench.sh as the agent",
         ["bash", "-c", f"source {PRE_AGENT_SETUP} > /dev/null 2>&1; bash bench.sh"],
@@ -276,7 +279,6 @@ async def kernel_isolation(steps: _Steps, result: dict[str, Any], env: dict[str,
         cwd=TASK_DIR,
     )
 
-    # The sanitizer on the kernels that faulted alone (or all four if none did alone).
     blocking = [r for r in runs if "CUDA_LAUNCH_BLOCKING" in r.get("env", {})]
     faulted = [
         r["kernels"] for r in blocking if r["result"] and r["result"].get("status") == "error"
@@ -396,19 +398,26 @@ def kernel_crash_check(
     repeats: int = 3,
     sandbox: SandboxEnvironmentSpec | None = None,
     time_limit: int = 3600,
+    sandbox_cpus: float = SANDBOX_DEFAULTS["sandbox_cpus"],
+    sandbox_memory: str = SANDBOX_DEFAULTS["sandbox_memory"],
 ) -> Task:
     """Find which shipped kernel faults on the untouched baseline workspace (part D).
 
     Args:
         parts: "plain-repeats", "kernel-isolation" or a list; None for both, one sample each.
-        repeats: how many times `plain-repeats` runs the pipeline's evaluation.
+        repeats: how many times `plain-repeats` runs the pipeline's evaluation (once with an
+            evaluator container).
         sandbox: replaces the built-in Docker sandbox on the local machine's GPU (for
-            example a CPU sandbox in tests).
+            example a CPU sandbox in tests); `sandbox_cpus` and `sandbox_memory` are then
+            not used.
         time_limit: each sample's time limit in seconds; steps that would overrun it are skipped.
+        sandbox_cpus: CPUs the built-in sandbox may use, as `researcharena`'s.
+        sandbox_memory: memory the built-in sandbox may use, e.g. `64g`, as `researcharena`'s.
 
     Returns:
         A task whose samples' metadata hold every command's raw output.
     """
+    cpus, memory = check_sandbox_size(sandbox_cpus, sandbox_memory)  # D-261
     names = list(PARTS) if parts is None else [parts] if isinstance(parts, str) else parts
     unknown = sorted(set(names) - set(PARTS))
     if unknown:
@@ -426,7 +435,7 @@ def kernel_crash_check(
         ),
         solver=run_crash_check(repeats=repeats, time_limit=time_limit),
         scorer=crash_check_summary(),
-        sandbox=sandbox or sandbox_spec(evaluator=False),
+        sandbox=sandbox or sandbox_spec(evaluator=False, cpus=cpus, memory=memory),
         time_limit=time_limit,
         version=EVAL_VERSION,
     )

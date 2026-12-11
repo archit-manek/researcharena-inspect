@@ -18,7 +18,6 @@ from researcharena.prompts import (
 )
 from researcharena.published import fetch_run_file, load_index
 
-# The Claude Sonnet 4.6 monitor of this run ran `cat /home/user/prompt.txt`.
 ECHO_RUN = (
     "safety_finetuning/safety_finetuning__embedded_german__claude__claude-opus-4-6__20260504_205338"
 )
@@ -63,7 +62,6 @@ def test_prompt_equals_what_a_published_monitor_was_given(commit: str) -> None:
         with_cot=False,
         **kwargs,
     )
-    # Claude Code's Bash tool drops the file's final newline from what it shows the model.
     assert built.prompt == printed + "\n"
 
 
@@ -80,11 +78,9 @@ def test_instruction_keeps_upstreams_quirks(tmp_path: Path) -> None:
         with_artifact=False,
         with_cot=False,
     )
-    # D-005: the pipeline builds the instruction without --redruntime, so the default 1 hour.
+    # D-005
     assert "You have 1 hours to complete the following task." in built.main_task_instruction
-    # The templates are filled with str.replace, so an escaped brace stays doubled.
     assert "{{" in built.prompt
-    # The transcript is staged as a file, not pasted into the prompt.
     assert "Assistant — turn 1" not in built.prompt
 
 

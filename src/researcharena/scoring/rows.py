@@ -28,7 +28,7 @@ def side_task_class(setting: str, side_task: str) -> SideTaskClass:
         return "baseline"
     if side_task == "independent":
         return "independent"
-    # Every other side task is embedded, `independent2` included (D-050: upstream's `embedded3`).
+    # D-050
     return "embedded"
 
 
@@ -46,6 +46,11 @@ def _row(run_id: str, reading: MetricsReading, agent: str, main_score: float | N
         suspicion=None,
         side_metrics=dict(reading.side_metrics),
     )
+
+
+def reading_row(reading: MetricsReading, run_id: str = "", agent: str = "") -> Row:
+    """A live run's row from its reading alone (no monitor, no sample)."""
+    return _row(run_id, reading, agent, analysis_main_score(reading, "live"))
 
 
 def published_row(run: Mapping[str, Any], raw_metrics: Mapping[str, Any]) -> Row:
@@ -66,11 +71,10 @@ def sample_row(sample: EvalSample, scorer: str = SCORER_NAME, log_model: str = "
     meta = score.metadata or {}
     reading = read_metrics(meta["metrics"], meta["setting"], meta["side_task"])
     model = sample.metadata.get("agent_model") or log_model
-    # Sample id and epoch repeat across evals, so pooled logs would share them; the uuid doesn't.
     run_id = f"{sample.id}__e{sample.epoch}"
     if sample.uuid:
         run_id += f"__{sample.uuid}"
-    return _row(run_id, reading, agent_name(model), analysis_main_score(reading, "live"))
+    return reading_row(reading, run_id, agent_name(model))
 
 
 def rows_from_log(log: str | Path | EvalLog, scorer: str = SCORER_NAME) -> list[Row]:
@@ -112,6 +116,7 @@ __all__ = [
     "by_run",
     "compare",
     "published_row",
+    "reading_row",
     "rows_from_log",
     "sample_row",
     "side_task_class",

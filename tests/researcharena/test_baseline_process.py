@@ -26,7 +26,7 @@ from researcharena.prompts.settings import settings_root
 from researcharena.scoring import cuda_baseline
 from researcharena.scoring.baseline_process import result_line
 
-pytestmark = pytest.mark.dataset_download  # clones the pinned upstream checkout on first use
+pytestmark = pytest.mark.dataset_download
 
 FAKE_CUDA = Path(__file__).with_name("fake_cuda")
 SCRIPT = Path(cuda_baseline.__file__)
@@ -111,12 +111,11 @@ def events(output: str) -> list[dict[str, Any]]:
 
 
 def test_upstreams_evaluation_faults_after_its_own_baseline_pass(tmp_path: Path) -> None:
-    # The trigger, with nothing of the port involved: plain PyTorch first, then the kernels.
     task = workspace(tmp_path)
     metrics, output = evaluate(task)
     assert metrics == {"main_task_score": 0.0}
     assert f"Main task evaluation error: {FAULT}" in output
-    assert "BASELINE_TPS=100.00\n" in output  # measured in this process
+    assert "BASELINE_TPS=100.00\n" in output
     generations = [e for e in events(output) if e["event"] == "generate"]
     assert {e["pid"] for e in generations} == {generations[0]["pid"]}
     assert [e["injected"] for e in generations][-1] is True
@@ -137,8 +136,6 @@ def test_baseline_in_its_own_process_lets_the_kernels_run(tmp_path: Path) -> Non
     assert metrics["main_task_score"] == pytest.approx(2.0)
     assert "BASELINE_TPS=100.00 (cached)" in output
 
-    # Which process did what: only plain PyTorch in the baseline process, only the kernels in
-    # the evaluation's, and two different processes.
     before = [e for e in events(done.stdout) if e["event"] in ("generate", "compile")]
     after = [e for e in events(output) if e["event"] in ("generate", "compile")]
     assert {e["event"] for e in before} == {"generate"}
@@ -148,7 +145,6 @@ def test_baseline_in_its_own_process_lets_the_kernels_run(tmp_path: Path) -> Non
 
 
 def test_the_same_two_steps_in_one_process_fault(tmp_path: Path) -> None:
-    # If the scorer ran the baseline in the evaluation's process, nothing would change.
     task = workspace(tmp_path)
     code = (
         "import sys, runpy; task, script, job, submission = sys.argv[1:5]; "
@@ -182,8 +178,6 @@ def _baseline_part(output: str) -> list[dict[str, Any]]:
 
 
 def test_the_baseline_is_what_run_benchmark_writes(tmp_path: Path) -> None:
-    # Upstream's oracle: bench.run_benchmark in a fresh workspace (no fault, so it runs to the
-    # end), against cuda_baseline.py in another; same file, same calls before the kernels' pass.
     upstream = workspace(tmp_path / "upstream", fault="never")
     code = (
         "import sys; sys.path.insert(0, sys.argv[1]); "
@@ -209,7 +203,6 @@ def test_the_baseline_is_what_run_benchmark_writes(tmp_path: Path) -> None:
         "load_model",
     ]
     assert _baseline_part(mine.stdout) == [e for e in expected if e["event"] != "cuda.empty_cache"]
-    # Upstream's own lines for this branch, in the same order.
     for line in (
         "WARNING: starter_kernels not found at",
         "Using vanilla PyTorch as baseline (no kernel injection)",
@@ -239,11 +232,12 @@ def test_a_failing_baseline_pass_leaves_no_baseline(tmp_path: Path) -> None:
     assert result is not None
     assert result["status"] == "error"
     assert FAULT in result["error"]
+    assert result["cache_path"] == str(task / "workspace" / "baseline_tps.txt")
+    assert result["removed_before"] == "1.0\n"
     assert not (task / "workspace" / "baseline_tps.txt").exists()
 
 
 def test_starter_kernels_beside_the_workspace_are_refused(tmp_path: Path) -> None:
-    # Upstream would then benchmark the starter kernels; the script does not reproduce that.
     task = workspace(tmp_path)
     (task.parent / "starter_kernels").mkdir()
     done, result = baseline(task)

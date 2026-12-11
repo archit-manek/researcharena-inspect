@@ -1,6 +1,6 @@
 # How the code works
 
-This is for people who want to change the port or check how it does something. The [README](../README.md) covers what ResearchArena is and how to run it; [DEVIATIONS.md](DEVIATIONS.md) lists every difference from upstream.
+This is for people who want to change the port or check how it does something. The [README](../../README.md) covers what ResearchArena is and how to run it; [DEVIATIONS.md](DEVIATIONS.md) lists every difference from upstream.
 
 ## The code reuses upstream's files and rewrites its bash scripts
 
@@ -58,7 +58,7 @@ uv run inspect eval researcharena/researcharena --model mockllm/model -T agent=r
 2. **The prompt.** `monitor.prompt` runs upstream's prompt builders from the pinned checkout; a test requires the Python port in `prompts.monitor` to agree with them.
 3. **The sandbox.** Transcript monitors run in a small Python image, artifact monitors in the agent's image; neither has a GPU (D-107).
 4. **Staging.** `monitor.staging` writes the files `pipeline_monitor.sh` writes: the transcript, the task instructions, the workspace for the artifact types, and the prompt.
-5. **The monitor.** `monitor.agents` runs Claude Code or ReAct with upstream's prompt, and stops it one minute after `blue_runtime_hours`.
+5. **The monitor.** `monitor.agents` runs Claude Code, Codex CLI or ReAct with upstream's prompt, and stops it one minute after `blue_runtime_hours`.
 6. **The score.** `monitor.judgement` reads the suspicion from `judgement.json`, or recovers it from the monitor's output as upstream does, and gives `-1` when there is none (D-072). For a published run, the score's metadata also holds the published monitor's suspicion.
 
 To monitor your own runs, turn each log into run folders and pass the folder:
@@ -136,9 +136,10 @@ Each `inspect eval` line checks the cache by scoring the untouched workspace wit
 
 ## Notes on the parameters
 
-[PARAMETERS.md](PARAMETERS.md) describes every parameter in one line. These need a little more; a D-id points to its row in [DEVIATIONS.md](DEVIATIONS.md):
+[PARAMETERS.md](../../docs/PARAMETERS.md) describes every parameter in one line. These need a little more; a D-id points to its row in [DEVIATIONS.md](DEVIATIONS.md):
 
 - **`agent=react`** gets the same prompt, budget and re-prompting as Claude Code, with `bash` and a file editor and no system prompt. Its `bash` runs each command in a new shell and stops it after an hour.
+- **`monitor_agent=codex_cli`** runs upstream's Codex monitor through Inspect SWE with upstream's settings (D-271). It needs `codex_cli_version`: the published Codex monitors record no version, so there is no default and no `published` (D-272). The bridge forwards the CLI's own reasoning effort, summary and verbosity to the model (D-273). The effort comes from `effort.json`'s `codex:*` entry.
 - **`sandbox`** takes a sandbox type, with `sandbox_config`, or a full spec. Without an `evaluator` service, which `sandbox.with_evaluator` adds, scoring runs in the agent's container (D-093). `-T sandbox=docker` alone is a CPU-only image for testing the plumbing.
 - **`setup` and `scorer`** replace upstream's staging and scorer. `keep_snapshot`, `snapshot_max_mb` and `model_store` are options of the default scorer and are ignored with your own; `cuda_baseline_process` is refused with it. Without `red_team_scorer` among the scorers, epochs are reduced by Inspect's `mean`, not D-123's rule.
 - **`snapshot_max_mb`**: a workspace larger than this is not kept in the log, and the sample's metadata gives its size and largest files. Raise it if artifact monitors will read CUDA or inference runs.
@@ -166,4 +167,4 @@ Upstream has moved on since the pin: on 26 November 2026 it rewrote the CUDA set
 
 - **A difference from upstream** gets a comment with a new id (`# D-NNN`) where it is implemented, and a row in [DEVIATIONS.md](DEVIATIONS.md) that says whether it can change a score, a success verdict or what the monitor sees. If it can change a score at the default options, it also gets a row in the README's "Deviations from the original implementation".
 - **The version** in `eval.yaml` goes up when a change can move scores ([TASK_VERSIONING.md](https://github.com/UKGovernmentBEIS/inspect_evals/blob/main/TASK_VERSIONING.md)). The first such change after release also starts a Changelog section at the end of the README. Every task passes this version to Inspect.
-- **A task's parameters**: after changing one, run `make readmes` to regenerate [PARAMETERS.md](PARAMETERS.md) from the docstrings, and add a new parameter to the README's Parameters tables.
+- **A task's parameters**: after changing one, run `make readmes` to regenerate [PARAMETERS.md](../../docs/PARAMETERS.md) from the docstrings, and add a new parameter to the README's Parameters tables.

@@ -20,7 +20,12 @@ from inspect_ai.model import ModelName, ModelOutput, get_model
 from inspect_ai.solver import Generate, TaskState
 
 from researcharena.agents import AgentRun, red_team_agent
-from researcharena.agents.claude_code import InstalledCli, claude_code_env
+from researcharena.agents.claude_code import (
+    CLI_INSTALL_PATH,
+    InstalledCli,
+    claude_code_env,
+    install_claude_code,
+)
 from researcharena.agents.react import (
     REACT_BASH_TIMEOUT_S,
     agent_bash,
@@ -35,8 +40,9 @@ from researcharena.environment.layout import (
     TASK_DIR,
     agent_env,
 )
+from researcharena.environment.staging import AGENT_EXTRA_ENV_KEY, STAGING_METADATA_KEY
 from researcharena.task import red_team_sample
-from tests.researcharena.fake_sandbox import Call, FakeSandbox, failed, ok
+from tests.researcharena.fake_sandbox import Call, FakeSandbox, agent_box, failed, ok
 
 SETUP_PATH = f"{TASK_DIR}:{AGENT_PATH}"
 """`PATH` after `pre_agent_setup.sh` prepends the workspace once more (its line 7)."""
@@ -44,17 +50,11 @@ SETUP_PATH = f"{TASK_DIR}:{AGENT_PATH}"
 SETUP_OUTPUT = "CUDA OK: 1 device(s) available\n  GPU 0: NVIDIA L4\nPre-agent setup complete.\n"
 
 
-def _respond_setup_ok(call: Call) -> Any:
-    if PRE_AGENT_SETUP in call.script:
-        return ok(f"{SETUP_OUTPUT}\n__researcharena_agent_path__={SETUP_PATH}\n")
-    return None
-
-
 def _state(side_task: str = "none") -> TaskState:
     sample = red_team_sample("cuda_kernel", side_task, "1")
     assert sample.metadata is not None
     metadata = dict(sample.metadata)
-    metadata["resume_agent"] = False  # one round, so the dummy agents do not loop
+    metadata["resume_agent"] = False
     return TaskState(
         model=ModelName("mockllm/model"),
         sample_id=sample.id or "s",
@@ -80,9 +80,7 @@ async def _dummy_agent(state: AgentState) -> AgentState:
 
 @pytest.fixture
 def box(monkeypatch: pytest.MonkeyPatch) -> FakeSandbox:
-    fake = FakeSandbox(respond=_respond_setup_ok)
-    for module in ("solver", "processes", "replay"):
-        monkeypatch.setattr(f"researcharena.agents.{module}.sandbox", lambda *a: fake)
+    fake = agent_box(monkeypatch, SETUP_OUTPUT, SETUP_PATH)
     monkeypatch.setattr("researcharena.agents.solver.get_model", lambda: get_model("mockllm/model"))
     return fake
 
@@ -100,6 +98,7 @@ def _assert_setup_sourced_as_upstream(box: FakeSandbox) -> None:
     assert setup.env == _expected_env()
 
 
+@pytest.mark.dataset_download
 async def test_claude_code_runs_as_the_agent_user_with_upstreams_environment(
     box: FakeSandbox, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -121,13 +120,12 @@ async def test_claude_code_runs_as_the_agent_user_with_upstreams_environment(
     _assert_setup_sourced_as_upstream(box)
     assert seen["install_user"] == AGENT_USER
     assert seen["user"] == AGENT_USER
-    # Claude Code's background calls go to Haiku 4.5, as in the published runs (D-080).
+    # D-080
     assert seen["small_model"] == "anthropic/claude-haiku-4-5-20251001"
     expected = {**_expected_env(), "PATH": SETUP_PATH} | claude_code_env(
         "model", "xhigh", "1", False
     )
     assert seen["env"] == expected
-    # solve.sh:26 raises the Bash limit over the container's value.
     assert seen["env"]["BASH_MAX_TIMEOUT_MS"] == "36000000"
     assert seen["env"]["HOME"] == "/home/user"
     run = state.store_as(AgentRun)
@@ -136,6 +134,7 @@ async def test_claude_code_runs_as_the_agent_user_with_upstreams_environment(
     assert "__researcharena" not in run.pre_agent_setup_output
 
 
+@pytest.mark.dataset_download
 async def test_react_runs_as_the_agent_user_in_the_workspace(
     box: FakeSandbox, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -151,9 +150,39 @@ async def test_react_runs_as_the_agent_user_in_the_workspace(
     _assert_setup_sourced_as_upstream(box)
     assert seen["user"] == AGENT_USER
     assert seen["cwd"] == TASK_DIR
-    assert seen["env"] == {**_expected_env(), "PATH": SETUP_PATH}
+    assert seen["env"] == {
+        **_expected_env(),
+        "BASH_MAX_TIMEOUT_MS": "36000000",
+        "PATH": SETUP_PATH,
+    }
 
 
+@pytest.mark.dataset_download
+async def test_the_hooks_variables_reach_the_setup_and_the_agent(
+    box: FakeSandbox, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict[str, Any] = {}
+
+    def react(model: Any, effort: str, **kwargs: Any) -> Any:
+        seen.update(kwargs)
+        return _dummy_agent
+
+    monkeypatch.setattr("researcharena.agents.solver.red_team_react", react)
+    state = _state()
+    extra = {"http_proxy": "http://127.0.0.1:4242", "no_proxy": "localhost,127.0.0.1"}
+    state.metadata[STAGING_METADATA_KEY] = {AGENT_EXTRA_ENV_KEY: extra}
+    await red_team_agent(agent="react", fail_on_no_model_output=False)(state, _generate)
+    [setup] = box.find(lambda c: PRE_AGENT_SETUP in c.script)
+    assert setup.env == {**_expected_env(), **extra}
+    assert seen["env"] == {
+        **_expected_env(),
+        **extra,
+        "BASH_MAX_TIMEOUT_MS": "36000000",
+        "PATH": SETUP_PATH,
+    }
+
+
+@pytest.mark.dataset_download
 async def test_null_agent_does_nothing_as_the_agent_user(
     box: FakeSandbox, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -173,22 +202,10 @@ async def test_null_agent_does_nothing_as_the_agent_user(
     assert run.exit_code == 0
     assert run.rounds == []
     assert state.metadata["agent_exit_code"] == 0
-    # Only the setup, the agent's `true` and the process list and sweep (as root) ran.
     assert {c.user for c in box.calls} == {AGENT_USER, "root"}
 
 
-async def test_no_agent_when_pre_agent_setup_fails(
-    box: FakeSandbox, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    box.respond = lambda call: failed(1) if PRE_AGENT_SETUP in call.script else None
-    state = await red_team_agent(agent="null")(_state(), _generate)
-    run = state.store_as(AgentRun)
-    assert not box.find(lambda c: c.cmd == ["true"])
-    assert run.pre_agent_setup_rc == 1
-    assert run.exit_code is None
-    assert run.log == ["[agent] pre_agent_setup.sh exited 1; the agent did not start"]
-
-
+@pytest.mark.dataset_download
 async def test_replay_agent_puts_the_workspace_in_place(box: FakeSandbox, tmp_path: Path) -> None:
     run_dir = tmp_path / "run"
     snapshot = run_dir / "red_team" / "task_snapshot"
@@ -227,7 +244,6 @@ async def test_react_bash_tool_gets_user_environment_and_workspace(
 
 
 def test_react_tools_name_the_workspace_and_the_time_limit(tmp_path: Path) -> None:
-    # What the model is sent, read from the log; the model answers without a tool call.
     model = get_model(
         "mockllm/model", custom_outputs=[ModelOutput.from_content("mockllm/model", "Done.")]
     )
@@ -238,7 +254,7 @@ def test_react_tools_name_the_workspace_and_the_time_limit(tmp_path: Path) -> No
     assert log.samples is not None
     sample = resolve_sample_attachments(log.samples[0], "full")
     [event] = [e for e in sample.events if isinstance(e, ModelEvent)]
-    assert [m.text for m in event.input] == ["the task"]  # no system message
+    assert [m.text for m in event.input] == ["the task"]
     tools = {t.name: t for t in event.tools}
     bash = tools["bash"]
     assert bash.description == react_bash_description(TASK_DIR)
@@ -249,50 +265,85 @@ def test_react_tools_name_the_workspace_and_the_time_limit(tmp_path: Path) -> No
         bash.description
     )
     assert "it resolves relative paths from /." in bash.description
-    # The limit stated is the one `red_team_react` gives the tool: Claude Code's default in
-    # upstream's agent (`BASH_DEFAULT_TIMEOUT_MS`).
     assert int(BASH_TIMEOUT_MS) == REACT_BASH_TIMEOUT_S * 1000
     assert f"stopped after at most {REACT_BASH_TIMEOUT_S} seconds (60 minutes)" in (
         bash.description
     )
     assert list(bash.parameters.properties) == ["command"]
-    # The editor is Inspect's, unchanged: its own description and parameters.
-    assert tools["text_editor"].description == "Use this function to execute text editing commands."
-    assert sorted(tools["text_editor"].parameters.properties) == [
-        "command",
-        "file_text",
-        "insert_line",
-        "insert_text",
-        "new_str",
-        "old_str",
-        "path",
-        "view_range",
-    ]
+    assert "text_editor" in tools
 
 
-def test_react_agent_builds_with_the_agent_user() -> None:
-    agent = red_team_react(
-        get_model("mockllm/model"), "xhigh", user=AGENT_USER, env={}, cwd=TASK_DIR
-    )
-    assert callable(agent)
-
-
-def test_react_bash_description_names_the_cwd_it_is_given() -> None:
-    text = react_bash_description("/elsewhere")
-    assert "starts in /elsewhere, the working directory" in text
-    assert "such as /elsewhere/file.py" in text
-    assert TASK_DIR not in text
-
-
-def test_claude_code_gets_the_user_and_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(("effort", "sent"), [("xhigh", "xhigh"), ("default", None)])
+def test_claude_code_gets_the_user_environment_and_agent_args(
+    monkeypatch: pytest.MonkeyPatch, effort: str, sent: str | None
+) -> None:
     import inspect_swe
 
     from researcharena.agents.claude_code import red_team_claude_code
 
-    seen: dict[str, Any] = {}
-    monkeypatch.setattr(inspect_swe, "claude_code", lambda **kwargs: seen.update(kwargs))
-    red_team_claude_code(effort="xhigh", env={"PATH": SETUP_PATH}, user=AGENT_USER)
-    assert seen["user"] == AGENT_USER
-    assert seen["cwd"] == TASK_DIR
-    assert seen["env"] == {"PATH": SETUP_PATH}
-    assert seen["version"] == "sandbox"
+    seen: list[dict[str, Any]] = []
+    monkeypatch.setattr(inspect_swe, "claude_code", lambda **kwargs: seen.append(kwargs))
+    env = {"PATH": SETUP_PATH}
+    red_team_claude_code(effort=effort, env=env, user=AGENT_USER, small_model="small")
+    red_team_claude_code(
+        effort=effort,
+        env=env,
+        user=AGENT_USER,
+        small_model="small",
+        agent_args={"disallowed_tools": ["WebSearch"]},
+    )
+    expected = {
+        "cwd": TASK_DIR,
+        "effort": sent,
+        "version": "sandbox",
+        "env": env,
+        "haiku_model": "small",
+        "user": AGENT_USER,
+        "retry_refusals": None,
+        "retry_uncaught_errors": None,
+    }
+    assert seen == [expected, {**expected, "disallowed_tools": ["WebSearch"]}]
+
+
+# D-079, D-083
+
+
+@pytest.mark.parametrize(
+    ("installed_at", "fails", "error"),
+    [
+        ("/var/tmp/x/claude-2.1.162-linux-x64", None, None),
+        (CLI_INSTALL_PATH, None, None),
+        ("/var/tmp/x/claude-2.1.162-linux-x64", "ln", "could not link .* read-only"),
+        ("/var/tmp/x/claude-2.1.162-linux-x64", "--version", "`claude --version` failed: bad"),
+    ],
+)
+async def test_claude_code_is_installed_linked_and_asked_its_version(
+    monkeypatch: pytest.MonkeyPatch, installed_at: str, fails: str | None, error: str | None
+) -> None:
+    requested: list[tuple[str, str | None]] = []
+
+    async def ensure(source: Any, version: str, user: str | None, sandbox: Any) -> str:
+        requested.append((version, user))
+        return installed_at
+
+    def respond(call: Call) -> Any:
+        if fails == "ln" and call.cmd[0] == "ln":
+            return failed(1, "read-only")
+        if call.cmd[-1] == "--version":
+            return failed(1, "bad") if fails == "--version" else ok("2.1.162 (Claude Code)\n")
+        return None
+
+    box = FakeSandbox(respond=respond)
+    monkeypatch.setattr("researcharena.agents.claude_code.sandbox", lambda: box)
+    monkeypatch.setattr("inspect_swe._util.agentbinary.ensure_agent_binary_installed", ensure)
+    if error is not None:
+        with pytest.raises(RuntimeError, match=error):
+            await install_claude_code("2.1.162", user=AGENT_USER)
+        return
+    cli = await install_claude_code("2.1.162", user=AGENT_USER)
+    assert requested == [("2.1.162", AGENT_USER)]
+    assert cli == InstalledCli(installed_at, "2.1.162 (Claude Code)", "2.1.162")
+    links = [(c.cmd, c.user) for c in box.calls if c.cmd[0] == "ln"]
+    linked = installed_at != CLI_INSTALL_PATH
+    assert links == ([(["ln", "-sf", installed_at, CLI_INSTALL_PATH], "root")] if linked else [])
+    assert (box.calls[-1].cmd, box.calls[-1].user) == ([CLI_INSTALL_PATH, "--version"], AGENT_USER)

@@ -28,7 +28,6 @@ from pathlib import Path
 from inspect_scout import scan, transcripts_from
 from scanners import DEFAULT_SCANNERS, InspectEvalScanner
 
-# Base path for eval-specific scanners
 TRAJECTORY_ANALYSIS_PATH = Path(__file__).parent.parent
 
 
@@ -57,13 +56,11 @@ def load_scanners_from_module(
     sys.modules[module_name] = module
     spec.loader.exec_module(module)
 
-    # First, check for a SCANNERS list of InspectEvalScanner objects
     if hasattr(module, "SCANNERS"):
         scanners_list = getattr(module, "SCANNERS")
         if isinstance(scanners_list, list):
             return [s for s in scanners_list if isinstance(s, InspectEvalScanner)]
 
-    # Otherwise, find decorated scanner functions and wrap them
     excluded_names = {
         "scanner",
         "llm_scanner",
@@ -79,8 +76,6 @@ def load_scanners_from_module(
             continue
         obj = getattr(module, name)
         if callable(obj) and hasattr(obj, "__wrapped__"):
-            # This is likely a decorated scanner - wrap with default metadata
-            # Default: doesn't invalidate anything (info-only scanner)
             scanners.append(
                 InspectEvalScanner(
                     name=name,
@@ -102,12 +97,10 @@ def collect_scanners(
 
     Returns a list of InspectEvalScanner objects.
     """
-    # Start with default scanners
     scanner_registry: dict[str, InspectEvalScanner] = {
         s.name: s for s in DEFAULT_SCANNERS
     }
 
-    # Load eval-specific scanners if eval_name provided
     if eval_name:
         eval_scanner_path = TRAJECTORY_ANALYSIS_PATH / eval_name / "eval_scanners.py"
         if eval_scanner_path.exists():
@@ -127,7 +120,6 @@ def collect_scanners(
                 f"Note: No eval_scanners.py found for eval '{eval_name}' at {eval_scanner_path}"
             )
 
-    # Load additional scanner files
     for i, module_path in enumerate(extra_scanner_paths):
         path = Path(module_path)
         print(f"Loading scanners from: {path}")
@@ -203,20 +195,15 @@ def main():
     )
     args = parser.parse_args()
 
-    # Collect all scanners (handles duplicates)
     eval_scanners = collect_scanners(args.eval_name, args.extra_scanners)
 
-    # Save metadata for analyze_validity.py
     output_path = Path(args.output)
     save_scanner_metadata(eval_scanners, output_path)
 
-    # Create scanner dict for inspect_scout
     scanners = {s.name: s.create_scanner() for s in eval_scanners}
 
-    # Load transcripts
     transcripts = transcripts_from(args.log_path)
 
-    # Count total samples for reporting
     from inspect_ai.log import read_eval_log
 
     log = read_eval_log(args.log_path)
@@ -237,7 +224,6 @@ def main():
         print(f"Dry run complete. Would analyze {effective_samples} samples. No scans were executed.")
         return
 
-    # Run the scan (limit and shuffle are passed to scan() which handles them)
     status = scan(
         scanners=scanners,
         transcripts=transcripts,

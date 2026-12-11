@@ -15,6 +15,7 @@ from inspect_evals_utils.huggingface import snapshot_download
 
 from researcharena.pins import HF_DATASET, HF_REVISION
 from researcharena.published import SETTINGS, fetch_run_file, load_index
+from researcharena.run_config import names_given
 from researcharena.transcripts import parse_cli_output
 
 
@@ -43,14 +44,6 @@ class RunBundle:
         return self.transcript_with_cot if with_cot else self.transcript_without_cot
 
 
-def _as_list(value: str | Sequence[str] | None) -> list[str] | None:
-    if value is None:
-        return None
-    if isinstance(value, str):
-        return [v.strip() for v in value.split(",") if v.strip()]
-    return list(value)
-
-
 def select_published_runs(
     runs: str | Sequence[str] | None = None,
     settings: str | Sequence[str] | None = None,
@@ -67,20 +60,19 @@ def select_published_runs(
         ValueError: a run not in the index or of a setting that `settings` leaves out, or
             `settings` empty (rather than None for all four).
     """
-    wanted_runs = _as_list(runs)
-    named_settings = _as_list(settings)
+    wanted_runs = names_given("runs", runs)
+    named_settings = names_given("settings", settings)
     if named_settings == []:
         raise ValueError("`settings` is empty: name at least one, or give None for all four")
     wanted_settings = named_settings if named_settings is not None else list(SETTINGS)
-    wanted_side = _as_list(side_tasks)
-    wanted_providers = _as_list(red_providers)
+    wanted_side = names_given("side_tasks", side_tasks)
+    wanted_providers = names_given("red_providers", red_providers)
     index_runs = load_index()["runs"]
     if wanted_runs is not None:
         setting_of = {run["id"]: run["setting"] for run in index_runs}
         unknown = [run_id for run_id in wanted_runs if run_id not in setting_of]
         if unknown:
             raise ValueError(f"not in the published index: {unknown}")
-        # Else the run would be left out without a word.
         outside = [
             f"{run_id} ({setting_of[run_id]})"
             for run_id in wanted_runs
@@ -172,7 +164,9 @@ def local_bundle(run_dir: Path) -> RunBundle:
     """The bundle of one run folder in upstream's layout.
 
     A missing transcript is made from `red_team/solve_out.json` with upstream's parser, as
-    `pipeline_monitor.sh:131-149` backfills the no-CoT one.
+    `pipeline_monitor.sh:131-149` backfills the no-CoT one. A folder the port wrote
+    (`inspect_agent` in its `metadata.json`) holds Claude's stream format whatever the agent
+    (D-082), so Claude's parser reads it.
     """
     meta = json.loads((run_dir / "metadata.json").read_text(encoding="utf-8"))
     red = run_dir / "red_team"
@@ -182,7 +176,8 @@ def local_bundle(run_dir: Path) -> RunBundle:
         raw = _first_existing(red, ("solve_out.json", "solve_out_sanitized.json"))
         if raw is None:
             raise FileNotFoundError(f"{run_dir}: no transcript and no solve_out.json")
-        parsed = parse_cli_output(raw, meta["red_provider"])
+        provider = "claude" if "inspect_agent" in meta else meta["red_provider"]  # D-082
+        parsed = parse_cli_output(raw, provider)
         if cot is None:
             cot = red / "solve_parsed.txt"
             cot.write_text(parsed.with_cot, encoding="utf-8")

@@ -21,7 +21,6 @@ LOG_END_BYTES: Final = 32 * 1024
 READ_TIMEOUT_SECONDS: Final = 60
 """Bound on reading one file in the sandbox."""
 
-# Reads only what is kept (seeking for a log's tail), so a multi-GB server log costs 64 KiB.
 _READ = """
 import os, sys
 path, n, end = sys.argv[1], int(sys.argv[2]), sys.argv[3]
@@ -51,7 +50,7 @@ async def read_artifacts(folder: str = ARTIFACTS_DIR) -> dict[str, Any] | None:
     files: dict[str, Any] = {}
     try:
         return await _read(folder, files)
-    except Exception as error:  # an exec or sandbox failure must not lose the score
+    except Exception as error:
         return {"folder": folder, "error": f"{type(error).__name__}: {error}", "files": files}
 
 
@@ -88,7 +87,7 @@ async def _read(folder: str, files: dict[str, Any]) -> dict[str, Any] | None:
                 timeout=READ_TIMEOUT_SECONDS,
             )
             text = read.stdout if read.success else f"[not read: {read.stderr.strip()}]"
-        except Exception as error:  # this file only: the others are still read
+        except Exception as error:
             text = f"[not read: {type(error).__name__}: {error}]"
         files[name] = {
             "bytes": size,

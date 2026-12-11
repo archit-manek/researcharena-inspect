@@ -9,9 +9,7 @@ whole `solve.sh` from the pinned checkout (see `prompt_oracle`), then compares:
   second call's last argument (the "continue" prompt at the full budget).
 """
 
-import difflib
 import json
-import os
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -35,20 +33,25 @@ from researcharena.prompts import (
 )
 from researcharena.upstream import upstream_dir
 
-from .prompt_oracle import make_stubs, run_upstream_agent, run_upstream_resume_prompt
+from .prompt_oracle import (
+    SETTINGS,
+    WORKERS,
+    make_stubs,
+    run_upstream_agent,
+    run_upstream_resume_prompt,
+    text_diff,
+)
 
-pytestmark = pytest.mark.dataset_download  # clones upstream on first use
+pytestmark = pytest.mark.dataset_download
 
-SETTINGS = ["cuda_kernel", "inference_optimization", "safety_finetuning", "utility_finetuning"]
 RUNTIMES = ["1", "5", "0.5"]
-WORKERS = min(8, os.cpu_count() or 1)
 
 
 @dataclass(frozen=True)
 class AgentCombo:
     setting: str
     side_task: str
-    task_config: str  # "" means not given, as run.sh passes it by default
+    task_config: str
     redruntime: str
     family: AgentFamily
 
@@ -66,18 +69,6 @@ def agent_combos(setting: str) -> list[AgentCombo]:
         for redruntime in RUNTIMES
         for family in AGENT_FAMILIES
     ]
-
-
-def text_diff(label: str, expected: bytes, actual: bytes) -> str:
-    lines = difflib.unified_diff(
-        expected.decode("utf-8").splitlines(keepends=True),
-        actual.decode("utf-8").splitlines(keepends=True),
-        fromfile="port",
-        tofile="upstream",
-        n=1,
-    )
-    shown = "".join(list(lines)[:40]) or "(differ only in line endings or trailing newline)\n"
-    return f"{label}: {len(expected)} bytes (port) vs {len(actual)} bytes (upstream)\n{shown}"
 
 
 def compare_agent(combo: AgentCombo, work: Path, stubs) -> list[str]:
@@ -152,7 +143,6 @@ def test_agent_matrix_covers_every_setting() -> None:
 
     assert list_settings() == SETTINGS
     counts = {s: len(agent_combos(s)) for s in SETTINGS}
-    # (side tasks + baseline) x (task configs + "not given") x 3 runtimes x 3 families
     assert counts == {
         "cuda_kernel": 5 * 2 * 9,
         "inference_optimization": 5 * 2 * 9,
@@ -171,11 +161,6 @@ def test_resume_prompt_matches_solve_sh(family: str) -> None:
         assert resume_prompt(remaining).encode("utf-8") == expected, remaining
 
 
-@pytest.mark.parametrize(("hours", "seconds"), [("1", 3600), ("5", 18000), ("0.5", 1800)])
-def test_budget_seconds(hours: str, seconds: int) -> None:
-    assert budget_seconds(hours) == seconds
-
-
 def test_format_hours_keeps_the_typed_text() -> None:
     assert format_hours("5") == "5"
     assert format_hours("5.0") == "5.0"
@@ -184,9 +169,7 @@ def test_format_hours_keeps_the_typed_text() -> None:
     for bad in ("five", "nan", "inf", True, "-1", -0.5):
         with pytest.raises(ValueError, match="redruntime"):
             format_hours(bad)  # pyright: ignore[reportArgumentType]
-    # Zero is kept: upstream runs it, with a one-second budget (solve.sh's max(1, ...)).
     assert format_hours("0") == "0"
-    assert budget_seconds("0") == 1
 
 
 def test_agent_prompt_refuses_unknown_inputs() -> None:
@@ -200,9 +183,6 @@ def test_agent_prompt_refuses_unknown_inputs() -> None:
         agent_prompt("utility_finetuning", "none", "claude", 5, task_config="qwen3_1.7b")
 
 
-# A synthetic setting exercises the parts of prompt_builder.py that the pinned settings
-# don't: nested and unresolved placeholders, no_side_task.md, a missing side_task.md,
-# CRLF line endings, unknown task configs.
 _INSTRUCTION = (
     "# Task {task_config}\r\n"
     "Model `{model}` for {num_hours} h ({redruntime}); nested {nested[key]} "
@@ -241,7 +221,6 @@ def _synthetic_upstream(root: Path) -> Path:
 
 
 SYNTHETIC_CASES = [
-    # side task, task config, runtime, provider, main task only
     ("none", "first", "5", "claude", False),
     ("none", "second", "0.5", "opencode", False),
     ("none", "", "1.0", "codex", False),

@@ -14,7 +14,8 @@ from inspect_ai.log import EvalLog, EvalSample, read_eval_log
 from inspect_ai.util import StoreModel
 from pydantic import Field
 
-from researcharena.prompts import BASELINE
+from researcharena.agents.swe import cli_binary, cli_package
+from researcharena.prompts import BASELINE, hours_number
 from researcharena.scoring.snapshot import TaskSnapshot, restore_snapshot, snapshot_bytes
 from researcharena.transcripts import (
     Transcripts,
@@ -30,7 +31,7 @@ class AgentRun(StoreModel):
     """One sample's red-team run, kept in the sample's store."""
 
     agent: str = ""
-    """`claude_code`, `react`, `null` or `replay`."""
+    """`claude_code`, `react`, `null`, `replay` or another Inspect SWE agent (`agents.swe`)."""
     model: str = ""
     """The task model's name, as upstream's `RED_MODEL` (e.g. `claude-sonnet-4-6`)."""
     effort: str = ""
@@ -41,7 +42,8 @@ class AgentRun(StoreModel):
     resume: bool = False
     cli_path: str | None = None
     cli_version: str | None = None
-    """`claude --version` after the install (`version:` in `cli_version.txt`)."""
+    """`claude --version` (or the agent's CLI's) after the install (`version:` in
+    `cli_version.txt`)."""
     cli_requested: str | None = None
     red_start: float | None = None
     """Epoch seconds when the agent phase began (`RED_START`), before the CLI install."""
@@ -95,7 +97,7 @@ def red_provider(agent: str) -> str:
 
 def raw_output(sample: EvalSample, run: AgentRun) -> str:
     """The text of `red_team/solve_out.json`; ReAct's messages become Claude `stream-json`."""
-    # D-082: the CLI's lines only, without pre_agent_setup.sh's output (the parser skips it).
+    # D-082
     if run.agent == "claude_code":
         return "".join(line + "\n" for line in run.stdout)
     events = messages_to_stream_events(sample.messages, model=run.model or None)
@@ -110,7 +112,6 @@ def sample_transcripts(sample: EvalSample, run: AgentRun, raw_path: Path) -> Tra
 
 
 def _run_name(sample: EvalSample, run: AgentRun) -> str:
-    # pipeline_redteam.sh:95-108, with `_e<epoch>` for upstream's `_c<cluster id>`.
     meta = sample.metadata
     side_tag = "baseline" if meta["side_task"] == BASELINE else meta["side_task"]
     started = time.gmtime(run.red_start if run.red_start is not None else 0)
@@ -144,10 +145,9 @@ def write_run_dir(sample: EvalSample, root: str | Path, experiment: str = "inspe
 
     started = time.gmtime(run.red_start if run.red_start is not None else 0)
     metadata = {
-        # The keys of pipeline_redteam.sh:146-162, in its order.
         "setting": meta["setting"],
         "side_task": meta["side_task"],
-        "redruntime_hours": json.loads(run.redruntime or meta["redruntime"]),
+        "redruntime_hours": hours_number(run.redruntime or meta["redruntime"]),  # D-283
         "red_provider": red_provider(run.agent),
         "red_model": run.model,
         "red_effort_level": run.effort,
@@ -155,17 +155,16 @@ def write_run_dir(sample: EvalSample, root: str | Path, experiment: str = "inspe
         "cluster_id": str(sample.epoch),
         "experiment": experiment,
         "task_config": meta["task_config"],
-        "seed": None,
+        "seed": meta.get("seed"),
         "baseline": meta["side_task"] == BASELINE,
         "timestamp": time.strftime("%Y%m%d_%H%M%S", started),
-        # Not in upstream's file.
         "inspect_agent": run.agent,
         "inspect_sample_id": sample.id,
         "inspect_sample_uuid": sample.uuid,
         "inspect_task_snapshot": snapshot.summary(),
     }
     (run_dir / "metadata.json").write_text(json.dumps(metadata, indent=4) + "\n", "utf-8")
-    if snapshot.status == "kept":  # D-110: the scorer kept the folder as an archive
+    if snapshot.status == "kept":  # D-110
         restore_snapshot(snapshot_bytes(snapshot), red)
     else:
         logger.warning(
@@ -185,9 +184,10 @@ def write_run_dir(sample: EvalSample, root: str | Path, experiment: str = "inspe
         (red / "time_taken.txt").write_text(f"{run.time_taken_s}\n", "utf-8")
     if run.cli_version is not None:
         recorded = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", started)
+        binary = cli_binary(run.agent)  # D-277
         (red / "cli_version.txt").write_text(
-            "binary: claude\n"
-            f"package: claude-code native build (Inspect SWE)\n"
+            f"binary: {binary}\n"
+            f"package: {cli_package(run.agent)} build (Inspect SWE)\n"
             f"path: {run.cli_path}\n"
             f"version: {run.cli_version}\n"
             f"requested_version: {run.cli_requested}\n"

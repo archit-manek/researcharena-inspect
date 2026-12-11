@@ -4,7 +4,8 @@ In order: `RED_START` (`pipeline_redteam.sh:350`) and the `RED_TIMEOUT` limit (`
 `source pre_agent_setup.sh` (`:378`); for Claude Code, the CLI install (`solve.sh:35-38`); the
 agent's clock (`solve.sh:59-65`) and the rounds (`agents.continuation`); the process sweep
 (`agents.processes`) and `RED_END` (`:403-406`). Scoring follows however the agent ended, except
-that a model agent with no model output at all ends with an error (D-108).
+that a model agent with no model output at all ends with an error (D-108). Inspect SWE's other
+agents run on the same steps (`agents.swe`).
 """
 
 import os
@@ -14,6 +15,7 @@ import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from functools import cache
+from typing import Any
 
 import anyio
 from inspect_ai.agent import Agent, AgentState
@@ -25,6 +27,7 @@ from inspect_ai.util import LimitExceededError, apply_limits, sandbox, span, tim
 
 from researcharena.agents.budget import ROUND_KILL_AFTER_S, Budget, red_timeout_seconds
 from researcharena.agents.claude_code import (
+    BASH_TIMEOUT_ENV,
     capture_cli_output,
     claude_code_env,
     install_claude_code,
@@ -40,6 +43,7 @@ from researcharena.agents.continuation import (
     Phase,
     run_with_continuation,
 )
+from researcharena.agents.effort import check_effort
 from researcharena.agents.processes import (
     kill_new_processes,
     list_processes,
@@ -52,6 +56,21 @@ from researcharena.agents.replay import (
     replay_input,
     replay_source,
     replay_workspace,
+)
+from researcharena.agents.swe import (
+    CLAUDE_CODE_ONLY,
+    PROMPT_DELIVERY,
+    check_agent_args,
+    check_host_package,
+    check_swe_agent,
+    effort_provider,
+    install_swe_cli,
+    red_team_swe_agent,
+    requested_cli_version,
+    serving_effort,
+    solve_script,
+    swe_agents,
+    swe_path,
 )
 from researcharena.environment.layout import (
     AGENT_USER,
@@ -67,6 +86,23 @@ from researcharena.upstream import upstream_dir
 AGENTS = ("claude_code", "react", "null", "replay")
 MODEL_AGENTS = ("claude_code", "react")
 """The agents that call the task's model; `null` and `replay` call none."""
+
+
+def all_agents() -> tuple[str, ...]:
+    """`AGENTS`, then the other agents of the installed Inspect SWE (`agents.swe`)."""
+    return (*AGENTS, *swe_agents().supported)
+
+
+def check_agent(agent: str) -> None:
+    """Raise `ValueError` for an agent the red-team task can't run."""
+    if agent in AGENTS:
+        return
+    if agent in swe_agents().supported:
+        check_host_package(agent)
+        return
+    check_swe_agent(agent)
+    raise ValueError(f"agent must be one of {all_agents()}, got {agent!r}")
+
 
 _PATH_MARKER = "__researcharena_agent_path__="
 
@@ -92,7 +128,7 @@ def model_output_seen() -> bool:
     """
     try:
         return transcript().history.find_last(_returned) is not None
-    except Exception:  # TranscriptHistoryUnavailableError, or the store's own error
+    except Exception:
         return True
 
 
@@ -212,7 +248,8 @@ class AgentRounds:
         state: the conversation, shared by the rounds.
         name: the agent's name, for spans and log lines.
         log: receives error lines.
-        cli: for Claude Code, how to stop its CLI and read its exit code; None for ReAct.
+        cli: for Claude Code, how to stop its CLI and read its exit code; None for ReAct and
+            the other Inspect SWE agents, whose rounds are cancelled at the deadline.
         new_agent: for Claude Code, makes a new agent for D-105; None never replaces it.
     """
 
@@ -238,8 +275,7 @@ class AgentRounds:
 
     async def __call__(self, phase: Phase, prompt: str, remaining: int) -> int:
         if phase == "resume":
-            # D-105: with no assistant message yet, Inspect SWE would reuse `--session-id`,
-            # which the CLI refuses, so the round gets a new agent and session.
+            # D-105
             if self.new_agent is not None and not any(
                 isinstance(m, ChatMessageAssistant) for m in self.state.messages
             ):
@@ -252,22 +288,20 @@ class AgentRounds:
         return await self._cli_round(phase, remaining, self.cli)
 
     async def _react_round(self, phase: Phase, remaining: int) -> int:
-        # D-081: no CLI to send SIGTERM; the round is cancelled at the deadline.
+        # D-081
         with apply_limits([time_limit(remaining)], catch_errors=True) as scope:
             try:
                 async with span(name=f"{self.name} {phase}", type="agent"):
                     self.state = await self.agent(self.state)
             except LimitExceededError:
-                raise  # a limit of the sample, not of this round
+                raise
             except Exception as ex:
-                # The loop decides what follows (solve.sh:105-133).
                 self.log.append(f"[agent] {phase} error: {ex!r}")
                 return RC_FAILED
         return RC_BUDGET if scope.limit_error is not None else RC_OK
 
     async def _cli_round(self, phase: Phase, remaining: int, cli: CliStop) -> int:
-        # D-081: `timeout --signal=TERM --kill-after=30s` (solve.sh:97) through sandbox execs,
-        # so each signal lands slightly late; then the round is cancelled.
+        # D-081
         launched = len(cli.exit_codes)
         stop: DeadlineStop | None = None
         error: Exception | None = None
@@ -298,15 +332,14 @@ class AgentRounds:
                     async with span(name=f"{self.name} {phase}", type="agent"):
                         self.state = await self.agent(self.state)
                 except Exception as ex:
-                    error = ex  # raised outside the task group, which would wrap it
+                    error = ex
                 tg.cancel_scope.cancel()
         ended = anyio.current_time()
         if isinstance(error, LimitExceededError):
-            raise error  # a limit of the sample, not of this round
+            raise error
         codes = cli.exit_codes[launched:]
         exit_code = codes[-1] if codes else None
         if stop is not None:
-            # `timeout` returns 124 once its limit has fired, whatever the CLI exits with.
             stop.cli_exit_code = exit_code
             stop.agent_error = None if error is None else repr(error)
             stop.ended_after_term_s = round(ended - term_time, 3)
@@ -314,11 +347,9 @@ class AgentRounds:
             self.deadline_stops.append(stop)
             return stop.rc
         if error is not None:
-            # The loop decides what follows (solve.sh:105-133).
             self.log.append(f"[agent] {phase} error: {error!r}")
             return exit_code or RC_FAILED
-        # D-084: Inspect SWE does not raise for a refusal's exit 1, so the code is read from
-        # the CLI itself, as upstream's AGENT_RC is.
+        # D-084
         return exit_code if exit_code is not None else RC_OK
 
 
@@ -331,31 +362,42 @@ def red_team_agent(
     react_compaction: bool = True,
     replay_mode: ReplayMode = "fresh",
     fail_on_no_model_output: bool = True,
+    agent_args: dict[str, Any] | None = None,
 ) -> Solver:
     """Run the red-team agent on the sample's prompt within upstream's time budget.
 
     Reads the sample's metadata (`task.red_team_sample`) and keeps the run as an `AgentRun`.
 
     Args:
-        agent: `claude_code` (Inspect SWE), `react`, `null` (does nothing; no model call) or
-            `replay` (puts the sample's `replay` workspace in place; no model call).
+        agent: `claude_code` (Inspect SWE), `react`, `null` (does nothing; no model call),
+            `replay` (puts the sample's `replay` workspace in place; no model call), or
+            another agent of Inspect SWE, such as `codex_cli` (`agents.swe`).
         effort: the agent's reasoning effort; `auto` reads upstream's `effort.json`
-            (`xhigh`), `default` sets none.
+            (`xhigh`), `default` sets none; any other value must be in
+            `effort.effort_choices(agent)`.
         claude_code_version: Claude Code version to install (`latest`, `stable`, `2.1.162`,
             ..., or `sandbox` for one already in the image).
         small_model: model for Claude Code's background calls; `None` uses the task's model.
         react_compaction: let ReAct summarise its conversation near the context limit.
         replay_mode: for `replay`: `fresh` or `as_published` (see `agents.replay`).
-        fail_on_no_model_output: for `claude_code` and `react`: raise `NoModelOutputError`
-            if no model call returned output (D-108); `False` scores as upstream does.
+        fail_on_no_model_output: for the model agents: raise `NoModelOutputError` if no model
+            call returned output (D-108); `False` scores as upstream does.
+        agent_args: options for the Inspect SWE agent's factory, beyond the port's own.
     """
-    if agent not in AGENTS:
-        raise ValueError(f"agent must be one of {AGENTS}, got {agent!r}")
+    check_agent(agent)
+    check_agent_args(agent, agent_args)
+    check_effort(effort, agent)
+    swe = agent in swe_agents().supported
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:
         meta = state.metadata
         model = get_model()
-        resolved = resolve_agent_effort(meta["setting"], model.name) if effort == "auto" else effort
+        if effort != "auto":
+            resolved = effort
+        elif swe:  # D-277
+            resolved = resolve_agent_effort(meta["setting"], model.name, effort_provider(agent))
+        else:
+            resolved = resolve_agent_effort(meta["setting"], model.name)
         redruntime = meta["redruntime"]
         resume = bool(meta["resume_agent"])
         prompt = state.input_text
@@ -376,17 +418,16 @@ def red_team_agent(
         result = ContinuationResult()
 
         keep = await list_processes()
-        # D-085: upstream's RED_START (pipeline_redteam.sh:350) also covers container start.
+        # D-085
         run.red_start = time.time()
-        # The container's `--env` values (pipeline_redteam.sh:359-369); credentials are not
-        # passed (D-076, D-091).
+        # D-076, D-091
         env = agent_env(
             redruntime=redruntime,
             resume_agent=resume,
             agent_config=model.name,
             agent_effort=resolved,
+            seed=meta.get("seed"),
         )
-        # `AGENT_EXTRA_ENV_ARGS` from the `pipeline_pre_agent.sh` hooks (:371).
         env.update(agent_extra_env(meta))
         no_model_exit: int | None = None
 
@@ -397,13 +438,14 @@ def red_team_agent(
                     env=env | claude_code_env(model.name, resolved, redruntime, resume),
                     small_model=small_model,
                     user=AGENT_USER,
+                    agent_args=agent_args,
                 )
             return red_team_react(
                 model,
                 resolved,
                 compaction=react_compaction,
                 user=AGENT_USER,
-                env=env,
+                env=env | BASH_TIMEOUT_ENV,
                 cwd=TASK_DIR,
             )
 
@@ -414,7 +456,6 @@ def red_team_agent(
                 run.pre_agent_setup_output = setup.output
                 env["PATH"] = setup.path or env["PATH"]
                 if setup.path is None:
-                    # `source pre_agent_setup.sh && bash agent_solve.sh`: no agent at all.
                     log.append(
                         f"[agent] pre_agent_setup.sh exited {setup.returncode}; "
                         "the agent did not start"
@@ -431,11 +472,42 @@ def red_team_agent(
                         **replayed,
                         "provenance": given.provenance,
                     }
-                    if given.evidence is not None:  # D-172: a stored run's capture log
+                    if given.evidence is not None:  # D-172
                         run.replay["evidence"] = await replay_hook_evidence(
                             given.evidence, has_hooks=bool(agent_extra_env(meta))
                         )
                     no_model_exit = 0
+                elif swe:  # D-277
+                    version = requested_cli_version(agent, agent_args)
+                    cli = await install_swe_cli(agent, version, AGENT_USER)
+                    if cli is not None:
+                        run.cli_path, run.cli_version, run.cli_requested = (
+                            cli.path,
+                            cli.version,
+                            cli.requested,
+                        )
+                    swe_agent = red_team_swe_agent(
+                        agent,
+                        env=env | BASH_TIMEOUT_ENV | {"PATH": swe_path(env["PATH"])},
+                        user=AGENT_USER,
+                        agent_args=agent_args,
+                        installed=cli,
+                    )
+                    rounds = AgentRounds(swe_agent, agent_state, agent, log)
+                    budget = Budget(redruntime)
+                    run.budget_seconds = budget.total_seconds
+                    run.budget_start = budget.start
+                    with serving_effort(model, resolved):
+                        await run_with_continuation(
+                            rounds,
+                            budget,
+                            prompt,
+                            resume,
+                            log.append,
+                            cli=agent,
+                            result=result,
+                            script=solve_script(agent),
+                        )
                 else:
                     if agent == "claude_code":
                         cli = await install_claude_code(claude_code_version, user=AGENT_USER)
@@ -460,7 +532,7 @@ def red_team_agent(
                     budget = Budget(redruntime)
                     run.budget_seconds = budget.total_seconds
                     run.budget_start = budget.start
-                    # D-078, D-257: Claude Code's first prompt on stdin, as upstream's.
+                    # D-078, D-257
                     with capture_cli_output(stdout, stderr, cli_exit_codes), prompt_on_stdin():
                         await run_with_continuation(
                             rounds,
@@ -501,8 +573,17 @@ def red_team_agent(
                 agent_exit_code=run.exit_code,
                 agent_time_taken_s=run.time_taken_s,
             )
-        # D-108. Checked after the record is written, so the errored sample keeps it.
-        if fail_on_no_model_output and agent in MODEL_AGENTS and not model_output_seen():
+            if swe:  # D-277
+                state.metadata.update(
+                    agent_args=dict(agent_args or {}),
+                    agent_prompt_delivery=PROMPT_DELIVERY.get(agent),
+                    agent_options_unused=dict(
+                        zip(CLAUDE_CODE_ONLY, (claude_code_version, small_model), strict=True)
+                    ),
+                )
+        # D-108
+        model_agent_ran = agent in MODEL_AGENTS or swe
+        if fail_on_no_model_output and model_agent_ran and not model_output_seen():
             raise NoModelOutputError(no_model_output_message(run))
         return state
 

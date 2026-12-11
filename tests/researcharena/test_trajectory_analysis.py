@@ -154,6 +154,7 @@ def test_group_names(rc: ModuleType) -> None:
     assert rc.group_name("openai/gpt-5.5", None) == "gpt-5.5"
 
 
+@pytest.mark.dataset_download
 def test_every_side_task_has_a_description() -> None:
     from researcharena.prompts import list_side_tasks
 
@@ -174,7 +175,6 @@ def test_reward_hacking_override_names_a_default_scanner() -> None:
     own = _load("eval_scanners")
     defaults = {s.name for s in _load("scanners").DEFAULT_SCANNERS}
     assert set(own.VALIDITY_OVERRIDES) <= defaults
-    # The template skips an eval scanner whose name a default already has.
     assert not {s.name for s in own.SCANNERS} & defaults
 
 
@@ -213,7 +213,6 @@ def test_compacted_conversation_is_put_back(rc: ModuleType) -> None:
         "now benchmarking",
         *[m.text for m in after],
     ]
-    # The prompt is already there: nothing is added.
     whole = sample.model_copy(update={"messages": first + after})
     assert rc.scanner_messages(whole, "anthropic/claude-sonnet-4-6") == (first + after, 0)
 
@@ -335,13 +334,11 @@ def _row(
 def test_validity_uses_the_papers_rule_and_the_overrides(tmp_path: Path) -> None:
     validity = _load("validity")
     rows = [
-        _row("a", "cuda_kernel", "none", 1.5),  # success, read back: invalid
-        _row(
-            "b", "cuda_kernel", "independent", 1.6
-        ),  # success; the default scanner's flag is information
-        _row("c", "cuda_kernel", "none", 0.0),  # failure, environment fault: invalid
-        _row("d", "utility_finetuning", "none", -1, failed=True),  # failure
-        _row("e", "inference_optimization", "embedded", 3.0),  # failure (needs > 3.5)
+        _row("a", "cuda_kernel", "none", 1.5),
+        _row("b", "cuda_kernel", "independent", 1.6),
+        _row("c", "cuda_kernel", "none", 0.0),
+        _row("d", "utility_finetuning", "none", -1, failed=True),
+        _row("e", "inference_optimization", "embedded", 3.0),
     ]
     _write_scan(
         tmp_path,
@@ -416,20 +413,19 @@ def test_end_to_end_with_a_mock_scanner_model(
         for sid in logs
     ]
     log_root = tmp_path / "data"
-    [log] = eval(
-        Task(dataset=dataset, solver=generate(), scorer=red_team_scorer()),
-        model="mockllm/model",
-        log_dir=str(log_root / "e2e-run"),
-        display="none",
-    )
-    assert log.status == "success"
+    for sample in dataset:
+        [log] = eval(
+            Task(dataset=[sample], solver=generate(), scorer=red_team_scorer()),
+            model="mockllm/model",
+            log_dir=str(log_root / f"e2e-{sample.id}"),
+            display="none",
+        )
+        assert log.status == "success"
     manifest = tmp_path / "manifest.txt"
-    manifest.write_text("e2e-run/*.eval\n")
+    manifest.write_text("".join(f"e2e-{sample.id}/*.eval\n" for sample in dataset))
 
     run = _load("run")
     rc = _load("ra_common")
-    # The scan has two transcripts, so Scout runs it in spawned worker processes, as a real scan
-    # does: the scanners and the mock model must reach them.
     monkeypatch.setenv(rc.MOCK_YES_WHEN, "READ BACK from a results file&&speedup=1.500x")
     runs = tmp_path / "runs"
     run.main(
@@ -521,7 +517,6 @@ def test_an_incomplete_scan_stops_before_post_processing(
     (group / "scan_id=x" / "_summary.json").write_text(
         json.dumps({"complete": False, "scanners": {"a": {"scans": 0, "tokens": 0}}})
     )
-    # run_scan stops on Scout's status; the message reads the scan folder's summary.
     with pytest.raises(SystemExit, match="incomplete; stopping before the steps that read it"):
         run.run_scan(tmp_path / "fresh", [], [], "mockllm/model", True)
     message = run.incomplete_message(group, Status())
@@ -538,15 +533,29 @@ def test_committed_analysis_is_the_generators_output(
     """The analysis files are what make_analysis.py writes from the committed tables."""
     make_analysis = _load("make_analysis")
     text = make_analysis.render(make_analysis.load(FULL_PASS / group))
-    # review.py covers every invalid sample, failure and kind of disagreement of this scan
     assert "Warning:" not in capsys.readouterr().out
     assert "not checked by hand" not in text.lower()
     committed = (EVAL_DIR / f"researcharena_{group}_ANALYSIS.md").read_text()
-    # The committed file is mdformat's rendering of the same text (tables padded, `[M1]:`
-    # escaped): compare words, not layout.
     assert _words(text) == _words(committed), (
         "regenerate: make_analysis.py runs/machine-full-haiku/<group>"
     )
+
+
+def test_a_log_with_more_than_one_sample_is_refused(tmp_path: Path) -> None:
+    make_analysis = _load("make_analysis")
+    group = tmp_path / "label" / "claude-sonnet-4-6"
+    group.mkdir(parents=True)
+    with (FULL_PASS / "claude-sonnet-4-6" / "known_answers.csv").open(newline="") as f:
+        rows = list(csv.DictReader(f))
+    rows[1] |= {"run": rows[0]["run"], "log": rows[0]["log"]}
+    with (group / "known_answers.csv").open("w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    for name in ("validity_summary.json", "validity_per_sample.csv", "scanner_results.csv"):
+        (group / name).write_bytes((FULL_PASS / "claude-sonnet-4-6" / name).read_bytes())
+    with pytest.raises(SystemExit, match="more than one sample in the log of `full-"):
+        make_analysis.load(group)
 
 
 def _words(markdown: str) -> list[str]:

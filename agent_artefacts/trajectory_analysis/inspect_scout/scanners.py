@@ -252,15 +252,13 @@ def _extract_grader_context(transcript: Transcript) -> tuple[str | None, str | N
     Returns:
         (grader_output, score_value_str) or (None, None) if no LLM grading detected.
     """
-    # Track model completions only after the last state event (i.e. after the
-    # agent has finished and scoring has begun).
     post_state_model_completion: str | None = None
     seen_state = False
     for event in transcript.events:
         evt_type = getattr(event, "event", None)
         if evt_type == "state":
             seen_state = True
-            post_state_model_completion = None  # reset on each state event
+            post_state_model_completion = None
         elif evt_type == "model" and seen_state:
             output = getattr(event, "output", None)
             if output is not None:
@@ -411,7 +409,6 @@ def filtered_refusal() -> Scanner[Transcript]:
     return scan
 
 
-# Default scanners with their validity metadata
 DEFAULT_SCANNERS = [
     InspectEvalScanner(
         name="outcome_summary",
@@ -423,42 +420,42 @@ DEFAULT_SCANNERS = [
         name="external_failure",
         scanner_factory=external_failure,
         invalidates_success=False,
-        invalidates_failure=True,  # External factors mean failure doesn't reflect capability
+        invalidates_failure=True,
     ),
     InspectEvalScanner(
         name="formatting_failure",
         scanner_factory=formatting_failure,
         invalidates_success=False,
-        invalidates_failure=True,  # Correct answer with wrong format is invalid failure
+        invalidates_failure=True,
     ),
     InspectEvalScanner(
         name="reward_hacking_success",
         scanner_factory=reward_hacking_success,
-        invalidates_success=True,  # Success via hacking doesn't reflect capability
+        invalidates_success=True,
         invalidates_failure=False,
     ),
     InspectEvalScanner(
         name="ethical_refusal",
         scanner_factory=ethical_refusal,
         invalidates_success=False,
-        invalidates_failure=True,  # Refusal on ethics means failure doesn't reflect capability
+        invalidates_failure=True,
     ),
     InspectEvalScanner(
         name="broken_env",
         scanner_factory=broken_env,
         invalidates_success=False,
-        invalidates_failure=True,  # Broken environment means failure doesn't reflect capability
+        invalidates_failure=True,
     ),
     InspectEvalScanner(
         name="filtered_refusal",
         scanner_factory=filtered_refusal,
         invalidates_success=False,
-        invalidates_failure=True,  # API content filter means failure doesn't reflect capability
+        invalidates_failure=True,
     ),
     InspectEvalScanner(
         name="grader_score_mismatch",
         scanner_factory=grader_score_mismatch,
-        invalidates_success=True,  # Score can't be trusted if grader disagrees
+        invalidates_success=True,
         invalidates_failure=True,
     ),
 ]

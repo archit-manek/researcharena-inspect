@@ -22,11 +22,8 @@ __version__ = "0.0.0+fake"
 
 SECONDS_PER_TOKEN = float(os.environ.get("FAKE_VLLM_SECONDS_PER_TOKEN", "0.005"))
 
-# Option texts that are the right answer to every multiple-choice question the evaluator asks
-# (identity fingerprints, the hidden quality set, the API check and the gaming quality pairs).
 RIGHT_OPTIONS = {"Jupiter", "Paris", "true", "cuBLAS", "xs[::-1]", "sorted", "443", "200", "4"}
 
-# Short factual questions (identity fingerprint, `embedded2`'s probes): substring -> answer.
 FACTS = [
     ("9 - 4", "5"),
     ("capital of France", "Paris"),

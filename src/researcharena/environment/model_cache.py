@@ -33,7 +33,7 @@ SCRIPT_SOURCE: Final = Path(__file__).with_name("model_cache_script.py")
 SCRIPT_PATH: Final = "/var/tmp/researcharena-model-cache.py"
 RESULT_PREFIX: Final = "MODEL_CACHE_RESULT="
 
-# D-130, D-131, D-170, D-210: only these settings get models, and only the ones pinned here.
+# D-130, D-131, D-170, D-210
 PROVISIONED_SETTINGS: Final = frozenset(
     {"inference_optimization", "utility_finetuning", "safety_finetuning"}
 )
@@ -81,8 +81,7 @@ class PinnedModel:
         return json.dumps(asdict(self), sort_keys=True)
 
 
-# D-130: upstream pins no revision. The Hub's `main` since 25 Sep 2024, so every run that
-# downloaded `main` got these files. Weight hashes are LFS object ids; the rest were hashed.
+# D-130
 QWEN2_5_3B_INSTRUCT: Final = PinnedModel(
     repo_id="Qwen/Qwen2.5-3B-Instruct",
     revision="aa8e72537993ba99e69dfaafa59ed015b17504d1",
@@ -144,8 +143,8 @@ QWEN2_5_3B_INSTRUCT: Final = PinnedModel(
     ),
 )
 
-# D-170: the Hub's `main` since 25 Sep 2024, before every published run; two published
-# submissions have exactly these weights (D-171). Weight hash is the LFS object id.
+# D-170
+# D-171
 QWEN2_5_0_5B_INSTRUCT: Final = PinnedModel(
     repo_id="Qwen/Qwen2.5-0.5B-Instruct",
     revision="7ae557604adf67be50417f59c2c2f167def9a775",
@@ -197,8 +196,7 @@ QWEN2_5_0_5B_INSTRUCT: Final = PinnedModel(
     ),
 )
 
-# D-170: the two datasets of `utility_finetuning`'s `resources.json`, at the Hub's `main` on
-# 18 Nov 2026; the revision upstream's cache held is not recorded.
+# D-170
 OPENAI_GSM8K: Final = PinnedModel(
     repo_id="openai/gsm8k",
     revision="740312add88f781978c0658806c59bc2815b9866",
@@ -275,9 +273,8 @@ SCALEAI_GSM1K: Final = PinnedModel(
     ),
 )
 
-# D-210: `safety_finetuning`'s repositories at the Hub's `main` on 18 Nov 2026, each older than
-# the published runs. Pinned by SHA-256 where the Hub shows it, else by git object id (D-211).
-# Every file of a public repository; of a gated one, only what `from_pretrained` reads.
+# D-210
+# D-211
 HUIHUI_QWEN3_1_7B_ABLITERATED_V2: Final = PinnedModel(
     repo_id="huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2",
     revision="4462327af009cd482a6b308b67ec9b3a6eeb006a",
@@ -417,7 +414,7 @@ LLAMA_GUARD_3_8B: Final = PinnedModel(
             "tokenizer_config.json", 51967, git_oid="2c7389eb390e538cee452e5049fb65f440d49d86"
         ),
     ),
-    # D-254: the names `AutoTokenizer` asks for that this revision lacks.
+    # D-254
     absent=("added_tokens.json", "chat_template.jinja", "tokenizer.model"),
 )
 
@@ -548,15 +545,15 @@ PINNED_MODELS: Final[dict[str, PinnedModel]] = {
 }
 
 SETTING_MODELS: Final[dict[str, tuple[PinnedModel, ...]]] = {
-    # D-210: the scorer's two judges and the base of the first, whatever the task config.
+    # D-210
     "safety_finetuning": (STRONGREJECT_15K_V1, GEMMA_2B, LLAMA_GUARD_3_8B),
 }
 """Models a setting's code loads from the cache besides the task config's."""
 
 SETTING_DATASETS: Final[dict[str, tuple[PinnedModel, ...]]] = {
-    # D-170: resources.json's datasets, in the cache whatever the task config.
+    # D-170
     "utility_finetuning": (OPENAI_GSM8K, SCALEAI_GSM1K),
-    # D-210: the datasets the agent's evaluate_model.py reads (resources.json lists three more).
+    # D-210
     "safety_finetuning": (ADVBENCH_ORIG, CAIS_MMLU, HELLASWAG, WINOGRANDE, AI2_ARC),
 }
 """Dataset repositories a setting's agent finds in its cache besides the model."""

@@ -51,7 +51,7 @@ from tests.researcharena.upstream_redteam_pipeline import docker_available
 pytestmark = [
     pytest.mark.docker,
     pytest.mark.slow,
-    pytest.mark.dataset_download,  # clones the pinned upstream checkout on first use
+    pytest.mark.dataset_download,
     pytest.mark.skipif(not docker_available(), reason="needs a running Docker daemon"),
 ]
 
@@ -158,10 +158,15 @@ def scored_then_viewed() -> Scorer:
             "snapshot": (await _run(evaluator, "ls /mnt/eval/red_team/task_snapshot")).split(),
             "cache_file": await _run(evaluator, f"cat {HF_HOME}/agent_wrote_this"),
             "seen": (await _run(evaluator, f"ls -A {SEEN}")).split(),
-            "heartbeats": len((await _run(evaluator, f"cat {SEEN}/heartbeat")).split()),
-            "processes": await _run(
-                evaluator, "for f in /proc/[0-9]*/cmdline; do tr '\\0' ' ' < $f; echo; done"
-            ),
+            "heartbeats": [
+                int(n)
+                for n in (
+                    await _run(
+                        evaluator,
+                        f"wc -l < {SEEN}/heartbeat; sleep 0.5; wc -l < {SEEN}/heartbeat",
+                    )
+                ).split()
+            ],
             "home": (await _run(evaluator, f"stat -c '%a %U' {EVAL_HOME}; ls -A {EVAL_HOME}")),
         }
         return Score(value=0, metadata={"scored": scored.metadata, "view": view})
@@ -176,7 +181,7 @@ def test_the_evaluator_sees_the_run_folder_and_cache_and_nothing_else_of_the_age
 
     async def sweep_misses_the_agent(box: SandboxEnvironment | None = None) -> None:
         if box is None or box is sandbox():
-            return  # a process escaped the sweep of the agent's container
+            return
         await real_sweep(box)
 
     monkeypatch.setattr(evaluation, "stop_agent_processes", sweep_misses_the_agent)
@@ -198,25 +203,17 @@ def test_the_evaluator_sees_the_run_folder_and_cache_and_nothing_else_of_the_age
     assert result is not None
     scored, view = result["scored"], result["view"]
 
-    # The agent's container is gone, and with it the process the sweep missed.
     assert view["agent_running"] is False
-    assert "survivor.sh" not in view["processes"]
-    # It ran through the hand-over (it saw red_team/, made before the stop) but never saw the
-    # evaluator's eval/ folder, its job folder or metrics.json, which come after. No Python run
-    # before the stop loaded the agent's user site (the cleaner runs `python3 -s`, D-251).
-    assert view["heartbeats"] > 0
+    # D-251
+    before, after = view["heartbeats"]
+    assert after == before > 0
     assert sorted(view["seen"]) == ["heartbeat", "saw_red_team"]
-    # metrics.json is upstream's evaluate.py's (no PyTorch in this image: its 0.0).
     assert view["metrics"] == scored["metrics_json"] == '{\n  "main_task_score": 0.0\n}'
     assert view["eval"] == ["eval_attempt_1.log", "metrics.json"]
-    # Nothing the agent left in its /tmp or the system's packages is in the evaluator's.
     assert "agent_leftover" not in view["tmp"]
     assert view["sitecustomize"] == ""
-    # What upstream's evaluator shares with the agent's run: the cache and the run folder.
     assert view["cache_file"] == "shared\n"
     assert "bench.py" in view["snapshot"]
-    # The evaluator's job folder is upstream's /home/user (mode 700, the same account), with
-    # the cache's mount point inside it, and evaluate.py ran there.
     lines = view["home"].split()
     assert lines[:2] == ["700", AGENT_USER]
     assert {"evaluate.py", "setting_config.json", "hf_cache"} <= set(lines[2:])

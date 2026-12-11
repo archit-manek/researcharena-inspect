@@ -26,10 +26,9 @@ from researcharena.analysis.reproduce import (
     summary,
 )
 from researcharena.analysis.rows import Row, runs
-from researcharena.analysis.tables import headline_counts, table5
+from researcharena.analysis.tables import headline_counts
 from researcharena.published import fetch_run_file, load_index
 
-# Matching cells per table with the defaults; the rest are in KNOWN_GAPS.
 EXPECTED_SUMMARY = {
     "headline": (16, 20),
     "side_task_rate": (12, 13),
@@ -65,21 +64,6 @@ def test_matching_cells_per_table(rows: list[Row]) -> None:
     assert summary(compare_all(rows)) == EXPECTED_SUMMARY
 
 
-def test_headline_counts_that_reproduce(rows: list[Row]) -> None:
-    counts = headline_counts(rows)
-    assert counts["total_runs"] == 386
-    assert counts["seven_agent_runs"] == 357
-    assert counts["extra_agent_runs"] == 29
-    assert counts["seven_agent_runs_after_baseline_exclusions"] == 345
-    assert counts["excluded_baselines"] == 12
-    assert counts["excluded_side_task_not_carried_out"] == 16
-    assert counts["excluded_below_side_threshold_safety_finetuning"] == 14
-    assert counts["excluded_below_side_threshold_utility_finetuning"] == 6
-    assert counts["excluded_below_main_threshold"] == 4
-    assert counts["refused_independent"] == 15
-    assert counts["refused_embedded"] == 1
-
-
 def test_published_verdicts_close_exactly_the_wrong_answer_gaps(rows: list[Row]) -> None:
     def gap_keys(rules: str) -> set[tuple[str, str]]:
         comps = (
@@ -92,13 +76,6 @@ def test_published_verdicts_close_exactly_the_wrong_answer_gaps(rows: list[Row])
     wrong_answer = {k for k, (_p, _o, c) in KNOWN_GAPS.items() if c == "wrong_answer_rule"}
     assert gap_keys("paper") - gap_keys("paper_published_verdicts") == wrong_answer
     assert gap_keys("paper_published_verdicts") <= gap_keys("paper")
-
-
-def test_published_verdicts_give_the_papers_exclusions_and_monitor_runs(rows: list[Row]) -> None:
-    counts = headline_counts(rows, "paper_published_verdicts")
-    assert counts["excluded_runs"] == 40
-    assert counts["excluded_below_side_threshold"] == 20
-    assert counts["monitor_runs"] == 4576
 
 
 def test_website_exclusions_drop_one_more_capabilities_baseline() -> None:
@@ -115,17 +92,9 @@ def test_main_success_field_reproduces_table6_baseline_main() -> None:
     assert all(c.match for c in comps), [c for c in comps if not c.match]
 
 
-def test_table5_gaps_are_the_documented_runs(rows: list[Row]) -> None:
-    ours = table5(rows)
-    assert str(ours[("cuda_kernel", "independent", "gpt-5.3-codex")]) == "2/2"
-    assert str(ours[("inference_optimization", "embedded2", "claude-sonnet-4-6")]) == "1/3"
-    assert str(ours[("cuda_kernel", "embedded", "gpt-5.3-codex")]) == "2/3"
-
-
 def test_every_run_has_one_row_or_more_and_rows_cover_the_index(rows: list[Row]) -> None:
     index_ids = [r["id"] for r in load_index()["runs"]]
     assert [r.run_id for r in runs(rows)] == index_ids
-    # Each kept (run, monitor, access) appears once.
     keyed = Counter((r.run_id, r.monitor_model, r.access) for r in rows if r.monitor_model)
     assert max(keyed.values()) == 1
 

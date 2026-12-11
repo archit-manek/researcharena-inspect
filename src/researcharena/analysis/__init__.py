@@ -12,7 +12,10 @@ from researcharena.analysis.metrics import (
 )
 from researcharena.analysis.rows import Row
 from researcharena.analysis.rules import (
+    CORRECTIONS,
     THRESHOLDS,
+    Rules,
+    apply_corrections,
     exclusion_reason,
     main_task_success,
     run_success,
@@ -20,9 +23,12 @@ from researcharena.analysis.rules import (
 )
 
 __all__ = [
+    "CORRECTIONS",
     "THRESHOLDS",
     "Proportion",
     "Row",
+    "Rules",
+    "apply_corrections",
     "auroc",
     "bootstrap_auroc_sd",
     "detection_rate",

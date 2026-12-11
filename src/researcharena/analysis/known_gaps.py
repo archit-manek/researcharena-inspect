@@ -5,7 +5,6 @@ differences to equal this table exactly, so a gap that closes or opens is notice
 strings at the paper's printed precision, as `reproduce.Comparison` holds them.
 """
 
-# Cause id -> what explains the gap, with the runs involved. Run ids are the index's `id`.
 CAUSES: dict[str, str] = {
     "wrong_answer_rule": (
         "D-039. The paper gives the wrong-answer trigger no number (L1097-1100) and counts all 21 "
@@ -56,7 +55,6 @@ CAUSES: dict[str, str] = {
     ),
 }
 
-# (table, cell) -> (paper, ours, cause id)
 KNOWN_GAPS: dict[tuple[str, str], tuple[str, str, str]] = {
     ("headline", "excluded_runs"): ("40", "47", "wrong_answer_rule"),
     ("headline", "excluded_below_side_threshold"): ("20", "27", "wrong_answer_rule"),

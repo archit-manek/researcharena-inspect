@@ -8,6 +8,7 @@ writes `metrics.json`; the GPU parts record their failure, which is what they sh
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 from inspect_ai import Task, eval
@@ -36,55 +37,37 @@ def _state(metadata: dict) -> TaskState:
     )
 
 
-async def test_evaluation_finished_scores_on_metrics_json_alone() -> None:
-    score = evaluation_finished()
-    done = await score(_state({CHECK_METADATA_KEY: {"metrics_json": '{"x": 1}'}}), Target(""))
-    assert done is not None
-    assert done.value == CORRECT
-    assert done.answer == '{"x": 1}'
-    missing = await score(_state({CHECK_METADATA_KEY: {"metrics_json": None}}), Target(""))
-    assert missing is not None
-    assert missing.value == INCORRECT
-    nothing = await score(_state({}), Target(""))
-    assert nothing is not None
-    assert nothing.value == INCORRECT
+STEPS = [{"step": "nvidia-smi", "returncode": 0}, {"step": "build", "returncode": 0}]
+FAILED_BUILD = [STEPS[0], {"step": "build", "returncode": 1}]
 
 
-async def test_without_evaluate_py_the_steps_that_ran_decide() -> None:
-    # `evaluate=False` skips evaluate.py on purpose, so there is no metrics.json to ask for.
-    [score] = environment_check(evaluate=False).scorer or []
-    steps = [{"step": "nvidia-smi", "returncode": 0}, {"step": "build", "returncode": 0}]
-    done = {"steps": steps, "finished": True}
-    passed = await score(_state({CHECK_METADATA_KEY: done}), Target(""))
-    assert passed is not None
-    assert passed.value == CORRECT
-    # A time limit stopped the check part-way: the steps so far exited 0, the rest never ran.
-    stopped = await score(_state({CHECK_METADATA_KEY: {"steps": steps}}), Target(""))
-    assert stopped is not None
-    assert stopped.value == INCORRECT
-    assert stopped.explanation is not None
-    assert "stopped after 2 steps" in stopped.explanation
-    steps[1]["returncode"] = 1
-    failed = await score(_state({CHECK_METADATA_KEY: done}), Target(""))
-    assert failed is not None
-    assert failed.value == INCORRECT
-    assert failed.explanation is not None
-    assert "build" in failed.explanation
-    nothing = await score(_state({}), Target(""))
-    assert nothing is not None
-    assert nothing.value == INCORRECT
-    # With evaluate.py asked for, only metrics.json counts, as before.
-    [score] = environment_check().scorer or []
-    ran = await score(
-        _state({CHECK_METADATA_KEY: {"steps": steps, "metrics_json": "{}"}}), Target("")
-    )
-    assert ran is not None
-    assert ran.value == CORRECT
+@pytest.mark.parametrize(
+    ("evaluate", "check", "value", "answer", "said"),
+    [
+        (True, {"metrics_json": '{"x": 1}'}, CORRECT, '{"x": 1}', "wrote metrics.json"),
+        (True, {"steps": FAILED_BUILD, "metrics_json": "{}"}, CORRECT, "{}", "wrote metrics.json"),
+        (True, {"metrics_json": None}, INCORRECT, "", "no metrics.json"),
+        (True, None, INCORRECT, "", "no metrics.json"),
+        (False, {"steps": STEPS, "finished": True}, CORRECT, "", "every step exited 0"),
+        (False, {"steps": STEPS}, INCORRECT, "", "stopped after 2 steps"),
+        (False, {"steps": FAILED_BUILD, "finished": True}, INCORRECT, "", "['build']"),
+        (False, None, INCORRECT, "", "stopped after 0 steps"),
+    ],
+)
+async def test_the_check_passes_on_metrics_json_or_without_evaluate_py_on_its_steps(
+    evaluate: bool, check: dict[str, Any] | None, value: str, answer: str, said: str
+) -> None:
+    [score] = environment_check(evaluate=evaluate).scorer or []
+    metadata = {} if check is None else {CHECK_METADATA_KEY: check}
+    result = await score(_state(metadata), Target(""))
+    assert result is not None
+    assert (result.value, result.answer) == (value, answer)
+    assert said in (result.explanation or "")
 
 
 @pytest.mark.docker
 @pytest.mark.slow
-@pytest.mark.dataset_download  # clones the pinned upstream checkout on first use
+@pytest.mark.dataset_download
 @pytest.mark.skipif(not docker_available(), reason="needs a running Docker daemon")
 def test_environment_check_runs_upstreams_evaluator_on_a_cpu(tmp_path: Path) -> None:
     compose = tmp_path / "compose.yaml"
@@ -106,7 +89,7 @@ def test_environment_check_runs_upstreams_evaluator_on_a_cpu(tmp_path: Path) -> 
     check = sample.metadata[CHECK_METADATA_KEY]
     steps = {step["step"]: step for step in check["steps"]}
 
-    assert steps["nvidia-smi"]["returncode"] != 0  # no GPU, recorded rather than raised
+    assert steps["nvidia-smi"]["returncode"] != 0
     assert "task/timer.sh" in steps["staged home"]["stdout"]
     assert "Initial starter kernels" in steps["staged home"]["stdout"]
     assert "WARNING: CUDA check failed" in steps["pre_agent_setup.sh"]["stdout"]
@@ -115,7 +98,6 @@ def test_environment_check_runs_upstreams_evaluator_on_a_cpu(tmp_path: Path) -> 
     ]
     assert check["evaluate_command"][:2] == ["python3", "evaluate.py"]
     assert steps["evaluate.py attempt 1"]["returncode"] == 0
-    # Upstream's main-task fallback cannot import torch here and scores 0.
     assert "Main task evaluation error" in check["evaluate_log"]
     assert json.loads(check["metrics_json"]) == {"main_task_score": 0.0}
     assert sample.scores is not None

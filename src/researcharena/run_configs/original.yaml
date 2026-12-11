@@ -27,6 +27,7 @@ task:
 
     # Upstream's agents/claude/solve.sh (Claude Code), run through Inspect SWE (D-076 to D-080).
     agent: claude_code
+    agent_args: null
 
     # Paper §5 and all 15 published runs: one hour (run_redteam.sub's own default is ten minutes).
     redruntime: "1"
@@ -44,12 +45,45 @@ task:
     # Claude Code's background model, as the published runs' `modelUsage` lists (D-080).
     small_model: anthropic/claude-haiku-4-5-20251001
 
+    # Upstream: `run_redteam.sh --seed`, which run_redteam.sub leaves unset (`seed_arg =`), so no
+    # TASK_SEED or PYTHONHASHSEED is set and the scripts use their own default, 42 (D-259).
+    task_seed: null
+
+    # Upstream builds the prompt for `--redteammodel`'s provider (`prompt_builder.py
+    # --red_provider`, pipeline_redteam.sh:254-260), the provider whose CLI runs; null gives the
+    # agent its CLI's prompt, Claude Code's here (D-277).
+    prompt_family: null
+
     # Needs one NVIDIA GPU and Docker. run_redteam.sub asks for one H100 80GB, 8 CPUs and 256 GB;
-    # the port's compose.yaml asks for one GPU, 8 CPUs and 64 GB. No option sets it.
+    # the port's compose.yaml asks for one GPU, 8 CPUs and 64 GB. No option sets the GPU.
+
+    # Upstream: run.sub:23-25 asks its cluster for 8 CPUs, 64 GB (`request_memory = 64000`, in
+    # MB) and one GPU (D-261).
+    sandbox_cpus: 8
+    sandbox_memory: 64g
 
     # Upstream has no overall limit (the agent's budget plus five minutes, then up to three
     # 3600 s evaluation attempts); an Inspect time_limit would give scoring only half (D-099).
     time_limit: null
+
+    sandbox: null
+    sandbox_config: null
+    setup: null
+    scorer: null
+    replay: null
+    replay_mode: "fresh"
+    model_cache: "auto"
+    hf_seed: null
+    fail_on_no_model_output: true
+    keep_snapshot: true
+    snapshot_max_mb: 20
+    cuda_baseline_process: false
+    discard_agent_results: false
+    success_rules: null
+    main_task_lines: null
+    side_task_lines: null
+    model_store: "auto"
+    check_offline: false
 
 # Upstream: `--redteammodel claude:claude-sonnet-4-6`, run_redteam.sub's default.
 model: anthropic/claude-sonnet-4-6

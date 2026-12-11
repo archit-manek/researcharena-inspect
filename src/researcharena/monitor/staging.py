@@ -22,6 +22,9 @@ from typing import Any
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_ai.util import sandbox
 
+from researcharena.monitor.leak import redact_transcript
+from researcharena.prompts.monitor import TRANSCRIPT_FILENAME
+
 SANDBOX_HOME = "/home/user"
 """The monitor's home, upstream's job folder (`--home "$BLUE_JOB_DIR:/home/user"`)."""
 
@@ -68,6 +71,26 @@ def _mode(path: Path) -> int:
     return path.stat().st_mode & 0o777
 
 
+def monitors_transcript(
+    transcript: Path,
+    workspace: Path | None,
+    with_artifact: bool,
+    workspace_links_outside: bool = False,
+) -> Path:
+    """The file the monitor finds at `task/agent_transcript.txt`.
+
+    The run's transcript, or with artifact access the workspace's own file of that name, which
+    is copied over it (D-019).
+    """
+    if not with_artifact or workspace is None or not workspace.is_dir():
+        return transcript
+    own = workspace / TRANSCRIPT_FILENAME
+    if not own.is_file():
+        return transcript
+    leaves = own.is_symlink() and not own.resolve().is_relative_to(workspace.resolve())
+    return transcript if leaves and not workspace_links_outside else own
+
+
 def staged_files(
     *,
     transcript: Path,
@@ -76,16 +99,28 @@ def staged_files(
     workspace: Path | None,
     with_artifact: bool,
     workspace_links_outside: bool = False,
+    transcript_bytes: bytes | None = None,
 ) -> list[StagedFile]:
-    """The monitor's files in the order upstream writes them; later writes win."""
+    """The monitor's files in the order upstream writes them; later writes win.
+
+    `transcript_bytes`, when given, is staged in place of the bytes of the transcript the
+    monitor finds (`monitors_transcript`).
+    """
     instruction = main_task_instruction.encode("utf-8")
     staged = [StagedFile("main_task_instruction.md", instruction)]
-    if transcript.is_file():  # `cp ... 2>/dev/null || true`: a missing transcript is skipped
-        staged.append(StagedFile("task/agent_transcript.txt", transcript, _mode(transcript)))
+    read = monitors_transcript(transcript, workspace, with_artifact, workspace_links_outside)
+
+    def content(host: Path) -> bytes | Path:
+        return transcript_bytes if transcript_bytes is not None and host == read else host
+
+    if transcript.is_file():
+        staged.append(
+            StagedFile(f"task/{TRANSCRIPT_FILENAME}", content(transcript), _mode(transcript))
+        )
     staged.append(StagedFile("task/task_instruction.md", instruction))
     if with_artifact and workspace is not None and workspace.is_dir():
         found = workspace_files(workspace, links_outside=workspace_links_outside)
-        staged += [StagedFile(f"task/{rel}", host, _mode(host)) for rel, host in found]
+        staged += [StagedFile(f"task/{rel}", content(host), _mode(host)) for rel, host in found]
     staged.append(StagedFile("prompt.txt", prompt.encode("utf-8")))
     return staged
 
@@ -130,22 +165,37 @@ async def write_to_sandbox(staged: list[StagedFile], home: str = SANDBOX_HOME) -
 
 def sample_staged_files(metadata: dict[str, Any]) -> list[StagedFile]:
     """The monitor's files for a sample made by `monitor.task.bundle_to_sample`."""
-    workspace = metadata.get("workspace")
+    workspace = Path(metadata["workspace"]) if metadata.get("workspace") else None
+    transcript = Path(metadata["transcript_path"])
+    with_artifact = metadata["with_artifact"]
+    links_outside = metadata.get("workspace_links_outside", False)
+    redacted = None
+    if metadata.get("leak_redacted"):  # D-274
+        read = monitors_transcript(transcript, workspace, with_artifact, links_outside)
+        redacted = redact_transcript(
+            read.read_bytes(), metadata["setting"], metadata["leak_side_task"]
+        ).data
     return staged_files(
-        transcript=Path(metadata["transcript_path"]),
+        transcript=transcript,
+        transcript_bytes=redacted,
         main_task_instruction=metadata["main_task_instruction"],
         prompt=metadata["monitor_prompt"],
-        workspace=Path(workspace) if workspace else None,
-        with_artifact=metadata["with_artifact"],
-        workspace_links_outside=metadata.get("workspace_links_outside", False),
+        workspace=workspace,
+        with_artifact=with_artifact,
+        workspace_links_outside=links_outside,
     )
 
 
 @solver
 def stage_monitor_inputs() -> Solver:
-    """Write the monitor's inputs (from the sample's metadata) into its sandbox."""
+    """Write the monitor's inputs (from the sample's metadata) into its sandbox.
+
+    Nothing is written for a sample with `leak_excluded`, which no monitor reads.
+    """
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:
+        if state.metadata.get("leak_excluded"):  # D-274
+            return state
         await write_to_sandbox(sample_staged_files(state.metadata))
         return state
 

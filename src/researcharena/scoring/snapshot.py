@@ -82,7 +82,6 @@ class TaskSnapshot(StoreModel):
 
     def summary(self) -> dict[str, Any]:
         """The record without the archive, for the sample's metadata."""
-        # `excluded` only when non-empty, so other settings' records keep their keys.
         return {
             k: v
             for k, v in self.model_dump().items()
@@ -110,7 +109,7 @@ async def keep_task_snapshot(
     start = time.monotonic()
     try:
         await _archive_in_sandbox(record, max_bytes, exclude)
-    except Exception as e:  # the score must not depend on the snapshot
+    except Exception as e:
         record.status = "error"
         record.error = f"{type(e).__name__}: {e}"
         record.archive = ""
@@ -132,8 +131,6 @@ async def keep_task_snapshot(
 async def _archive_in_sandbox(
     record: TaskSnapshot, max_bytes: int, exclude: tuple[str, ...] = ()
 ) -> None:
-    # The evaluator's leftovers (the agent's user) could still write into the folder;
-    # upstream's evaluator container is gone at this point.
     await stop_agent_processes(evaluator_sandbox())
     box = evaluator_sandbox()
     prepared = await box.exec(["install", "-d", "-m", "700", _SCRATCH], user="root")
@@ -253,7 +250,6 @@ def restore_snapshot(archive: bytes, parent: Path) -> dict[str, Any]:
                 report["links"] += 1
             else:
                 report["skipped"].append(key)
-    # Folder modes and times last, deepest first, so read-only folders could be filled.
     for key in sorted(folders, key=lambda k: k.count("/"), reverse=True):
         mode, mtime = folders[key]
         target = parent / Path(*PurePosixPath(key).parts)
