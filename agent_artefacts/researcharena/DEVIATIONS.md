@@ -26,7 +26,7 @@ Upstream runs on an HTCondor cluster: bash scripts start the agent in an Apptain
 | D-250 | The run folder's volume is mounted, empty, in the agent's container too, so the workspace reaches the scorer without a copy through the host. | No |
 | D-251 | The workspace is cleaned and copied inside the agent's container after its processes are killed, not on the host. | No |
 | D-252 | One scoring container serves all three scoring attempts, with its own `/tmp`; upstream starts one per attempt, with the host's `/tmp`. | No |
-| D-261 | 8 CPUs, 64 GB, one GPU and one bridge network. Upstream asks for an H100, 8 CPUs and 256 GB, and shares the host's network. | Not measured |
+| D-261 | 8 CPUs, 64 GB, one GPU and one bridge network. Upstream asks for an H100, 8 CPUs and 256 GB, and shares the host's network. `sandbox_cpus` and `sandbox_memory` (defaults 8 and `64g`) change the CPUs and memory of the agent's and the evaluator's containers; the GPU and the network stay fixed. | Not measured |
 | D-262 | The image is upstream's `containers/arena.def` as a `Dockerfile`, base image pinned by digest. All 275 package pins match. | No |
 | D-090 | The agent runs as `user` (uid 1000), not as the cluster account. | No |
 | D-097 | Before each scoring attempt the port kills every process of the agent's user. Upstream kills what `nvidia-smi` lists, which in a container is host processes or none. | No |
