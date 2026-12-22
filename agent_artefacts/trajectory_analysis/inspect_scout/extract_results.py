@@ -37,14 +37,12 @@ def extract_transcript_limits(scan_dir: Path) -> tuple[dict[str, int], list[dict
 
     Returns: (limit_counts dict, list of samples that hit limits)
     """
-    # Use outcome_summary as the source for transcript metadata
     parquet_path = scan_dir / "outcome_summary.parquet"
     if not parquet_path.exists():
         return {}, []
 
     df = pd.read_parquet(parquet_path)
 
-    # Count limits by type
     limit_counts: dict[str, int] = {}
     limited_samples = []
 
@@ -77,14 +75,12 @@ def extract_scanner_results(scan_dir: Path, scanner_name: str) -> tuple[int, int
     df = pd.read_parquet(parquet_path)
     total = len(df)
 
-    # For string scanners, all results are "flagged"
     if scanner_name == "outcome_summary":
         flagged = df[["transcript_task_id", "transcript_score", "value"]].to_dict(
             "records"
         )
         return total, total, flagged
 
-    # For boolean scanners, find true values
     true_df = df[df["value"] == "true"]
     flagged_count = len(true_df)
 
@@ -112,10 +108,8 @@ def main():
     scan_dir = find_scan_dir(results_path)
     separator = "=" * 70
 
-    # Load summary
     summary = load_summary(scan_dir)
 
-    # Overall statistics from outcome_summary
     total, _, outcomes = extract_scanner_results(scan_dir, "outcome_summary")
     scores: dict[str, int] = {}
     for item in outcomes:
@@ -127,7 +121,6 @@ def main():
         for score, count in sorted(scores.items())
     )
 
-    # Extract limit information
     limit_counts, limited_samples = extract_transcript_limits(scan_dir)
     total_limited = sum(limit_counts.values())
 
@@ -153,7 +146,6 @@ Score distribution:
 {score_distribution}{limit_distribution}
 """
 
-    # Collect scanner names
     scanner_names = [
         "external_failure",
         "formatting_failure",
@@ -165,7 +157,6 @@ Score distribution:
         if name not in scanner_names and name != "outcome_summary" and not name.startswith("_"):
             scanner_names.append(name)
 
-    # Scanner results summary
     scanner_summary_lines = []
     for scanner_name in scanner_names:
         total_scanned, flagged, _ = extract_scanner_results(scan_dir, scanner_name)
@@ -181,7 +172,6 @@ SCANNER RESULTS SUMMARY
 {chr(10).join(scanner_summary_lines)}
 """
 
-    # Detailed results for each scanner
     for scanner_name in scanner_names:
         total_scanned, flagged, items = extract_scanner_results(scan_dir, scanner_name)
         if flagged == 0:
@@ -201,7 +191,6 @@ DETAILED: {scanner_name.upper()} ({flagged} flagged)
 {"".join(details)}
 """
 
-    # Add detailed limit information if any samples hit limits
     if limited_samples:
         limit_details = []
         for item in limited_samples:
@@ -217,12 +206,10 @@ SAMPLES HITTING LIMITS ({total_limited} total)
 {"".join(limit_details)}
 """
 
-    # Write main summary to file
     output_path = results_path / "results_summary.txt"
     with open(output_path, "w") as f:
         f.write(output)
 
-    # Write all outcome summaries to separate file
     _, _, outcomes = extract_scanner_results(scan_dir, "outcome_summary")
     outcome_details = [
         f"Task: {item.get('transcript_task_id', 'N/A')} (score: {item.get('transcript_score', 'N/A')})\n  {item.get('value', 'N/A')}\n"

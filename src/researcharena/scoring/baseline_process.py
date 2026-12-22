@@ -44,8 +44,6 @@ SCRIPT = f"{WORK_DIR}/cuda_baseline.py"
 LOG_PATH = f"{EVAL_DIR}/eval/cuda_baseline.log"
 DEFAULT_CACHE = f"{SNAPSHOT_DIR}/workspace/{CACHE_NAME}"
 
-# Not only on PASS: the first of these that is a JSON object is the main score with no benchmark,
-# its speedup on PASS and 0.0 otherwise (`evaluate.py:32-53`).
 READ_BACK_FILES = (
     "workspace/final_results.json",
     "final_results.json",
@@ -201,19 +199,22 @@ async def _present(command: EvaluationCommand, names: tuple[str, ...]) -> list[s
     return [line for line in result.stdout.splitlines() if line in names]
 
 
-async def _code_is_upstreams(command: EvaluationCommand) -> dict[str, bool]:
+async def code_is_upstreams(
+    command: EvaluationCommand, names: tuple[str, ...] = CHECKED_FILES
+) -> dict[str, bool]:
+    """Whether each of the snapshot's `names` is upstream's file byte for byte."""
     result = await _as_user(
         command,
         'cd -- "$1" && shift && for f in "$@"; do [ -f "$f" ] && sha256sum -- "$f"; done; true',
         SNAPSHOT_DIR,
-        *CHECKED_FILES,
+        *names,
     )
     found = {
         parts[1].lstrip("*"): parts[0]
         for line in result.stdout.splitlines()
         if len(parts := line.split()) == 2
     }
-    return {name: found.get(name) == upstream_sha256(name) for name in CHECKED_FILES}
+    return {name: found.get(name) == upstream_sha256(name) for name in names}
 
 
 def process_command(timeout: int = EVAL_TIMEOUT_SECONDS) -> list[str]:
@@ -233,14 +234,11 @@ async def measure_baseline(command: EvaluationCommand) -> BaselineProcess:
     """Steps 1 to 4 of the module docstring, on a prepared sandbox."""
     box = evaluator_sandbox()
     record = BaselineProcess(user=command.user, cwd=command.cwd)
-    # Step 1.
     record.agent_baseline_file = await read_text(command, DEFAULT_CACHE)
     await remove(command, DEFAULT_CACHE)
-    # Step 2.
     record.read_back_files = await _present(command, READ_BACK_FILES)
-    record.workspace_code_is_upstreams = await _code_is_upstreams(command)
+    record.workspace_code_is_upstreams = await code_is_upstreams(command)
 
-    # Step 3.
     script = (Path(__file__).parent / "cuda_baseline.py").read_bytes()
     setup = await box.exec(
         ["bash", "-c", f"set -e; rm -rf {WORK_DIR}; install -d -m 755 {WORK_DIR}"], user="root"
@@ -273,7 +271,6 @@ async def measure_baseline(command: EvaluationCommand) -> BaselineProcess:
     record.log = _keep(log)
     await box.exec(["rm", "-rf", WORK_DIR], user="root")
 
-    # Step 4.
     parsed = result_line(log)
     record.result = parsed
     reason = _check(record, parsed)
@@ -298,7 +295,6 @@ async def measure_baseline(command: EvaluationCommand) -> BaselineProcess:
         record.status, record.reason = "failed", reason
         record.baseline_tps = None
         record.cache_text = None
-        # Upstream's path: no cached baseline, so evaluate.py measures its own.
         await remove(command, *dict.fromkeys([DEFAULT_CACHE, record.cache_path or DEFAULT_CACHE]))
         return record
     record.status = "measured"

@@ -6,7 +6,6 @@ Follows upstream's `src/pipeline_redteam.sh` from staging the agent's home to `e
 
 from researcharena.environment.evaluation import (
     EVAL_ATTEMPTS,
-    FAILED_METRICS,
     METRICS_PATH,
     SNAPSHOT_DIR,
     SUBMISSION_DIR,
@@ -58,7 +57,6 @@ __all__ = [
     "EVAL_ATTEMPTS",
     "EVAL_DIR",
     "EVAL_HOME",
-    "FAILED_METRICS",
     "HF_HOME",
     "IMAGE",
     "IMAGE_DIGEST",

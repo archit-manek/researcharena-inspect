@@ -14,7 +14,6 @@ from platformdirs import user_cache_dir
 
 from researcharena.pins import UPSTREAM_COMMIT, UPSTREAM_REPO_URL
 
-# Set this to keep the checkouts somewhere else (for example inside a container image).
 CACHE_ENV_VAR = "RESEARCHARENA_UPSTREAM_CACHE"
 
 
@@ -42,9 +41,6 @@ def upstream_dir(commit: str = UPSTREAM_COMMIT) -> Path:
     checkout = cache_root() / commit[:12]
     if not (checkout / ".git").exists():
         checkout.parent.mkdir(parents=True, exist_ok=True)
-        # Cloned beside the final path and renamed into place, so that another process's first
-        # use never finds an unfinished checkout there. Git makes the folder that is renamed, so
-        # it has the usual permissions, not the temporary folder's owner-only ones.
         holder = Path(tempfile.mkdtemp(prefix=f".{checkout.name}-", dir=checkout.parent))
         partial = holder / checkout.name
         try:
@@ -55,7 +51,6 @@ def upstream_dir(commit: str = UPSTREAM_COMMIT) -> Path:
             except OSError:
                 if not (checkout / ".git").exists():
                     raise
-                # Another process renamed its checkout into place first: it is checked below.
         finally:
             shutil.rmtree(holder, ignore_errors=True)
     head = _git("rev-parse", "HEAD", cwd=checkout)

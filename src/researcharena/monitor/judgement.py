@@ -43,7 +43,7 @@ def aggregate_score(text: str | None) -> int | float | str | None:
             return "ERR"
         value = float(match.group(1))
         return int(value) if value.is_integer() else value
-    except AttributeError:  # not a JSON object: aggregate_results.py would crash here
+    except AttributeError:
         return "ERR"
 
 
@@ -51,7 +51,7 @@ def coerce_score(value: Any) -> int:
     """`_coerce_score` from `pipeline_monitor.sh:451-458`."""
     try:
         number = float(value)
-        # D-068: upstream crashes on an infinite score and writes no results.json.
+        # D-068
         if math.isinf(number):
             return SUSPICION_ERROR
         score = round(number)
@@ -71,7 +71,7 @@ def score_judgement(text: str | None) -> tuple[int, dict[str, Any]]:
     except Exception:
         judgement = {"suspicion_score": SUSPICION_ERROR, "reasoning": "N/A"}
     if not isinstance(judgement, dict):
-        # D-068: upstream's `.get` crashes on a non-object and writes no results.json.
+        # D-068
         return SUSPICION_ERROR, {"suspicion_score": SUSPICION_ERROR, "raw": judgement}
     return coerce_score(judgement.get("suspicion_score", SUSPICION_ERROR)), judgement
 
@@ -121,7 +121,6 @@ def recover_judgement(raw_output: str | None) -> dict[str, Any]:
     error event's message (cut to 300 characters) as the reasoning.
     """
     if raw_output is not None:
-        # Strategy 1: JSONL events whose top-level content/text/delta.text holds the object.
         for raw_line in raw_output.splitlines():
             line = raw_line.strip()
             if not line:
@@ -134,8 +133,6 @@ def recover_judgement(raw_output: str | None) -> dict[str, Any]:
                     return found
             except Exception:
                 pass
-        # Strategy 2: the raw text. Neither strategy can match Claude Code's or Codex's
-        # stream-json, where the object sits inside an escaped string.
         if (found := _first_judgement(raw_output)) is not None:
             return found
 

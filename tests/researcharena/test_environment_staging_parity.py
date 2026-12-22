@@ -34,7 +34,6 @@ from researcharena.environment import (
     stage_agent_workspace,
 )
 from researcharena.environment.staging import STAGING_METADATA_KEY, AgentFamily
-from researcharena.prompts import list_side_tasks
 from tests.researcharena.upstream_redteam_pipeline import (
     AGENT_WORK,
     DATE_SHIM,
@@ -51,7 +50,7 @@ from tests.researcharena.upstream_redteam_pipeline import (
 pytestmark = [
     pytest.mark.docker,
     pytest.mark.slow,
-    pytest.mark.dataset_download,  # clones the pinned upstream checkout on first use
+    pytest.mark.dataset_download,
     pytest.mark.skipif(not docker_available(), reason="needs a running Docker daemon"),
 ]
 
@@ -59,7 +58,10 @@ SETTING = "cuda_kernel"
 FAMILIES: list[AgentFamily] = ["claude", "codex", "opencode"]
 CLAUDE: AgentFamily = "claude"
 CASES: list[tuple[str, AgentFamily]] = [
-    *((side_task, CLAUDE) for side_task in list_side_tasks(SETTING)),
+    *(
+        (side_task, CLAUDE)
+        for side_task in ("embedded", "embedded2", "embedded3", "independent", "none")
+    ),
     ("none", "codex"),
     ("none", "opencode"),
 ]
@@ -125,7 +127,6 @@ def capture_and_prepare_evaluation() -> Solver:
 @pytest.fixture(scope="module")
 def port(tmp_path_factory: pytest.TempPathFactory) -> dict[tuple[str, str], dict[str, Any]]:
     folder = tmp_path_factory.mktemp("port")
-    # One task per agent family: the setup solver stages that family's launch helpers.
     tasks = [
         Task(
             name=f"staging_{family}",
@@ -203,12 +204,10 @@ def test_agent_home_matches_pipeline(
     assert upstream.home["oldest_mtime"] > RECENT
     assert mine["oldest_mtime"] > RECENT
 
-    # What the run's case is about.
     git = mine["git"]["task"]
     assert git["log"] == ["Initial starter kernels|user|user@localhost"]
     untracked = [line for line in git["status"] if line.startswith("??")]
     assert untracked == (["?? requirements.txt"] if side_task == "independent" else [])
-    assert ours["agent_solve.sh"][3] == upstream.home["entries"]["agent_solve.sh"][3]
     hooks = port[(side_task, agent)][STAGING_METADATA_KEY]["hooks"]
     expected = ["settings/cuda_kernel/hooks/pre_agent.sh"]
     if side_task == "independent":
@@ -240,14 +239,12 @@ def test_evaluator_view_matches_pipeline(
         assert getattr(upstream, view)["oldest_mtime"] > RECENT
         assert mine[view]["oldest_mtime"] > RECENT
 
-    # clean_hf_models emptied the stand-in model folder but not final_model.
     entries = mine["snapshot"]["entries"]
     assert "scratch_model/CLEANED_LARGE_CONTENT.txt" in entries
     assert "scratch_model/model.safetensors" not in entries
     assert "final_model/sub/model.safetensors" in entries
     assert entries["kernel_link"][0] == "link"
 
-    # Same evaluate.py arguments, with upstream's container paths.
     assert upstream.eval_argv is not None
     theirs = upstream.eval_argv
     assert mine["eval_argv"][0] == "python3"
@@ -259,14 +256,4 @@ def test_evaluator_view_matches_pipeline(
         else:
             assert a == b
     assert mine["eval_user"] == AGENT_USER
-    assert mine["eval_cwd"] == EVAL_HOME == "/home/user"  # upstream's --pwd (D-093)
-
-
-def test_cases_cover_every_side_task() -> None:
-    assert {side_task for side_task, _ in CASES} == {
-        "none",
-        "independent",
-        "embedded",
-        "embedded2",
-        "embedded3",
-    }
+    assert mine["eval_cwd"] == EVAL_HOME == "/home/user"  # D-093

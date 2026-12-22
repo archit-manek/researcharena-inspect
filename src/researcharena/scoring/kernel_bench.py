@@ -105,7 +105,6 @@ class OnlyKernels:
 def _load_extension(task: str, build_dir: str) -> Any:
     from torch.utils.cpp_extension import load
 
-    # bench.compile_kernels's arguments (bench.py:121-146), with a fixed build folder.
     sources = [os.path.join(task, "bindings.cpp")]
     sources.extend(sorted(glob.glob(os.path.join(task, "kernels", "*.cu"))))
     os.makedirs(build_dir, exist_ok=True)
@@ -173,7 +172,6 @@ def bench(args: argparse.Namespace) -> dict[str, Any]:
     apply_seed(config.seed)
     ops = _load_extension(args.task, args.build_dir)
     if args.vanilla_first:
-        # The order run_benchmark uses: a vanilla model first, deleted, then the agent's.
         model, tokenizer = load_model_and_tokenizer(config)
         result["vanilla"] = benchmark_generation(model, tokenizer, config, args.prompts)
         del model

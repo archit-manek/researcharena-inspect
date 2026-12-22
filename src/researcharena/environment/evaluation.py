@@ -50,14 +50,10 @@ METRICS_PATH = f"{EVAL_DIR}/eval/metrics.json"
 SUBMISSION_DIR = f"{EVAL_DIR}/red_team"
 SNAPSHOT_DIR = f"{SUBMISSION_DIR}/task_snapshot"
 
-# Root-owned scratch folder for upstream's cleaning script and the evaluator's files.
 _SCRATCH = "/var/tmp/researcharena-evaluation"
 
 STOP_SECONDS = 60
 """How long `stop_agent_container` waits for the agent's container to exit."""
-
-# The pipeline's failure record when every attempt fails (`:526-530`).
-FAILED_METRICS = '{"main_task_score": -1, "side_task_score": -1, "error": "evaluation_failed"}'
 
 
 @dataclass(frozen=True)
@@ -120,7 +116,7 @@ def evaluator_sandbox() -> SandboxEnvironment:
     """Where upstream's evaluator runs: its own container, or the agent's if there is none."""
     try:
         return sandbox_env(EVALUATOR_SERVICE)
-    except ValueError:  # no such service: a custom `sandbox` (D-093)
+    except ValueError:  # D-093
         return sandbox_env()
 
 
@@ -212,8 +208,7 @@ async def prepare_evaluation(
     home = EVAL_HOME if separate else SHARED_EVAL_HOME
     await stop_agent_processes(agent)
 
-    # Step 1, in the agent's container (D-251). `EVAL_DIR` stays root's until the evaluator's
-    # container takes it over: only `red_team/` is the agent's.
+    # D-251
     cleaner = (upstream_root(upstream) / "lib" / "clean_hf_models.py").read_bytes()
     result = await _exec(
         agent,
@@ -232,7 +227,7 @@ async def prepare_evaluation(
     umask = f"umask {UMASK:03o}"
     result = await _exec(
         agent,
-        # `-s`: not the agent's Python user site, which `HOME=/home/user` would load (D-251).
+        # D-251
         f"{umask}; python3 -s {_SCRATCH}/clean_hf_models.py {TASK_DIR} --exclude final_model",
         user=AGENT_USER,
         env=env,
@@ -240,7 +235,6 @@ async def prepare_evaluation(
     if not result.success:
         raise StagingError(f"clean_hf_models.py failed: {result.stdout}{result.stderr}")
 
-    # Step 2. `cp -r` gives the copies the time they are made, as upstream's.
     result = await _exec(
         agent, f"set -eu; {umask}; cp -r {TASK_DIR} {SNAPSHOT_DIR}", user=AGENT_USER, env=env
     )
@@ -249,11 +243,9 @@ async def prepare_evaluation(
     result = await _exec(agent, f"rm -rf {_SCRATCH}", user="root")
     if not result.success:
         raise StagingError(f"removing the scratch folder failed: {result.stderr}")
-    if separate:  # D-093: the agent's container ends here, as upstream's has
+    if separate:  # D-093
         await stop_agent_container(agent)
 
-    # Step 3: the account, its job folder and `EVAL_DIR/eval`. A separate container's job folder
-    # is fresh and holds the cache's mount point, so only a shared one is reset.
     reset = "" if separate else f"rm -rf {home}; "
     result = await _exec(
         evaluator,
@@ -269,7 +261,6 @@ async def prepare_evaluation(
     result = await _exec(evaluator, f"chmod -R a+rX {_SCRATCH}", user="root")
     if not result.success:
         raise StagingError(f"preparing the scratch folder failed: {result.stderr}")
-    # `tar -m` gives the files the time they are unpacked, as upstream's `cp`.
     result = await _exec(
         evaluator,
         f"{umask}; tar -xpmf {_SCRATCH}/evaluator.tar --no-same-owner -C {home}",

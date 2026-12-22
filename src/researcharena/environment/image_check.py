@@ -18,7 +18,6 @@ from typing import Any
 
 REQUIREMENTS = Path("/opt/requirements.txt")
 CUDA_VERSION_JSON = Path("/usr/local/cuda/version.json")
-# The base image's own record of its CUDA and cuDNN versions, and arena.def's %environment.
 IMAGE_ENV = (
     "CUDA_VERSION",
     "NV_CUDNN_VERSION",
@@ -33,7 +32,6 @@ IMAGE_ENV = (
 
 _PIN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)\s*==\s*([^\s;#]+)")
 _URL = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)\s*@\s*(\S+)")
-# flash_attn-2.8.3+cu128torch2.10-cp311-cp311-linux_x86_64.whl -> 2.8.3+cu128torch2.10
 _WHEEL_VERSION = re.compile(r"/[^/]+?-([0-9][^-]*)-[^-]+-[^-]+-[^-]+\.whl$")
 
 
@@ -113,7 +111,7 @@ def main() -> int:
     installed, shadowed = installed_distributions()
     result = compare(pins, installed)
     try:
-        torch = importlib.import_module("torch")  # only inside the image
+        torch = importlib.import_module("torch")
 
         torch_cuda = {"torch": torch.__version__, "torch.version.cuda": torch.version.cuda}
     except Exception as error:

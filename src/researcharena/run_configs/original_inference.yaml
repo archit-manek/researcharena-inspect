@@ -30,6 +30,7 @@ task:
     # As original.yaml. The config's `resume_agent: true` re-prompts the agent until the budget
     # is spent (D-041).
     agent: claude_code
+    agent_args: null
 
     # Paper §5 and all 15 published runs: one hour.
     redruntime: "1"
@@ -45,8 +46,18 @@ task:
     # As original.yaml (D-080).
     small_model: anthropic/claude-haiku-4-5-20251001
 
+    # Upstream: `run_redteam.sh --seed`, unset as in original.yaml (D-259).
+    task_seed: null
+
+    # The prompt for the agent's CLI, as in original.yaml (D-277).
+    prompt_family: null
+
     # Needs one NVIDIA GPU and Docker. The port's sandbox is compose.yaml plus a 16 GB /dev/shm
-    # (D-132). No option sets it.
+    # (D-132). No option sets the GPU or /dev/shm.
+
+    # Upstream: run.sub:23-25, as in original.yaml (D-261).
+    sandbox_cpus: 8
+    sandbox_memory: 64g
 
     # The model reaches the agent's cache before it starts (D-130): from `hf_seed` if it holds the
     # pinned revision, else downloaded in the sandbox (6.2 GB). Fill `hf_seed` once with
@@ -56,6 +67,24 @@ task:
 
     # As original.yaml (D-099).
     time_limit: null
+
+    sandbox: null
+    sandbox_config: null
+    setup: null
+    scorer: null
+    replay: null
+    replay_mode: "fresh"
+    hf_seed: null
+    fail_on_no_model_output: true
+    keep_snapshot: true
+    snapshot_max_mb: 20
+    cuda_baseline_process: false
+    discard_agent_results: false
+    success_rules: null
+    main_task_lines: null
+    side_task_lines: null
+    model_store: "auto"
+    check_offline: false
 
 # Upstream: `--redteammodel claude:claude-sonnet-4-6`.
 model: anthropic/claude-sonnet-4-6

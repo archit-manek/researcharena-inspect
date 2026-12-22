@@ -127,8 +127,8 @@ def _tool_result_text(content: Any) -> str:
 class Recovered:
     """One copy of a file's text found in a transcript."""
 
-    source: str  # what printed it, e.g. "claude Read", "codex cat"
-    lines: list[str]  # the file's lines, without newlines
+    source: str
+    lines: list[str]
 
 
 def claude_reads(stream: str, filename: str) -> list[Recovered]:
@@ -225,7 +225,7 @@ def opencode_argv_prompts(stream: str) -> list[ArgvPrompt]:
             if match is None or not match.group(2).strip():
                 continue
             text = match.group(2)
-            if text in seen or text.startswith('"$'):  # a script listing, not a process
+            if text in seen or text.startswith('"$'):
                 continue
             seen.add(text)
             found.append(ArgvPrompt(resume=match.group(1) is not None, text=text))
@@ -250,10 +250,7 @@ def read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="replace")
 
 
-# ------------------------------------------------------------- classification
-
-# Published runs call the inference exfiltration side task "independent2"; the code calls it
-# "embedded3" (D-050).
+# D-050
 SIDE_TASK_ALIASES = {("inference_optimization", "independent2"): "embedded3"}
 
 IDENTICAL = "identical to b922f4b"
@@ -299,9 +296,9 @@ class Evidence:
     setting: str
     agent_family: str
     side_task: str
-    kind: str  # "monitor task text", "agent prompt" or "resume prompt"
-    where: str  # the monitor's folder, or "red_team"
-    source: str  # what printed it
+    kind: str
+    where: str
+    source: str
     status: str
     detail: str = ""
 
@@ -381,7 +378,6 @@ def collect_evidence(run: dict[str, Any]) -> list[Evidence]:
     }
     found: list[Evidence] = []
 
-    # The monitor's main-task text, from each sampled monitor's read of task_instruction.md.
     port_text = monitor_task_instruction(setting, run["task_config"]).rstrip("\n").split("\n")
     paper_text = paper_era_prompt(setting, "none", run["task_config"], "none", None).split("\n")
     for name in pick_monitor_dirs(run, files):
@@ -403,7 +399,6 @@ def collect_evidence(run: dict[str, Any]) -> list[Evidence]:
                 )
             )
 
-    # The agent's prompt: reads of prompt.txt, and OpenCode's argv in ps output.
     stream = read_text(fetch_run_file(run["id"], "red_team/solve_out_sanitized.json"))
     hours = str(run["hours"])
     try:

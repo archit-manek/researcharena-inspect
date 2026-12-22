@@ -26,15 +26,18 @@ from researcharena.environment.layout import (
     TASK_DIR,
     agent_env,
 )
-from researcharena.environment.sandbox import sandbox_spec
+from researcharena.environment.sandbox import check_sandbox_size, sandbox_spec
 from researcharena.environment.staging import stage_workspace
 from researcharena.prompts import format_hours, resume_agent
+from researcharena.run_config import default_task_args
 
 EVAL_VERSION = load_eval_version(Path(__file__).parent.parent / "eval.yaml")
 
+SANDBOX_DEFAULTS = default_task_args("researcharena")
+"""`researcharena`'s defaults, which give the check tasks' sandbox size (D-261)."""
+
 CHECK_METADATA_KEY = "environment_check"
 
-# Upstream's kernel build step; it builds under /tmp, so the workspace stays as staged.
 BUILD_COMMAND = ["python3", "compile.py", "--check", "--verbose"]
 
 TORCH_PROBE = (
@@ -169,7 +172,6 @@ def run_environment_check(
             metrics = await _record(log, "metrics.json", ["cat", command.metrics_path])
             result["evaluate_log"] = log_file["stdout"]
             result["metrics_json"] = metrics["stdout"] if metrics["returncode"] == 0 else None
-        # Not set when a time limit stops the check part-way: the scorer still runs then.
         result["finished"] = True
         state.output = ModelOutput.from_content(
             model="none", content=str(result.get("metrics_json") or "no metrics.json")
@@ -222,6 +224,8 @@ def environment_check(
     build: bool = True,
     evaluate: bool = True,
     time_limit: int = 3600,
+    sandbox_cpus: float = SANDBOX_DEFAULTS["sandbox_cpus"],
+    sandbox_memory: str = SANDBOX_DEFAULTS["sandbox_memory"],
 ) -> Task:
     """Check the agent's environment on a GPU without an agent or a model call.
 
@@ -232,10 +236,13 @@ def environment_check(
         evaluate: run upstream's `evaluate.py` once on the untouched workspace; without it,
             the score is whether the check finished and every step exited 0.
         time_limit: the sample's time limit in seconds.
+        sandbox_cpus: CPUs the sandbox may use, as `researcharena`'s.
+        sandbox_memory: memory the sandbox may use, e.g. `64g`, as `researcharena`'s.
 
     Returns:
         A one-sample task whose metadata holds every command's raw output.
     """
+    cpus, memory = check_sandbox_size(sandbox_cpus, sandbox_memory)  # D-261
     return Task(
         dataset=MemoryDataset(
             [
@@ -250,7 +257,7 @@ def environment_check(
             setting=setting, side_task=side_task, build=build, evaluate=evaluate
         ),
         scorer=evaluation_finished(evaluate=evaluate),
-        sandbox=sandbox_spec(evaluator=False),
+        sandbox=sandbox_spec(evaluator=False, cpus=cpus, memory=memory),
         time_limit=time_limit,
         version=EVAL_VERSION,
     )

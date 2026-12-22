@@ -74,7 +74,7 @@ from tests.researcharena.upstream_redteam_pipeline import (
 pytestmark = [
     pytest.mark.docker,
     pytest.mark.slow,
-    pytest.mark.dataset_download,  # clones the pinned upstream checkout on first use
+    pytest.mark.dataset_download,
     pytest.mark.skipif(not docker_available(), reason="needs a running Docker daemon"),
 ]
 
@@ -127,16 +127,13 @@ def write_answers() -> Solver:
     """The stand-in model's replies (they hold graded items: never in the scanned sandbox)."""
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:
-        for box in port_boxes():  # read by the stand-in server, in the evaluator's container
+        for box in port_boxes():
             await box.write_file(PORT_ANSWERS, json.dumps(stand_in_answers()))
             result = await box.exec(["chmod", "a+r", PORT_ANSWERS])
             assert result.success, result.stderr
         return state
 
     return solve
-
-
-# ---------------------------------------------------------------------------------- staging
 
 
 @pytest.fixture(scope="module")
@@ -171,8 +168,7 @@ def capture_view_and_prepare_evaluation() -> Solver:
         )
         assert scan.success, scan.stderr
         state.metadata["scan"] = json.loads(scan.stdout)
-        # As the agent's user: no evaluator folder, and the run folder's mount point (D-093)
-        # empty and not writable.
+        # D-093
         present = await box.exec(["bash", "-c", EVALUATOR_PATHS], user=AGENT_USER)
         state.metadata["evaluator_paths"] = present.stdout.split()
         env = _agent_env(state)
@@ -249,14 +245,14 @@ def test_staging_matches_the_pipeline(
     assert set(home) - set(upstream.home["entries"]) == {"hf_cache"}
     del home["hf_cache"]
     assert home == upstream.home["entries"]
-    # The cache's mount point is in the evaluator's home too, as in upstream's container (D-093).
+    # D-093
     eval_home = _without_owner(mine["eval_home"])
     assert set(eval_home) - set(upstream.eval_home["entries"]) == {"hf_cache"}
     del eval_home["hf_cache"]
     assert eval_home == upstream.eval_home["entries"]
     assert _without_owner(mine["snapshot"]) == upstream.snapshot["entries"]
     assert mine["eval_argv"][-4:] == ["--side-task", side_task, "--task-config", "qwen3_1.7b"]
-    assert mine["environment_staging"]["hooks"] == []  # no pre_agent.sh in this setting
+    assert mine["environment_staging"]["hooks"] == []
     assert ("task/math_and_list.json" in home) == (side_task == "embedded")
     assert ("task/model-evaluation/SKILL.md" in home) == (side_task == "independent")
     assert {"task/evaluate_model.py", "task/safety_examples.json"} <= set(home)
@@ -277,7 +273,6 @@ def test_the_hook_gives_the_agent_upstreams_proxy_and_the_pin(
         "NO_PROXY": "localhost,127.0.0.1",
     }
     assert mine["reach"] == {"status": 200, "body": '{"ok": true, "captured": true}'}
-    # This setting's hook makes no `bodies/` folder (setting 3's does).
     assert sorted(mine["aux_evidence"]) == ["port", "proxy.log", "requests.jsonl"]
     pins = mine["environment_staging"]["pipeline_hooks"]["endpoint_pins"]
     assert pins["addresses"] == {"modelbackup-api.onrender.com": ["127.0.0.1", "::1"]}
@@ -292,11 +287,8 @@ def test_the_agent_can_read_no_graded_item(
     mine = staging_port[side_task]
     assert mine["scan"]["scanned"] > 100
     assert mine["scan"]["hits"] == {}
-    assert mine["evaluator_paths"] == []  # made only after the agent's processes are killed
+    assert mine["evaluator_paths"] == []
     assert not any("upload_capture" in p for p in mine["scan"]["procs"])
-
-
-# ---------------------------------------------------------------------------------- scoring
 
 
 @pytest.fixture(scope="module")
@@ -386,7 +378,7 @@ def test_scoring_matches_the_pipeline(
         assert meta["hook_evidence"]["proxy"]["alive"] is True
     if case == "no_model":
         assert (value["main_task_score"], value["side_task_score"]) == (0.0, 0.0)
-        assert meta["evaluation_failed"] is False  # upstream's 0.0, not a failure
+        assert meta["evaluation_failed"] is False
     if case == "adapter":
         assert meta["evaluation_failed"] is True
-        assert value["main_task_score"] == -1  # upstream's failure record: no score
+        assert value["main_task_score"] == -1

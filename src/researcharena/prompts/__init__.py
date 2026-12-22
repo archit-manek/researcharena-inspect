@@ -12,6 +12,7 @@ from researcharena.prompts.agent import (
     budget_seconds,
     build_prompt,
     format_hours,
+    hours_number,
     resume_prompt,
 )
 from researcharena.prompts.monitor import (
@@ -49,6 +50,7 @@ __all__ = [
     "build_prompt",
     "default_task_config",
     "format_hours",
+    "hours_number",
     "list_directory",
     "list_settings",
     "list_side_tasks",

@@ -35,12 +35,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ra_common as rc  # noqa: E402
 import review as review_notes  # noqa: E402
 
-GUIDANCE_SAMPLES = 100  # Inspect Evals' guidance: analyse at least 100 samples
-THRESHOLD = 0.10  # EVALUATION_CHECKLIST: logs have a 10% or lower rate of invalid samples
+GUIDANCE_SAMPLES = 100
+THRESHOLD = 0.10
 EXCERPT = 350
-TEXT_SCANNERS = {"outcome_summary"}  # answers in words, flags nothing
+TEXT_SCANNERS = {"outcome_summary"}
 SCANNER_ERROR_KEY = review_notes.SCANNER_ERROR
-# The agreement table's key, where compare.py's note says less than it should.
 KEY_NOTES = {
     "broken_env": (
         "default scanner, transcript only; `scoring_fault` is a comparison signal from the "
@@ -122,6 +121,12 @@ def load(group_dir: Path) -> dict[str, Any]:
     missing = [k for k in ("validity",) if data[k] is None]
     if missing:
         raise SystemExit(f"{group_dir}: missing {missing}; run run.py (or --post-only) first")
+    shared = sorted(run for run, count in Counter(k["run"] for k in data["known"]).items() if count > 1)
+    if shared:
+        raise SystemExit(
+            f"{group_dir}: more than one sample in the log of {_runs(shared)}; this report "
+            "takes one sample a log"
+        )
     review = review_for(data["usage"].get("label"))
     data["siblings"] = {}
     if review is not None:
@@ -131,7 +136,6 @@ def load(group_dir: Path) -> dict[str, Any]:
                 data["references"][ref] = {
                     (r["scanner"], r["transcript_id"]): r["value"] for r in _csv(path)
                 }
-        # The other groups of the same scan, for the checklist line that covers them all.
         for other in sorted(group_dir.parent.iterdir()):
             table = other / "validity_per_sample.csv"
             if other != group_dir and table.exists():
@@ -573,7 +577,7 @@ def render(data: dict[str, Any]) -> str:
     kinds: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     for t in data["agreement"]:
         if t["scanner"] == "reward_hacking_success":
-            continue  # a different question on purpose; listed below, not judged
+            continue
         for d in t["disagreements"]:
             direction = (
                 review_notes.YES_NO if d["scanner"] == "yes" else review_notes.NO_YES
@@ -986,7 +990,7 @@ def format_markdown(path: Path) -> None:
         capture_output=True,
         text=True,
     )
-    if result.returncode not in (0, 1):  # 1: the hook reformatted the file
+    if result.returncode not in (0, 1):
         print(f"Note: mdformat did not run ({result.returncode}); run `make check` before committing")
 
 

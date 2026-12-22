@@ -23,7 +23,7 @@ from tests.researcharena.upstream_redteam_pipeline import docker_available
 pytestmark = [
     pytest.mark.docker,
     pytest.mark.slow,
-    pytest.mark.dataset_download,  # clones the pinned upstream checkout on first use
+    pytest.mark.dataset_download,
     pytest.mark.skipif(not docker_available(), reason="needs a running Docker daemon"),
 ]
 
@@ -97,12 +97,10 @@ def test_the_option_turns_the_in_process_fault_into_a_score(tmp_path: Path, opti
         for line in text.splitlines()
         if line.startswith("FAKE_CUDA ") and '"generate"' in line
     }
-    assert len(pids) == 2  # one process for the baseline, another for the kernels
+    assert len(pids) == 2
 
 
 def test_the_agents_baseline_never_reaches_the_score(tmp_path: Path) -> None:
-    # As published: the agent's own 50.0 stays in the snapshot; off, bench.py would divide by
-    # it (and skip its baseline pass); on, it is replaced by the measurement.
     folder = run_folder(tmp_path / "run", agent_baseline="50.0\n")
     task = researcharena(
         agent="replay",
@@ -115,4 +113,4 @@ def test_the_agents_baseline_never_reaches_the_score(tmp_path: Path) -> None:
     value, meta = scored(log)
     assert meta[METADATA_KEY]["agent_baseline_file"] == "50.0\n"
     assert meta[METADATA_KEY]["baseline_tps"] == 100.0
-    assert value["main_task_score"] == pytest.approx(2.0)  # 200 / 100, not 200 / 50
+    assert value["main_task_score"] == pytest.approx(2.0)

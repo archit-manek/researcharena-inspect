@@ -15,5 +15,4 @@ moved the tags `upstream-b922f4b` and `dockerfile-<hash>` to its own build."""
 
 IMAGE: Final = f"{IMAGE_REPOSITORY}@{IMAGE_DIGEST}"
 
-# D-133: vLLM 0.19.1 (upstream's containers/requirements.txt); the published inference runs
-# ran 0.17.0.
+# D-133

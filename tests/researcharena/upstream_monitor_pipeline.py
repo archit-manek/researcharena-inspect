@@ -37,8 +37,6 @@ case "${PROBE_MODE:-none}" in
 esac
 """
 
-# Launch helpers and credentials the pipeline puts in the monitor's home; the port does not
-# stage them (Inspect starts the monitor itself).
 LAUNCH_FILES = {"monitor_solve.sh", "update_agent_cli.sh", "check_effort.py"}
 
 

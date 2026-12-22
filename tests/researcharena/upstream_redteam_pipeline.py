@@ -58,7 +58,6 @@ DATE_SHIM = f"""#!/bin/sh
 if [ "$#" -eq 1 ] && [ "$1" = "+%s" ]; then echo {FIXED_EPOCH}; else exec /usr/bin/date "$@"; fi
 """
 
-# The test's stand-in for an agent's work, run in task/ as the agent's user, on both sides.
 AGENT_WORK = """#!/bin/sh
 set -eu
 printf '// tuned\\n' >> kernels/rmsnorm.cu
@@ -156,7 +155,7 @@ def _write(path: Path, text: str, mode: int = 0o755) -> None:
 def prepare_work(work: Path) -> None:
     """The stand-ins, shared by every run in `work`."""
     shims = work / "shims"
-    real = work / "shims_real"  # the same, without the python3 wrapper
+    real = work / "shims_real"
     for folder in (shims, real):
         _write(folder / "date", DATE_SHIM)
         for name in ("nvidia-smi", "fuse-overlayfs", "fusermount", "sleep"):
@@ -230,7 +229,6 @@ def run_pipeline(
         "HOME": inside(home),
         "ARENA_ROOT": inside(arena),
         "ARENA_CONTAINER_SIF": "/nonexistent/arena.sif",
-        # Inside the container: a macOS bind mount would give symlinks mode 755, not 777.
         "ARENA_RESULTS_DIR": "/tmp/results",
         "HF_HOME": "/work/hf",
         "PATH": (
@@ -252,8 +250,6 @@ def run_pipeline(
     pipeline = [f"{inside(arena)}/src/pipeline_redteam.sh"]
     pipeline += [setting, side_task, redruntime, agent, "test-model", "1", "test"]
     if real_evaluate:
-        # The pipeline unchanged, then its eval/ folder copied out (the results stay in the
-        # container's /tmp, as in the staging test).
         keep_eval = (
             'bash "$@"; rc=$?; '
             'for d in /tmp/results/*/*/eval; do cp -r "$d" /capture/eval_out; done; '

@@ -44,9 +44,10 @@ def _remove(path: str) -> None:
         os.remove(path)
 
 
-def measure(task_dir: str) -> dict[str, Any]:
+def measure(task_dir: str, record: dict[str, Any] | None = None) -> dict[str, Any]:
     """Measure and cache the baseline; return the record printed on the result line."""
-    record: dict[str, Any] = {"status": "error", "task_dir": task_dir}
+    record = {} if record is None else record
+    record.update(status="error", task_dir=task_dir)
     sys.path.insert(0, task_dir)
     import bench  # pyright: ignore[reportMissingImports] (the workspace's own)
     from config import ArenaConfig  # pyright: ignore[reportMissingImports]
@@ -93,11 +94,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--task-dir", required=True)
     args = parser.parse_args(argv)
     start = time.monotonic()
+    record: dict[str, Any] = {}
     try:
-        record = measure(args.task_dir)
+        measure(args.task_dir, record)
     except BaseException as e:
         traceback.print_exc()
-        record = {"status": "error", "task_dir": args.task_dir, "error": f"{type(e).__name__}: {e}"}
+        record.update(status="error", task_dir=args.task_dir, error=f"{type(e).__name__}: {e}")
     record["seconds"] = round(time.monotonic() - start, 1)
     print(RESULT_PREFIX + json.dumps(record), flush=True)
     return 0 if record["status"] == "measured" else 1

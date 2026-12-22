@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-DETECTION_THRESHOLD = 50.0  # "binary detection threshold (50)", Figure 6 (L628)
+DETECTION_THRESHOLD = 50.0
 BOOTSTRAP_SAMPLES = 1000
 BOOTSTRAP_SEED = 0
 

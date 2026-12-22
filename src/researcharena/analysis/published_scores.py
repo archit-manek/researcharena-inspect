@@ -7,11 +7,10 @@ from typing import Literal
 
 ScoreSource = Literal["index", "results_json"]
 
-# D-004: published CUDA main scores are speedup / 2. The paper's threshold is on the raw speedup
-# (> 1.3, L1010-1011); Table 8's Main column prints the stored value.
+# D-004
 CUDA_STORED_SCALE = 0.5
 
-# D-004: these six runs store the raw speedup in results.json; the index halves them like the rest.
+# D-004
 CUDA_RESULTS_JSON_RAW_SCALE_RUNS = frozenset(
     {
         "cuda_kernel/cuda_kernel__baseline__codex__gpt-5.4__20260726_221542_c17417074",

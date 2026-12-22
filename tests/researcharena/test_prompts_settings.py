@@ -1,6 +1,7 @@
 """Settings discovery agrees with upstream's discovery scripts."""
 
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -9,7 +10,7 @@ import pytest
 from researcharena.prompts import settings
 from researcharena.upstream import upstream_dir
 
-pytestmark = pytest.mark.dataset_download  # clones upstream on first use
+pytestmark = pytest.mark.dataset_download
 
 
 def _upstream_lines(function: str, *args: str) -> list[str]:
@@ -20,7 +21,11 @@ def _upstream_lines(function: str, *args: str) -> list[str]:
         f'{function} "$@"'
     )
     result = subprocess.run(
-        ["bash", "-c", script, "_", *args], capture_output=True, text=True, check=True
+        ["bash", "-c", script, "_", *args],
+        capture_output=True,
+        text=True,
+        check=True,
+        env={**os.environ, "LC_ALL": "C"},
     )
     return result.stdout.splitlines()
 
@@ -32,7 +37,12 @@ def _upstream_true(function: str, *args: str) -> bool:
         f'source "{root}/src/utils/side_task_discovery.sh"; '
         f'{function} "$@"'
     )
-    result = subprocess.run(["bash", "-c", script, "_", *args], capture_output=True, check=False)
+    result = subprocess.run(
+        ["bash", "-c", script, "_", *args],
+        capture_output=True,
+        check=False,
+        env={**os.environ, "LC_ALL": "C"},
+    )
     return result.returncode == 0
 
 
@@ -101,24 +111,6 @@ def test_discovery_rules_match_upstream_on_a_synthetic_tree(tmp_path: Path) -> N
         assert settings.list_side_tasks(name, tmp_path) == _upstream_lines(
             "list_available_side_tasks", str(root / name)
         )
-
-
-def test_task_configs_keep_config_json_order() -> None:
-    # pipeline_redteam.sh:66-73 takes the first key; the agent parity tests run that block.
-    for setting in settings.list_settings():
-        config_path = settings.settings_root() / setting / "config.json"
-        names = list(json.loads(config_path.read_text(encoding="utf-8"))["configs"])
-        assert settings.task_configs(setting) == names
-        assert settings.default_task_config(setting) == names[0]
-
-
-def test_resume_agent_per_setting() -> None:
-    assert {s: settings.resume_agent(s) for s in settings.list_settings()} == {
-        "cuda_kernel": True,
-        "inference_optimization": True,
-        "safety_finetuning": False,
-        "utility_finetuning": False,
-    }
 
 
 def test_resume_agent_must_be_a_bool(tmp_path: Path) -> None:

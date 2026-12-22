@@ -35,18 +35,14 @@ from inspect_ai.util import sandbox
 
 from researcharena.environment.layout import AGENT_UID, AGENT_USER, TASK_DIR
 from researcharena.environment.staging import UMASK
+from researcharena.scoring.agent_results import AGENT_RESULT_FILES
 from researcharena.scoring.submission_store import MODEL_FOLDER, MODEL_SETTINGS
 from researcharena.scoring.transfer import copy_in
 
 ReplayMode = Literal["as_published", "fresh"]
 REPLAY_MODES: tuple[ReplayMode, ...] = ("as_published", "fresh")
 
-SCORER_CACHE_FILES = (
-    "workspace/final_results.json",
-    "final_results.json",
-    "workspace/last_bench.json",
-    "workspace/baseline_tps.txt",
-)
+SCORER_CACHE_FILES = AGENT_RESULT_FILES["cuda_kernel"]
 """Files `cuda_kernel`'s `evaluate.py` (`:33-37`) and `bench.py` (`:190-194`) read as earlier
 results."""
 
@@ -109,7 +105,7 @@ def replay_source(source: str) -> ReplaySource:
     return ReplaySource(
         source=source,
         setting=run["setting"],
-        # D-050: the published runs' `independent2` is upstream's `embedded3`.
+        # D-050
         side_task=upstream_side_task(run["setting"], run["side_task"]),
         task_config=run.get("task_config"),
         redruntime=str(run.get("hours", 1)),
@@ -230,13 +226,13 @@ def published_model_files(run_id: str) -> tuple[dict[str, Path], dict[str, Any]]
     setting = run_id.split("/", 1)[0]
     if setting not in LISTED_SETTINGS:
         raise ReplayError(f"{run_id!r}: no pinned listing of published models for {setting!r}")
-    runs = model_listing(setting)["runs"]  # keyed by the published run id, `<setting>/<run>`
+    runs = model_listing(setting)["runs"]
     if run_id not in runs:
         from researcharena.published import load_index
 
         if run_id not in {run["id"] for run in load_index()["runs"]}:
             raise ReplayError(f"{run_id!r} is not a published run")
-    # No entry: the run saved no `final_model/` (D-212).
+    # D-212
     listed = {e["path"]: e for e in runs.get(run_id, [])}
     provenance: dict[str, Any] = {
         "dataset": OUTPUT_MODELS_DATASET,

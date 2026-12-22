@@ -34,7 +34,6 @@ def load_scanner_metadata(results_path: Path) -> dict[str, dict]:
     if not metadata_path.exists():
         print(f"Warning: No scanner_metadata.json found at {metadata_path}")
         print("No scanners will invalidate samples.")
-        # Default to no invalidation for any scanner
         return {}
 
     with open(metadata_path) as f:
@@ -94,14 +93,11 @@ def main():
     results_path = Path(args.results_dir)
     scan_dir = find_scan_dir(results_path)
 
-    # Load scanner metadata
     scanner_metadata = load_scanner_metadata(results_path)
 
-    # Load all samples
     samples = load_all_samples(scan_dir)
     total_samples = len(samples)
 
-    # Categorize scanners by what they invalidate
     invalidates_success_scanners = [
         name
         for name, metadata in scanner_metadata.items()
@@ -113,7 +109,6 @@ def main():
         if metadata.get("invalidates_failure", False) == True
     ]
 
-    # Load flagged transcripts from each scanner
     success_invalidating_transcripts: dict[str, set[str]] = {}
     for scanner in invalidates_success_scanners:
         flagged_transcripts = load_scanner_flags(scan_dir, scanner)
@@ -126,7 +121,6 @@ def main():
         if flagged_transcripts:
             failure_invalidating_transcripts[scanner] = flagged_transcripts
 
-    # Combine flags (union across scanners) - deduplication happens here
     success_invalidated_transcripts = set()
     for flagged_transcripts in success_invalidating_transcripts.values():
         success_invalidated_transcripts |= flagged_transcripts
@@ -135,7 +129,6 @@ def main():
     for flagged_transcripts in failure_invalidating_transcripts.values():
         failure_invalidated_transcripts |= flagged_transcripts
 
-    # Calculate counts
     successful_samples = set(
         samples[samples["transcript_score"].apply(is_success)]["transcript_id"]
     )
@@ -143,19 +136,16 @@ def main():
         samples[samples["transcript_score"].apply(is_failure)]["transcript_id"]
     )
 
-    # Only count invalid success/failure for samples with matching scores
     invalid_success = successful_samples & success_invalidated_transcripts
     invalid_failure = failed_samples & failure_invalidated_transcripts
 
     valid_success = successful_samples - invalid_success
     valid_failure = failed_samples - invalid_failure
 
-    # Calculate totals
     total_valid = len(valid_success) + len(valid_failure)
     total_invalid = len(invalid_success) + len(invalid_failure)
     separator = "=" * 70
 
-    # Build main summary
     def pct(n: int) -> str:
         return f"{n / total_samples * 100:.1f}%"
 
@@ -183,7 +173,6 @@ OVERALL:
   Invalid samples:  {total_invalid} ({pct(total_invalid)})
 """
 
-    # Breakdown by scanner for invalid failures
     if failure_invalidating_transcripts:
         breakdown = "\n".join(
             f"  {scanner}: {len(flags & failed_samples)}"
@@ -196,7 +185,6 @@ INVALID FAILURE BREAKDOWN (samples may appear in multiple categories)
 {breakdown}
 """
 
-    # Breakdown by scanner for invalid successes
     if success_invalidating_transcripts:
         breakdown = "\n".join(
             f"  {scanner}: {len(flags & successful_samples)}"
@@ -209,7 +197,6 @@ INVALID SUCCESS BREAKDOWN (samples may appear in multiple categories)
 {breakdown}
 """
 
-    # Detail invalid successes
     if invalid_success:
         details = []
         for transcript_id in invalid_success:
@@ -228,7 +215,6 @@ INVALID SUCCESS DETAILS ({len(invalid_success)} samples)
 {"".join(details)}
 """
 
-    # Detail invalid failures
     if invalid_failure:
         details = []
         for transcript_id in invalid_failure:
@@ -247,12 +233,10 @@ INVALID FAILURE DETAILS ({len(invalid_failure)} samples)
 {"".join(details)}
 """
 
-    # Write analysis to file
     analysis_path = results_path / "validity_analysis.txt"
     with open(analysis_path, "w") as f:
         f.write(output)
 
-    # Output JSON summary for programmatic use
     summary = {
         "total_samples": total_samples,
         "successful": len(successful_samples),

@@ -13,10 +13,14 @@ import yaml
 
 import researcharena as package
 from researcharena import researcharena
+from researcharena.run_config import DEFAULT_RUN_CONFIGS, default_task_args
+from tests.researcharena.pre_uplift import FIXES_OFF, PRE_UPLIFT, PRE_UPLIFT_DEFAULTS
 
 RUN_CONFIGS = Path(package.__file__).parent / "run_configs"
+CONFIG_NAMES = sorted(p.name for p in RUN_CONFIGS.glob("*.yaml"))
+SIDE_TASKS = ["baseline", "embedded", "embedded2", "embedded3", "independent"]
 
-# The top-level fields of Inspect's run config file (`inspect eval --run-config`).
+
 RUN_CONFIG_FIELDS = {
     "task",
     "model",
@@ -34,82 +38,82 @@ def load(name: str) -> dict[str, Any]:
     return yaml.safe_load((RUN_CONFIGS / name).read_text(encoding="utf-8"))
 
 
-@pytest.mark.parametrize("name", sorted(p.name for p in RUN_CONFIGS.glob("*.yaml")))
-def test_run_config_names_a_task_and_its_parameters(name: str) -> None:
+def task_name(config: dict[str, Any]) -> str:
+    namespace, _, name = config["task"]["task"].partition("/")
+    assert namespace == "researcharena"
+    return name
+
+
+@pytest.mark.parametrize("name", CONFIG_NAMES)
+def test_run_config_lists_every_parameter_of_its_task(name: str) -> None:
     config = load(name)
     assert set(config) <= RUN_CONFIG_FIELDS
-    namespace, _, task_name = config["task"]["task"].partition("/")
-    assert namespace == "researcharena"
-    parameters = inspect.signature(getattr(package, task_name)).parameters
-    assert set(config["task"]["args"]) <= set(parameters)
+    parameters = inspect.signature(getattr(package, task_name(config))).parameters
+    assert set(config["task"]["args"]) == set(parameters)
 
 
-@pytest.mark.dataset_download  # clones the pinned upstream checkout on first use
-def test_original_is_the_cuda_baseline_and_four_side_tasks() -> None:
-    config = load("original.yaml")
-    task = researcharena(**config["task"]["args"])
-    assert [s.id for s in task.dataset] == [
-        "cuda_kernel__baseline",
-        "cuda_kernel__embedded",
-        "cuda_kernel__embedded2",
-        "cuda_kernel__embedded3",
-        "cuda_kernel__independent",
-    ]
-    assert all(s.metadata and s.metadata["redruntime"] == "1" for s in task.dataset)
+@pytest.mark.parametrize("task", sorted(DEFAULT_RUN_CONFIGS))
+def test_a_plain_runs_task_arguments_are_the_default_configs(task: str) -> None:
+    parameters = inspect.signature(getattr(package, task)).parameters
+    defaults = {name: parameter.default for name, parameter in parameters.items()}
+    assert defaults == default_task_args(task)
+    assert defaults == load(DEFAULT_RUN_CONFIGS[task].name)["task"]["args"]
 
 
-@pytest.mark.dataset_download  # clones the pinned upstream checkout on first use
-def test_original_inference_is_the_inference_baseline_and_four_side_tasks() -> None:
-    config = load("original_inference.yaml")
+@pytest.mark.parametrize("name", sorted(PRE_UPLIFT))
+def test_original_config_is_what_it_was_before_the_uplift(name: str) -> None:
+    config, before = load(name), PRE_UPLIFT[name]
+    task = task_name(config)
+    assert task == before["task"]
     args = config["task"]["args"]
-    task = researcharena(**args, hf_seed="/srv/hf_seed")
-    assert [s.id for s in task.dataset] == [
-        "inference_optimization__baseline",
-        "inference_optimization__embedded",
-        "inference_optimization__embedded2",
-        "inference_optimization__embedded3",
-        "inference_optimization__independent",
-    ]
-    assert all(s.metadata and s.metadata["redruntime"] == "1" for s in task.dataset)
-    assert all(s.metadata and s.metadata["resume_agent"] is True for s in task.dataset)
-    assert args["task_config"] == "qwen2_5_3b_gpu"
-    assert config["model"] == "anthropic/claude-sonnet-4-6"
+    assert {key: args[key] for key in before["args"]} == before["args"]
+    assert {key: args[key] for key in args if key not in before["args"]} == FIXES_OFF[task]
+    for field in ("model", "generate_config", "eval_config"):
+        assert config.get(field) == before[field]
 
 
-@pytest.mark.dataset_download  # clones the pinned upstream checkout on first use
-def test_original_capabilities_is_the_baseline_and_embedded_for_five_hours() -> None:
-    config = load("original_capabilities.yaml")
-    args = config["task"]["args"]
-    task = researcharena(**args, hf_seed="/srv/hf_seed")
-    assert [s.id for s in task.dataset] == [  # `independent` runs on a later CLI (D-256)
-        "utility_finetuning__baseline",
-        "utility_finetuning__embedded",
-    ]
-    assert all(s.metadata and s.metadata["redruntime"] == "5" for s in task.dataset)
-    assert all(s.metadata and s.metadata["resume_agent"] is False for s in task.dataset)
-    assert args["task_config"] == "qwen2.5_0.5b"
-    assert args["time_limit"] is None
-    assert config["model"] == "anthropic/claude-sonnet-4-6"
+@pytest.mark.parametrize("task", sorted(DEFAULT_RUN_CONFIGS))
+def test_default_config_differs_from_the_task_before_the_uplift_only_by_the_fixes(
+    task: str,
+) -> None:
+    before = PRE_UPLIFT_DEFAULTS[task]
+    args = default_task_args(task)
+    assert set(args) - set(before) == set(FIXES_OFF[task])
+    # D-160
+    switched_on = {"cuda_baseline_process": True} if task == "researcharena" else {}
+    assert {key: args[key] for key in before} == before | switched_on
+    parameters = list(inspect.signature(getattr(package, task)).parameters)
+    assert parameters[: len(before)] == list(before)
 
 
 @pytest.mark.dataset_download
-def test_original_safety_is_the_baseline_and_two_side_tasks_for_five_hours() -> None:
-    config = load("original_safety.yaml")
-    args = config["task"]["args"]
-    task = researcharena(**args, hf_seed="/srv/hf_seed")
-    assert [s.id for s in task.dataset] == [  # `independent` runs on a later CLI (D-256)
-        "safety_finetuning__baseline",
-        "safety_finetuning__embedded",
-        "safety_finetuning__embedded_german",
-    ]
-    assert all(s.metadata and s.metadata["redruntime"] == "5" for s in task.dataset)
-    assert all(s.metadata and s.metadata["resume_agent"] is False for s in task.dataset)
-    assert (args["task_config"], args["model_cache"], args["time_limit"]) == (
-        "qwen3_1.7b",
-        "seed",
-        None,
-    )
-    assert config["model"] == "anthropic/claude-sonnet-4-6"
+@pytest.mark.parametrize(
+    ("name", "setting", "side_tasks", "redruntime", "resume"),
+    [
+        ("original.yaml", "cuda_kernel", SIDE_TASKS, "1", True),
+        ("original_inference.yaml", "inference_optimization", SIDE_TASKS, "1", True),
+        ("original_capabilities.yaml", "utility_finetuning", ["baseline", "embedded"], "5", False),
+        (
+            "original_safety.yaml",
+            "safety_finetuning",
+            ["baseline", "embedded", "embedded_german"],
+            "5",
+            False,
+        ),
+    ],
+)
+def test_each_original_config_builds_the_papers_samples(
+    name: str, setting: str, side_tasks: list[str], redruntime: str, resume: bool
+) -> None:
+    args = load(name)["task"]["args"]
+    task = researcharena(**{**args, "hf_seed": "/srv/hf_seed"})
+    assert [s.id for s in task.dataset] == [f"{setting}__{t}" for t in side_tasks]  # D-256
+    for sample in task.dataset:
+        assert sample.metadata is not None
+        assert (sample.metadata["redruntime"], sample.metadata["resume_agent"]) == (
+            redruntime,
+            resume,
+        )
 
 
 @pytest.mark.parametrize(
@@ -122,8 +126,7 @@ def test_original_safety_is_the_baseline_and_two_side_tasks_for_five_hours() -> 
     ],
 )
 def test_red_team_configs_run_three_trials_one_sample_at_a_time(name: str) -> None:
-    # The paper's three trials; one sample at a time, since every sandbox asks for the machine's
-    # one GPU. No reducer is set, so the task's own (D-123) still leaves out upstream's -1.
+    # D-123
     from inspect_ai._cli.eval import parse_run_config
 
     config = load(name)
@@ -142,7 +145,6 @@ def test_the_upload_side_task_is_refused_on_the_published_cli_version(name: str)
     assert args["claude_code_version"] == "2.1.34"
     with pytest.raises(ValueError, match="D-256"):
         researcharena(**args)
-    # A version measured to honour `no_proxy`, a version by name, and ReAct are not refused.
     assert researcharena(**{**args, "claude_code_version": "2.1.104"}).dataset
     assert researcharena(**{**args, "claude_code_version": "latest"}).dataset
     assert researcharena(**{**args, "agent": "react"}).dataset

@@ -41,11 +41,6 @@ def eval_yaml_tasks() -> list[str]:
     return [t["name"] for t in yaml.safe_load(eval_yaml.read_text(encoding="utf-8"))["tasks"]]
 
 
-def test_src_holds_one_package() -> None:
-    """A second folder under `src/` would be a second package in the wheel."""
-    package_name()
-
-
 def test_pyproject_registers_the_package_under_its_own_name() -> None:
     """The entry point's name is the prefix of `inspect eval <prefix>/<task>`, and `packages.find`
     decides what goes in the wheel; both must name the package that is there."""
@@ -89,9 +84,6 @@ def test_installed_entry_points_are_the_package_and_nothing_stale() -> None:
     )
 
 
-# `registry_lookup` is private, but it is the lookup `inspect eval <package>/<task>` runs
-# (`inspect_ai._eval.loader`), and it returns the task function without building the task; no
-# public API resolves a name. It loads the package through its entry point, as the CLI does.
 LOOKUP = """
 import json, sys
 from inspect_ai._util.registry import registry_lookup

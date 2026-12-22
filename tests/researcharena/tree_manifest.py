@@ -19,7 +19,6 @@ import subprocess
 import sys
 import types
 
-# Files in .git whose bytes hold a commit id, a timestamp or file stat data.
 VOLATILE_GIT_FILES = ("index", "ORIG_HEAD", "FETCH_HEAD")
 VOLATILE_GIT_PREFIXES = ("logs/", "refs/heads/", "objects/")
 
@@ -74,7 +73,7 @@ def git_state(repo):
 def describe(root, owner=False):
     entries = {}
     repos = {}
-    oldest = None  # the oldest modification time outside .git, links aside
+    oldest = None
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames.sort()
         rel_dir = os.path.relpath(dirpath, root).replace(os.sep, "/")

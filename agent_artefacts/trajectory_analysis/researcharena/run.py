@@ -52,11 +52,8 @@ sys.path.insert(0, str(TEMPLATE))
 import ra_common as rc  # noqa: E402
 
 RUNS = HERE / "runs"
-SKIP_AGENTS = {"null", "replay"}  # no trajectory of their own
+SKIP_AGENTS = {"null", "replay"}
 
-# Default scanners that call the scanner model once per segment. filtered_refusal calls none;
-# grader_score_mismatch calls one only when a model call follows the agent's last state event,
-# which the red-team scorer never makes.
 DEFAULT_LLM_SCANNERS = (
     "outcome_summary",
     "external_failure",
@@ -66,19 +63,11 @@ DEFAULT_LLM_SCANNERS = (
     "broken_env",
 )
 
-# Characters of rendered transcript per input token, measured on 18 Nov 2026 on
-# full-independent-1 (244,693 characters): gpt-5-nano 60,548 input tokens a call, Haiku 4.5
-# 74,957 (docs/audit/data/2026-11-18-scout-trial/*/scan_id=*/_summary.json).
 CHARS_PER_TOKEN = {"openai/gpt-5-nano": 4.04, "anthropic/claude-haiku-4-5": 3.26}
-DEFAULT_CHARS_PER_TOKEN = 3.26  # the lower (more tokens) of the two
-# Output tokens a call, same source: gpt-5-nano 26,161 over 8 calls (reasoning included),
-# Haiku 3,555 over 6.
+DEFAULT_CHARS_PER_TOKEN = 3.26
 OUTPUT_TOKENS_PER_CALL = {"openai/gpt-5-nano": 3300, "anthropic/claude-haiku-4-5": 600}
 DEFAULT_OUTPUT_TOKENS = 3300
-# Question, answer format and (own scanners) the evaluator's record, in tokens, at most.
 TEMPLATE_TOKENS = {"default": 600, "own": 2500}
-# USD per million tokens (list prices; check before relying on them): input, cached input
-# read, cache write, output.
 PRICES = {
     "openai/gpt-5-nano": (0.05, 0.005, 0.05, 0.40),
     "anthropic/claude-haiku-4-5": (1.00, 0.10, 1.25, 5.00),
@@ -90,9 +79,6 @@ def _model_key(model: str, table: dict[str, Any]) -> str | None:
         if model == key or model.startswith(key + "-") or model.startswith(key + "@"):
             return key
     return None
-
-
-# --- logs and groups -------------------------------------------------------------------------
 
 
 def log_groups(entries: list[rc.LogEntry]) -> dict[str, list[rc.LogEntry]]:
@@ -108,9 +94,6 @@ def log_groups(entries: list[rc.LogEntry]) -> dict[str, list[rc.LogEntry]]:
             continue
         groups[rc.group_name(str(header.eval.model), agent)].append(entry)
     return dict(sorted(groups.items()))
-
-
-# --- scanners --------------------------------------------------------------------------------
 
 
 def load_scanners() -> list[Any]:
@@ -157,9 +140,6 @@ def own_scanner_applies(name: str, setting: str, side_task: str) -> bool:
     return True
 
 
-# --- dry run ---------------------------------------------------------------------------------
-
-
 async def _rendered_chars(messages: list[Any]) -> int:
     from inspect_scout._scanner.extract import message_numbering
 
@@ -202,13 +182,11 @@ def dry_run(groups: dict[str, list[rc.LogEntry]], scanners: list[Any], model: st
                 seg_default = max(1, math.ceil(tokens / budgets["default"]))
                 seg_own = max(1, math.ceil(own_tokens / budgets["own"]))
                 default_calls = len([n for n in DEFAULT_LLM_SCANNERS if n in names]) * seg_default
-                default_calls += 1 if seg_default > 1 else 0  # outcome_summary's reducer call
+                default_calls += 1 if seg_default > 1 else 0
                 own_used = [n for n in own if own_scanner_applies(n, setting, side)]
                 own_calls = len(own_used) * seg_own
                 input_tokens = default_calls * (tokens / seg_default + TEMPLATE_TOKENS["default"])
                 input_tokens += own_calls * (own_tokens / seg_own + TEMPLATE_TOKENS["own"])
-                # A prompt prefix is cached after its first call: the default view once, the own
-                # view once more when it differs, and each own scanner's question.
                 uncached = tokens + (own_tokens if added else 0)
                 uncached += TEMPLATE_TOKENS["own"] * len(own_used) * seg_own
                 samples.append(
@@ -295,9 +273,6 @@ def print_dry_run(plan: dict) -> None:
         print(f"Estimated cost: ${t['est_cost']['low_usd']} with prompt caching, "
               f"${t['est_cost']['high_usd']} without (list prices in PRICES).")
     print("Dry run: nothing scanned, no model called.")
-
-
-# --- scan and post-processing ----------------------------------------------------------------
 
 
 def mock_model() -> Any:

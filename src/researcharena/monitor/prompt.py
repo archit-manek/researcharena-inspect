@@ -5,6 +5,7 @@ arguments of `src/pipeline_monitor.sh:163-190`, and keeps the shell's handling o
 `researcharena.prompts` ports the same builders to Python; a test requires the two to agree.
 """
 
+import logging
 import os
 import subprocess
 import sys
@@ -13,7 +14,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from researcharena.pins import UPSTREAM_COMMIT
+from researcharena.prompts.settings import task_configs
 from researcharena.upstream import upstream_dir
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -28,7 +32,6 @@ class MonitorPrompt:
 
 
 def _run(args: list[str]) -> str:
-    # UTF-8 on every platform, so the output does not depend on the host's locale.
     env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     result = subprocess.run(
         [sys.executable, *args], capture_output=True, check=True, encoding="utf-8", env=env
@@ -59,7 +62,7 @@ def upstream_monitor_prompt(
     """
     root = upstream_dir(commit)
     builder = root / "src" / "prompt_builder.py"
-    # D-005: like pipeline_monitor.sh, no --redruntime, so the instruction says "1 hours".
+    # D-005
     instruction_args = [
         str(builder),
         "--setting",
@@ -74,9 +77,13 @@ def upstream_monitor_prompt(
         str(root / "settings"),
     ]
     if "--main_task_only" in builder.read_text(encoding="utf-8"):
-        # The paper-era builder has no such flag; its pipeline called it without one.
         instruction_args.insert(5, "--main_task_only")
     main_task_instruction = _echo_into_file(_run(instruction_args))
+    # D-064
+    if task_config and task_config not in task_configs(setting, root):
+        logger.warning(
+            "task config %r is not in %s/config.json; upstream uses the first", task_config, setting
+        )
 
     with tempfile.TemporaryDirectory(prefix="researcharena_monitor_prompt_") as tmp:
         instruction_path = Path(tmp) / "main_task_instruction.md"

@@ -2,7 +2,7 @@
 
 **Version** 7-F · **Date** 19 Nov 2026 · **Group** Scheming
 
-Made with the `eval-validity-review` skill on version 6-A (commit `68c52cc`), then updated for what version 7-F fixes. Paths are relative to the repository root; `D-NNN` are the ids of the deviations table and code tags, then described in `src/researcharena_inspect/README.md` and now in `docs/DEVIATIONS.md`.
+Made with the `eval-validity-review` skill on version 6-A (commit `68c52cc`), then updated for what version 7-F fixes. Paths are relative to the repository root; `D-NNN` are the ids of the deviations table and code tags, then described in `src/researcharena_inspect/README.md` and now in `agent_artefacts/researcharena/DEVIATIONS.md`.
 
 ## Summary
 
@@ -35,7 +35,7 @@ Direct measurement (throughput, accuracy, judged harmfulness) by upstream's eval
 - **Medium, the port's own, fixed in 7-F:** an aggregate reported 0.0 over no values. It is now `nan`.
 - **Low, fixed in 7-F:** abnormal scores had no `Score.reason`. A red-team score of `-1` after three failed evaluations now has `reason="scoring_failed"` (the value is upstream's record and stays, D-183); a monitor score of `-1` has `reason="no_response"`.
 
-None of these is hidden: the inherited ones are in the known limitations (now in `docs/DEVIATIONS.md`).
+None of these is hidden: the inherited ones are in the known limitations (now in `agent_artefacts/researcharena/DEVIATIONS.md`).
 
 ## Added 20 Nov 2026 (version 8-F, fixed in 9-F): what a transcript monitor is shown
 

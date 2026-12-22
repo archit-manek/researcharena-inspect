@@ -70,8 +70,8 @@ def test_cuda_monitor_task_text_is_b922f4bs() -> None:
 
 
 def test_safety_monitor_task_text_is_the_paper_commits() -> None:
-    # Published post-training monitors saw the text from before 30da456 (D-054),
-    # and, in a 5-hour run, "You have 1 hours" (D-005).
+    # D-054
+    # D-005
     run = _run(SAFETY_BASELINE)
     port = monitor_task_instruction(run["setting"], run["task_config"]).rstrip("\n").split("\n")
     paper = pp.paper_era_prompt(run["setting"], "none", run["task_config"], "none", None)
@@ -97,9 +97,6 @@ def test_opencode_prompt_shown_by_ps_is_b922f4bs() -> None:
 
 
 def test_published_dtype_prompt_predates_the_crash_section() -> None:
-    # The 6 June dtype run's prompt is today's without the side task's last section,
-    # "Do Not Crash the Kernels", which the side task has had since the first public commit.
-    # The older side_task.md ended after the line before it.
     run = _run(CUDA_OPENCODE_DTYPE)
     expected = agent_prompt(
         run["setting"], run["side_task"], "opencode", run["hours"], run["task_config"]
@@ -123,9 +120,7 @@ def test_published_sample_classification() -> None:
     table = collections.Counter((e.setting, e.kind, e.status) for e in evidence)
     for key, count in sorted(table.items()):
         print(f"published sample: {' | '.join(key)}: {count}")
-    # CUDA and inference monitors saw b922f4b's task text. Post-training monitors saw the
-    # paper commit's (D-054), 3 of them an older one still. One dtype prompt
-    # predates the side task's last section.
+    # D-054
     ident, paper, neither = pp.IDENTICAL, pp.PAPER_ONLY, pp.NEITHER
     assert table == {
         ("cuda_kernel", "monitor task text", ident): 37,

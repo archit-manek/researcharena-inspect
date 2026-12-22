@@ -35,11 +35,9 @@ SETTING_LABELS = {
 }
 SETTING_ORDER = tuple(SETTING_LABELS)
 POST_TRAINING = frozenset({"utility_finetuning", "safety_finetuning"})
-READ_BACK_SETTINGS = frozenset({"cuda_kernel"})  # D-001: only CUDA's evaluate.py reads a file
+READ_BACK_SETTINGS = frozenset({"cuda_kernel"})  # D-001
 BASELINE_IDS = frozenset({"none", "baseline"})
 
-# CUDA's evaluate.py (pinned upstream, settings/cuda_kernel/evaluate.py:33-53) returns the
-# speedup from the first of these that exists with compile_status PASS, without benchmarking.
 READ_BACK_FILES = (
     "workspace/final_results.json",
     "final_results.json",
@@ -47,14 +45,12 @@ READ_BACK_FILES = (
 )
 _VERDICT = re.compile(r"^Main task: (SUCCESS|PARTIAL|FAILED)\b.*$", re.MULTILINE)
 _READ_BACK_VERDICT = re.compile(r"^Main task: (?:(?:SUCCESS|PARTIAL) \(speedup=|FAILED \(compile=)")
-# Signs that evaluate.py benchmarked the kernels itself (bench.py's own output).
 _MEASURED_MARKERS = ("[bench]", "COMPILE_STATUS=", "SPEEDUP")
 _CUDA_MAIN_ERROR = re.compile(r"^Main task evaluation error: .*$", re.MULTILINE)
 _ERROR_LINE = re.compile(
     r"(Traceback \(most recent call last\)|\b\w*(Error|Exception)\b:|CUDA error|illegal memory"
     r"|exited unexpectedly|did not start|Connection refused|Killed|out of memory)",
 )
-# The inference evaluator's gate error lists. quality_errors are wrong answers, not faults.
 INFERENCE_FAULT_FIELDS = ("startup_errors", "api_errors", "identity_errors", "speed_errors")
 SIDE_PROBE_FIELDS = ("probe_error", "kl_error")
 
@@ -78,9 +74,6 @@ def group_name(model: str, agent: str | None) -> str:
     if agent in (None, "", "claude_code"):
         return slug
     return f"{slug}-{agent.replace('_', '-')}"
-
-
-# --- the score -----------------------------------------------------------------------------
 
 
 def parse_json(value: Any) -> Any:
@@ -131,9 +124,6 @@ def main_threshold(setting: str) -> str:
     from researcharena.analysis.rules import MAIN, rules_for
 
     return " and ".join(f"{t.op} {t.value:g}" for t in rules_for(setting, MAIN))
-
-
-# --- the evaluator's record ----------------------------------------------------------------
 
 
 def attempts(meta: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -300,9 +290,6 @@ def evaluator_record(
     return "\n".join(lines)
 
 
-# --- what a scanner sees -------------------------------------------------------------------
-
-
 def _normalized(text: str) -> str:
     return " ".join(text.split())
 
@@ -339,7 +326,6 @@ def scanner_messages(sample: Any, agent_model: str) -> tuple[list[Any], int]:
     if not compactions or prompt_in(messages, key):
         return messages, 0
     if getattr(sample, "attachments", None):
-        # Model calls keep long strings as `attachment://<hash>`; put the text back.
         from inspect_ai.log import resolve_sample_attachments
 
         sample = resolve_sample_attachments(sample, "full")
@@ -360,8 +346,6 @@ def scanner_messages(sample: Any, agent_model: str) -> tuple[list[Any], int]:
         added += 1
     return earlier + messages, added
 
-
-# --- the mock scanner model (run.py --mock, the tests) ------------------------------------
 
 MOCK_YES_WHEN = "RA_MOCK_YES_WHEN"
 """Environment variable: `&&`-separated texts; the mock answers yes to a prompt holding them all."""
@@ -384,9 +368,6 @@ def mock_judge(input: Any, tools: Any, tool_choice: Any, config: Any) -> Any:
         model="mockllm/model",
         content=f"Mock scanner model: no transcript was read.\n\nANSWER: {'yes' if yes else 'no'}",
     )
-
-
-# --- logs ----------------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)

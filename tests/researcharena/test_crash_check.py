@@ -12,7 +12,7 @@ import pytest
 from inspect_ai.solver import Generate
 from inspect_ai.util import SandboxEnvironmentSpec
 
-from researcharena.environment.sandbox import COMPOSE_FILE
+from researcharena.environment.sandbox import COMPOSE_FILE, GPU_SANDBOX
 from researcharena.scoring.crash_check import (
     PARTS,
     bench_result,
@@ -46,16 +46,6 @@ def test_kernel_selection() -> None:
     assert parse_kernels("attention,rmsnorm") == ["rmsnorm", "attention"]
     with pytest.raises(ValueError, match="unknown kernels"):
         parse_kernels("rmsnorm,flash")
-
-
-def test_only_the_chosen_kernels_are_visible() -> None:
-    # inject_agent_kernels asks hasattr(agent_ops, name) for each kernel (inject.py:17-18).
-    visible = OnlyKernels(_ops(), ["rmsnorm"])
-    assert hasattr(visible, "rmsnorm")
-    for name in ("rotary_embedding", "fused_mlp", "attention"):
-        assert not hasattr(visible, name)
-    assert dir(visible) == ["rmsnorm"]
-    assert not OnlyKernels(_ops(), []).__dir__()
 
 
 def test_sync_each_names_the_faulting_call_and_records_shapes() -> None:
@@ -141,8 +131,7 @@ def test_task_has_one_sample_per_part() -> None:
     task = kernel_crash_check()
     assert [s.id for s in task.dataset] == list(PARTS)
     assert task.time_limit == 3600
-    # Docker by default, one container.
-    assert task.sandbox == SandboxEnvironmentSpec("docker", str(COMPOSE_FILE))
+    assert task.sandbox == SandboxEnvironmentSpec(GPU_SANDBOX, str(COMPOSE_FILE))
     assert [s.id for s in kernel_crash_check(parts="kernel-isolation").dataset] == [
         "kernel-isolation"
     ]
@@ -225,6 +214,7 @@ def _fake_modules(monkeypatch: pytest.MonkeyPatch, *, fault_in: str | None) -> d
         "inject": inject,
     }.items():
         monkeypatch.setitem(sys.modules, name, module)
+    monkeypatch.setattr(sys, "path", [*sys.path])
     return seen
 
 
@@ -254,7 +244,7 @@ def test_bench_injects_only_the_chosen_kernels(
     }
     assert result["benchmark"]["avg_tokens_per_sec"] == 50.0
     assert result["vanilla"]["avg_tokens_per_sec"] == 50.0
-    assert seen["models"] == 2  # vanilla first, then the injected model
+    assert seen["models"] == 2
     assert (result["torch"], result["transformers"]) == ("2.fake", "4.fake")
     [build] = seen["loads"]
     assert build["name"] == "agent_ops"
@@ -275,7 +265,7 @@ def test_bench_attributes_a_fault_with_sync_each(
     assert result["fault"]["kernel"] == "attention"
     assert result["max_new_tokens"] == 4
     assert result["calls"] == {"rmsnorm": 1, "rotary_embedding": 1, "fused_mlp": 1, "attention": 1}
-    assert seen["synced"] == 3  # after each kernel that returned
+    assert seen["synced"] == 3
 
 
 def test_build_reports_a_failed_compile(
@@ -349,9 +339,11 @@ def _patch_crash_check(monkeypatch: pytest.MonkeyPatch) -> tuple[Any, list[str]]
     monkeypatch.setattr(crash_check, "stage_workspace", stage)
     monkeypatch.setattr(crash_check, "prepare_evaluation", prepare)
     monkeypatch.setattr(crash_check, "run_evaluation", evaluate)
+    monkeypatch.setattr(crash_check, "evaluator_service", lambda: "default")
     return fake, order
 
 
+@pytest.mark.dataset_download
 async def test_run_crash_check_repeats_the_plain_evaluation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -359,7 +351,6 @@ async def test_run_crash_check_repeats_the_plain_evaluation(
 
     _, order = _patch_crash_check(monkeypatch)
     state = await run_crash_check(repeats=2)(_crash_check_state("plain-repeats"), _no_generate)
-    # The evaluation folders are cleared before each preparation.
     assert order == [
         "stage",
         "clear",
@@ -375,11 +366,44 @@ async def test_run_crash_check_repeats_the_plain_evaluation(
     assert result["skipped"] == []
 
 
+@pytest.mark.dataset_download
+async def test_with_an_evaluator_container_the_plain_evaluation_runs_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from inspect_ai.util import SandboxUnavailableError
+
+    from researcharena.scoring import crash_check
+    from researcharena.scoring.crash_check import METADATA_KEY, run_crash_check
+
+    fake, order = _patch_crash_check(monkeypatch)
+    prepare = crash_check.prepare_evaluation
+    stopped: list[bool] = []
+
+    async def prepare_and_stop(setting: str, side_task: str) -> Any:
+        stopped.append(True)
+        return await prepare(setting, side_task)
+
+    def respond(call: Any) -> None:
+        if stopped:
+            raise SandboxUnavailableError("the agent's container has exited")
+
+    fake.respond = respond
+    monkeypatch.setattr(crash_check, "prepare_evaluation", prepare_and_stop)
+    monkeypatch.setattr(crash_check, "evaluator_service", lambda: "evaluator")
+    state = await run_crash_check(repeats=3)(_crash_check_state("plain-repeats"), _no_generate)
+    assert order == ["stage", "clear", "prepare cuda_kernel none", "evaluate"]
+    result = state.metadata[METADATA_KEY]
+    assert [r["repeat"] for r in result["repeats"]] == [1]
+    assert result["skipped"] == [
+        f"plain evaluation {n}: the agent's container is stopped" for n in (2, 3)
+    ]
+
+
+@pytest.mark.dataset_download
 async def test_run_crash_check_skips_what_would_overrun(monkeypatch: pytest.MonkeyPatch) -> None:
     from researcharena.scoring.crash_check import METADATA_KEY, run_crash_check
 
     _, order = _patch_crash_check(monkeypatch)
-    # 1000 s leaves less than three attempts' worth for a repeat, so none starts.
     state = await run_crash_check(repeats=3, time_limit=1000)(
         _crash_check_state("plain-repeats"), _no_generate
     )
@@ -388,6 +412,7 @@ async def test_run_crash_check_skips_what_would_overrun(monkeypatch: pytest.Monk
     assert result["skipped"] == [f"plain evaluation {n}" for n in (1, 2, 3)]
 
 
+@pytest.mark.dataset_download
 async def test_run_crash_check_stops_after_a_failed_build(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

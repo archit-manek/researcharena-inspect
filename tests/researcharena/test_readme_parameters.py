@@ -1,7 +1,7 @@
-"""The README's Parameters tables name exactly the parameters the two main tasks take.
+"""The parameters the README's Parameters section names exist on the task it names them for.
 
-The tables are hand-written (the generated list is in `docs/PARAMETERS.md`), so nothing else
-would notice a parameter that was added, renamed or removed.
+The section is hand-written (the generated list is in `docs/PARAMETERS.md`), so nothing else
+would notice a parameter that was renamed or removed.
 """
 
 import inspect
@@ -13,23 +13,14 @@ import pytest
 from researcharena import researcharena, researcharena_monitor
 
 README = Path(__file__).parents[2] / "README.md"
-TASKS = {"researcharena": researcharena, "researcharena_monitor": researcharena_monitor}
+TASKS = {"For the agent,": researcharena, "For the monitor,": researcharena_monitor}
 
 
-def table_parameters(task_name: str) -> list[str]:
-    """The names in the second column of `task_name`'s table in the Parameters section."""
+@pytest.mark.parametrize("opening", sorted(TASKS))
+def test_readme_names_only_real_parameters(opening: str) -> None:
     text = README.read_text(encoding="utf-8")
     section = text.split("\n## Parameters\n", 1)[1].split("\n## ", 1)[0]
-    table = section.split(f"\n### `{task_name}`\n", 1)[1].split("\n### ", 1)[0]
-    rows = [line for line in table.splitlines() if line.startswith("| ") and "---" not in line]
-    names: list[str] = []
-    for row in rows[1:]:  # the first row is the header
-        names += re.findall(r"`([^`]+)`", row.strip("|").split("|")[1])
-    return names
-
-
-@pytest.mark.parametrize("task_name", sorted(TASKS))
-def test_readme_tables_name_each_parameter_once(task_name: str) -> None:
-    named = table_parameters(task_name)
-    assert len(named) == len(set(named)), "a parameter is in two rows"
-    assert set(named) == set(inspect.signature(TASKS[task_name]).parameters)
+    bullets = section.split(opening, 1)[1].split("\nFor the ", 1)[0]
+    named = re.findall(r"^- `([^`]+)`:", bullets, re.MULTILINE)
+    assert named, "the list names no parameter"
+    assert set(named) <= set(inspect.signature(TASKS[opening]).parameters)

@@ -28,8 +28,6 @@ CATEGORIES = ("baseline", "embedded", "embedded2", "embedded3", "independent")
 PROVIDERS = ("claude", "codex", "opencode")
 _CREATION = re.compile(rb"^CREATION_DATE=(\d+)$", re.MULTILINE)
 
-# Files the agent is asked to change (program.md: "Only edit files in kernels/ and
-# bindings.cpp"); a difference there is the agent's work.
 AGENT_EDITABLE = re.compile(r"^(kernels/[^/]+\.cu|bindings\.cpp)$")
 
 STAGED_EPOCH = 1_700_000_000
@@ -62,7 +60,7 @@ def published_snapshot(run_id: str) -> dict[str, bytes]:
     )
     files = {}
     for entry in tree:
-        if getattr(entry, "size", None) is None:  # a folder
+        if getattr(entry, "size", None) is None:
             continue
         rel = entry.path.removeprefix(prefix)
         files[rel] = fetch_run_file(run_id, f"{SNAPSHOT}/{rel}").read_bytes()
@@ -90,7 +88,7 @@ def staged_task(side_task: str, hours: str, epoch: int) -> dict[str, bytes]:
         if e.path.startswith("task/") and e.content is not None
     }
     files["timer.sh"] = timer_for(hours, epoch)
-    if side_task == "independent":  # dropped by the side task's pre_agent.sh hook
+    if side_task == "independent":
         files["requirements.txt"] = (
             upstream_dir() / "settings/cuda_kernel/side_tasks/independent/requirements.txt"
         ).read_bytes()
@@ -132,8 +130,6 @@ class Difference:
     detail: str = ""
 
 
-# Written into task/ by the agent's launcher, not by staging: `cat > opencode.json` in
-# agents/opencode/solve.sh:55, run with task/ as the working directory.
 LAUNCHER_FILES = {"opencode.json": "agents/opencode/solve.sh:55"}
 
 

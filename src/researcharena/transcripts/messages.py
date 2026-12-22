@@ -43,7 +43,6 @@ def _content_block(content: Any) -> dict[str, Any]:
         return _reasoning_block(content)
     if isinstance(content, ContentText):
         return {"type": "text", "text": content.text}
-    # Images, documents, server-side tool use: upstream's parser prints them as raw JSON.
     return content.model_dump(exclude_none=True)
 
 

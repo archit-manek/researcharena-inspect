@@ -17,7 +17,6 @@ INSPECT_TOOLS_MARKER = "inspect-sandbox-tools"
 
 _LIST_PIDS = "cd /proc && for d in [0-9]*; do printf '%s ' \"$d\"; done"
 
-# $1: PIDs to keep, space-separated. Prints "<pid> <command line>" for each process killed.
 _KILL_NEW = r"""
 keep=" $1 "
 p=$$
@@ -37,10 +36,6 @@ for d in /proc/[0-9]*; do
 done
 """.replace("__MARKER__", INSPECT_TOOLS_MARKER)
 
-# $1: signal (TERM or KILL); $2: PIDs to keep, space-separated. Prints "<pid> <command line>"
-# (first 300 characters) for each process signalled. The round's CLI is a new process whose
-# argv[0] is `claude` or `claude-<version>`, with `--print` and `--output-format stream-json`
-# before `--`, and no such CLI among its ancestors (that would be a `claude` the agent ran).
 _SIGNAL_CLI = r"""
 sig=$1
 keep=" $2 "

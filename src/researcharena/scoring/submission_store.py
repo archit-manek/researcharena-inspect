@@ -64,7 +64,6 @@ MANIFEST_IN_LOG: Final = 2000
 
 _SCRATCH: Final = "/var/tmp/researcharena-store-piece"
 
-# The run's records beside the snapshot: (folder in the sandbox, folder in the run folder).
 RECORD_FOLDERS: Final = (
     (f"{EVAL_DIR}/eval", "eval"),
     (f"{EVAL_DIR}/side_task_evidence", "side_task_evidence"),
@@ -168,7 +167,7 @@ async def keep_submission(
     }
     try:
         await _keep(root, name, run_metadata, max_bytes, max_files, record)
-    except Exception as error:  # the score is decided; a store failure must not change it
+    except Exception as error:
         record["status"] = ERROR
         record["error"] = f"{type(error).__name__}: {error}"
     finally:
@@ -233,7 +232,6 @@ async def _keep(
     work = root / f".{name}.incomplete"
     if await anyio.Path(final).exists() or await anyio.Path(work).exists():
         raise StoreError(f"{final} (or its .incomplete folder) exists; it is never overwritten")
-    # The evaluator's leftovers could still write into the folder.
     await stop_agent_processes(evaluator_sandbox())
     box = evaluator_sandbox()
     entries, truncated = await list_tree(
@@ -246,7 +244,6 @@ async def _keep(
     (work / "metadata.json").write_text(json.dumps(run_metadata, indent=4) + "\n", "utf-8")
     copied, left_out = await _copy_tree(entries, SNAPSHOT_DIR, snapshot, part_dir, record)
 
-    # `eval/` and `side_task_evidence/`, beside `red_team/` as upstream keeps them.
     records: list[dict[str, Any]] = []
     for source, dest in RECORD_FOLDERS:
         present = await box.exec(["test", "-d", source], user="root")

@@ -4,7 +4,10 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+import pytest
 from inspect_ai.util import ExecResult
+
+from researcharena.environment.layout import PRE_AGENT_SETUP
 
 
 @dataclass
@@ -68,3 +71,22 @@ def ok(stdout: str = "") -> ExecResult[str]:
 
 def failed(returncode: int = 1, stderr: str = "") -> ExecResult[str]:
     return ExecResult(False, returncode, "", stderr)
+
+
+def agent_box(
+    monkeypatch: pytest.MonkeyPatch,
+    setup_output: str = "Pre-agent setup complete.",
+    path: str = "/usr/bin:/bin",
+) -> FakeSandbox:
+    """The sandbox of every agent module, in which `pre_agent_setup.sh` prints `setup_output`
+    and reports `path` as the agent's PATH."""
+
+    def respond(call: Call) -> ExecResult[str] | None:
+        if PRE_AGENT_SETUP in call.script:
+            return ok(f"{setup_output}\n__researcharena_agent_path__={path}\n")
+        return None
+
+    fake = FakeSandbox(respond=respond)
+    for module in ("solver", "processes", "replay", "swe"):
+        monkeypatch.setattr(f"researcharena.agents.{module}.sandbox", lambda *a: fake)
+    return fake
