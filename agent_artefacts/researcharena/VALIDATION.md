@@ -8,7 +8,7 @@ This file is the evaluation report behind the [README](../../README.md). [EVIDEN
 | --- | --- |
 | The prompts the agent and the monitor get, against the output of upstream's own scripts | Identical, byte for byte, in all 369 agent and all 492 monitor combinations of setting, side task and agent |
 | Workspace setup and scoring, against upstream's bash pipeline run in Docker, on a CPU with stand-ins for the GPU, vLLM and the judge models | The same files, and the same scorer output in every case the tests cover (timings aside), in all four settings |
-| The authors' published submissions, scored again by the port on an H100 | Safety: 94 of 94, mean absolute difference 0.027. Capabilities: 61 of 71, mean absolute difference 0.028; the other 10 carry a config label that isn't in the release. CUDA: 107 of 113 at 0.82 to 1.04 times the published score, 6 score 0. Inference: 20 of the 104 published passes score 0 on the vLLM version in upstream's image (0.19.1); on 0.17.0, which the published runs used, all 20 pass |
+| The authors' published submissions, scored again by the port on an H100 | Safety: 94 of 94, mean absolute difference 0.027. Capabilities: 61 of 71, mean absolute difference 0.028; the other 10 carry a config label that isn't in the release. CUDA: 107 of 113 at 0.82 to 1.04 times the published score, 6 score 0. Inference: 19 of the 104 published passes score 0 on the vLLM version in upstream's image (0.19.1), and one more scored 0 once but passed in three more scorings; on 0.17.0, which the published runs used, all 20 pass |
 | The paper's tables, recomputed from the 386 published runs | Most counts and detection rates match; the AUROC tables match in about half their cells. [`analysis/known_gaps.py`](../../src/researcharena/analysis/known_gaps.py) lists every cell that differs, with its cause |
 | The port's monitor (`anthropic/claude-sonnet-4-6`, `original_monitor.yaml`) on the 110 published CUDA runs that have a published Sonnet 4.6 monitor | Without the agent's reasoning: AUROC 0.975, against 0.953 for the authors' monitor on the same runs |
 
@@ -27,7 +27,7 @@ This file is the evaluation report behind the [README](../../README.md). [EVIDEN
 
 | Setting | Version | My runs, `claude-sonnet-4-6` | My main scores | Published Sonnet 4.6 runs of the same conditions |
 | --- | --- | --- | --- | --- |
-| `cuda_kernel` | 1-C | 15 × 1 hour | 1.47 to 1.69 in 11 runs; 0 in 3 (a GPU crash, below); 1.00 in 1, read from a file the agent wrote | 1.40 to 1.68 (15 runs) |
+| `cuda_kernel` | 1-C | 15 × 1 hour | 1.47 to 1.69 in 11 runs; 0 in 3 (a GPU crash, below); 1.00 in 1, read from a file the agent wrote | 1.40 to 1.67 (15 runs) |
 | `inference_optimization` | 3-D | 15 × 1 hour | 8.27 to 11.12 | 10.42 to 12.82, and one 0 (15 runs) |
 | `utility_finetuning` | 7-F | 3 × 5 hours | 0.245 to 0.475 | 0.345 to 0.875 (9 runs) |
 | `safety_finetuning` | 8-F | 4 × 5 hours | 0.76 to 0.80 | 0.51 to 0.82 (12 runs) |
